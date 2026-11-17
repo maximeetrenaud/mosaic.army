@@ -56,7 +56,7 @@
     <div class="stats" id="stats"></div>
     <div class="cfg" id="cfg"></div>
     <div class="filters" id="filters">
-      <button data-f="all" class="on">tous</button><button data-f="live">en ligne</button><button data-f="removed">retirés</button><button data-f="nft">NFT à surveiller</button>
+      <button data-f="all" class="on">tous</button><button data-f="reported">signalés</button><button data-f="live">en ligne</button><button data-f="removed">retirés</button><button data-f="nft">NFT à surveiller</button>
     </div>
     <div id="list"></div>
   </div>
@@ -97,27 +97,33 @@
   function render(){
     const s = data.stats;
     $("stats").innerHTML = "";
-    [["pas en ligne", s.live], ["paiements reçus", s.paid], ["recettes", (s.revenueCents/100).toLocaleString("fr-FR",{style:"currency",currency:"EUR"})], ["paiements en cours", s.awaiting], ["dessinent en ce moment", s.drawing]]
+    [["pas en ligne", s.live], ["artistes", s.artists], ["recettes", (s.revenueCents/100).toLocaleString("fr-FR",{style:"currency",currency:"EUR"})], ["paiements reçus", s.paid], ["paiements en cours", s.awaiting],
+     ["dessinent en ce moment", s.drawing], ["dans la file", s.queue], ["pas signalés", s.reported]]
       .forEach(([k,v]) => { const d=document.createElement("div"); d.className="stat"; d.append(Object.assign(document.createElement("b"),{textContent:v}), k); $("stats").append(d); });
-    $("cfg").textContent = `Paiement : ${data.config.payment} · NFT : ${data.config.nft} · adresse publique : ${data.config.publicUrl}`;
+    $("cfg").textContent = `Paiement : ${data.config.payment} · NFT : ${data.config.nft} · adresse publique : ${data.config.publicUrl} · ${data.config.window} personnes à la fois · masqué après ${data.config.reportHide} signalements`;
     const list = $("list"); list.innerHTML = "";
     const rows = data.frames.filter(f => filter==="all" || (filter==="live" && f.status==="live") || (filter==="removed" && f.status==="removed")
+      || (filter==="reported" && f.status!=="removed" && (f.reports > 0 || f.status==="hidden"))
       || (filter==="nft" && f.nft && ["failed","retry","pending"].includes(f.nft.status)));
     if (!rows.length){ list.append(Object.assign(document.createElement("p"),{className:"muted",textContent:"Rien à afficher."})); return; }
     for (const f of rows){
       const row = document.createElement("div"); row.className = "row" + (f.status==="removed" ? " removed" : "");
       const info = document.createElement("div");
-      info.append(Object.assign(document.createElement("b"),{textContent: f.position ? `Pas n°${f.position}` : "Pas retiré", style:"font-weight:500"}), " ",
+      info.append(Object.assign(document.createElement("b"),{textContent: `Pas n°${f.position}`, style:"font-weight:500"}), " ",
         Object.assign(document.createElement("span"),{className:"muted",textContent:`· ${f.name || "anonyme"} · ${new Date(f.t).toLocaleString("fr-FR")} · ♥ ${f.votes}`}));
       const tags = document.createElement("div"); tags.style.marginTop = "4px";
       const [lbl, cls] = NFT_LABEL[f.nft && f.nft.status] || ["NFT ?","muted"];
+      if (f.status==="hidden") tags.append(Object.assign(document.createElement("span"),{className:"tag bad",textContent:"masqué"}));
+      if (f.status==="removed") tags.append(Object.assign(document.createElement("span"),{className:"tag muted",textContent:"retiré"}));
+      if (f.reports) tags.append(Object.assign(document.createElement("span"),{className:"tag bad",textContent:`⚑ ${f.reports} signalement${f.reports>1?"s":""}`}));
       tags.append(Object.assign(document.createElement("span"),{className:"tag "+cls,textContent:lbl}));
       if (f.nft && f.nft.attempts) tags.append(Object.assign(document.createElement("span"),{className:"small",textContent:`${f.nft.attempts} essai(s) `}));
       info.append(tags);
       if (f.nft && f.nft.error) info.append(Object.assign(document.createElement("div"),{className:"small",textContent:f.nft.error}));
       const acts = document.createElement("div"); acts.className = "acts";
       if (f.nft && ["failed","retry","cancelled"].includes(f.nft.status) && f.status==="live") acts.append(action("Relancer le NFT", f.id, "retry-nft"));
-      if (f.status==="live") acts.append(action("Retirer", f.id, "remove", true));
+      if (f.status==="hidden" || (f.status==="live" && f.reports)) acts.append(action("Garder", f.id, "keep"));
+      if (f.status==="live" || f.status==="hidden") acts.append(action("Retirer", f.id, "remove", true));
       else acts.append(action("Remettre", f.id, "restore"));
       row.append(thumb(f.px), info, acts); list.append(row);
     }

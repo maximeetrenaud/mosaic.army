@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mosaic Army — l'œuvre qui ne sera jamais finie</title>
+<meta name="description" content="Mosaic Army : une œuvre d'art interactive et collective, un cycle de marche en pixel art dessiné pas à pas par ses visiteurs. Chaque pas est un NFT.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<meta name="description" content="Mosaic Army : une œuvre d'art interactive et collective, un cycle de marche en pixel art dessiné pas à pas par ses visiteurs. Chaque pas est un NFT.">
 <script src="/shared.js"></script>
 <style>
+
   :root{
     --ink:#14111a; --ink2:#1f1a28; --line:#3a3346;
     --paper:#f4efe6; --muted:#a59cae; --red:#ea323c; --yellow:#ffc825; --blue:#0098dc;
@@ -152,6 +153,37 @@
     .num{text-align:left}
     .cta{right:auto;left:50%;transform:translateX(-50%);bottom:18px}
   }
+
+  /* ---------- ajouts v3 ---------- */
+  .counters{color:var(--muted);font-size:13px}
+  .counters b{color:var(--paper);font-weight:500}
+  #status{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+  .scrubRow{display:flex;align-items:center;gap:10px;padding:0 20px 10px;background:var(--ink);font-size:12px;color:var(--muted)}
+  .scrubRow input{flex:1;accent-color:var(--red)}
+  .tools .grp{display:grid;grid-template-columns:repeat(2,1fr);gap:4px;width:76px}
+  .tools .mini{height:30px;border:1px solid var(--line);background:var(--ink2);font-size:13px;padding:0}
+  .tools .mini:hover{border-color:var(--paper)}
+  .canvasWrap{overflow:hidden}
+  #zoomer{transform-origin:0 0;will-change:transform}
+  #zoomReset{position:absolute;right:6px;top:6px;z-index:2;border:1px solid var(--ink);background:var(--paper);color:var(--ink);font-size:12px;padding:4px 8px}
+  .onionSel{display:flex;gap:4px;margin-top:6px}
+  .onionSel button{flex:1;border:1px solid var(--line);background:var(--ink2);padding:4px 0;font-size:12px}
+  .onionSel button.on{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+  .pv{display:flex;gap:10px;align-items:flex-end}
+  #pvCanvas{width:84px;aspect-ratio:9/16;image-rendering:pixelated;background:#fff;border:1px solid var(--line);display:block}
+  .resv.queue{border-color:var(--blue)}
+  .resv.queue .px{color:var(--blue)}
+  .fiche .big{display:block;height:52vh;aspect-ratio:9/16;image-rendering:pixelated;background:#fff;border:1px solid var(--line);margin:12px auto}
+  .fiche .meta{font-size:13px;color:var(--muted);line-height:1.6;text-align:center}
+  .fiche .meta b{color:var(--paper);font-weight:500}
+  .btnRow{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .btnRow > *{flex:1 1 140px}
+  .report{border-color:#7a3a40!important;color:#ff9aa2}
+  .vidProg{height:4px;background:var(--line);margin-top:10px}
+  .vidProg i{display:block;height:100%;width:0;background:var(--yellow)}
+  .admin-row .tagr{display:inline-block;border:1px solid #ff9aa2;color:#ff9aa2;font-size:11px;padding:0 6px;margin-left:6px}
+  @media (max-width:900px){ .tools .grp{width:auto;flex:1} #zoomReset{font-size:11px} }
+
 </style>
 </head>
 <body>
@@ -159,7 +191,7 @@
 <header>
   <div class="topbar">
     <h1 class="px">Mosaic <em>Army</em></h1>
-    <div class="sub">une œuvre interactive qui ne sera jamais finie · un pas = <span class="unitPrice">1 €</span></div>
+    <div class="counters" id="counters">une œuvre interactive qui ne sera jamais finie · un pas = <span class="unitPrice">1 €</span></div>
   </div>
   <div class="stage">
     <div class="frameBox">
@@ -172,13 +204,19 @@
     <a class="cta" href="#dessiner">Contribute<i></i></a>
   </div>
   <div class="hud">
-    <div id="status">Chargement de la marche…</div>
+    <div id="status" title="Ouvrir la fiche de ce pas">Chargement de la marche…</div>
     <div class="ctrl">
       <button class="chip" id="prevF" title="Pas précédent" aria-label="Pas précédent">◀</button>
       <button class="chip" id="playBtn">❚❚ pause</button>
       <button class="chip" id="nextF" title="Pas suivant" aria-label="Pas suivant">▶</button>
       <button class="chip heart" id="heart" title="Coup de cœur pour ce pas">♡ <span id="heartN">0</span></button>
+      <button class="chip" id="flagBtn" title="Signaler ce pas" aria-label="Signaler ce pas">⚑</button>
     </div>
+  </div>
+  <div class="scrubRow">
+    <button class="chip" id="toStart" title="Revenir au premier pas">début</button>
+    <input type="range" id="scrub" min="1" max="1" value="1" aria-label="Se déplacer dans la marche">
+    <button class="chip" id="toRecent" title="Aller aux derniers pas">derniers pas</button>
   </div>
 </header>
 
@@ -186,7 +224,7 @@
   <div class="intro">
     <div>
       <h2 class="px">Dessine la frame suivante</h2>
-      <p>Tu ne vois que le pas d'avant, en transparence. Suis le guide, continue le mouvement, et la marche avance d'un pas — pour toujours.</p>
+      <p>Tu ne vois que les pas d'avant, en transparence. Suis le robot, continue le mouvement, et la marche avance d'un pas — pour toujours.</p>
     </div>
     <div class="num">ta frame sera la n°<span class="px" id="nextNum">1</span></div>
   </div>
@@ -197,10 +235,23 @@
         <svg viewBox="0 0 10 10"><path fill="currentColor" d="M7 1h1v1h1v1H8v1H7v1H6v1H5v1H4v1H2V7h1V6h1V5h1V4h1V3h1z"/></svg>crayon<kbd>B</kbd></button>
       <button class="tool" data-tool="eraser" title="Gomme (E)">
         <svg viewBox="0 0 10 10"><path fill="currentColor" d="M5 1h2v1h1v1h1v2H8v1H7v1H6v1H2V7H1V5h1V4h1V3h1V2h1z"/></svg>gomme<kbd>E</kbd></button>
+      <button class="tool" data-tool="line" title="Ligne droite (L)">
+        <svg viewBox="0 0 10 10"><path fill="currentColor" d="M8 1h1v1H8zM7 2h1v1H7zM6 3h1v1H6zM5 4h1v1H5zM4 5h1v1H4zM3 6h1v1H3zM2 7h1v1H2zM1 8h1v1H1z"/></svg>ligne<kbd>L</kbd></button>
+      <button class="tool" data-tool="rect" title="Rectangle (R)">
+        <svg viewBox="0 0 10 10"><path fill="currentColor" d="M1 2h8v1H1zM1 7h8v1H1zM1 3h1v4H1zM8 3h1v4H8z"/></svg>rectangle<kbd>R</kbd></button>
       <button class="tool" data-tool="fill" title="Pot de peinture (G)">
         <svg viewBox="0 0 10 10"><path fill="currentColor" d="M4 1h1v1h1v1h1v1h1v1H7v1H6v1H5v1H4V7H3V6H2V5H1V4h1V3h1V2h1zM8 6h1v2H8z"/></svg>remplir<kbd>G</kbd></button>
       <button class="tool" data-tool="pick" title="Pipette (I)">
         <svg viewBox="0 0 10 10"><path fill="currentColor" d="M7 1h2v2H8v1H7v1H6v1H5v1H4v1H3v1H1V7h1V6h1V5h1V4h1V3h1V2h1z"/></svg>pipette<kbd>I</kbd></button>
+      <div class="sep"></div>
+      <div class="grp" aria-label="Déplacer le dessin d'un pixel">
+        <button class="mini" data-shift="0,-1" title="Déplacer vers le haut (Maj + ↑)" aria-label="Déplacer vers le haut">↑</button>
+        <button class="mini" data-shift="0,1" title="Déplacer vers le bas (Maj + ↓)" aria-label="Déplacer vers le bas">↓</button>
+        <button class="mini" data-shift="-1,0" title="Déplacer vers la gauche (Maj + ←)" aria-label="Déplacer vers la gauche">←</button>
+        <button class="mini" data-shift="1,0" title="Déplacer vers la droite (Maj + →)" aria-label="Déplacer vers la droite">→</button>
+      </div>
+      <button class="tool" id="mirror" title="Miroir horizontal (X)">
+        <svg viewBox="0 0 10 10"><path fill="currentColor" d="M4.5 0h1v10h-1zM1 3h2v1H2v2h1v1H1zM7 3h2v4H7V6h1V4H7z"/></svg>miroir<kbd>X</kbd></button>
       <div class="sep"></div>
       <button class="tool" id="undo" title="Annuler (Ctrl+Z)">
         <svg viewBox="0 0 10 10"><path fill="currentColor" d="M3 2h1v1h4v1h1v3H8v1H5V7h3V4H4v1H3V4H2V3h1z"/></svg>annuler</button>
@@ -211,16 +262,17 @@
     </div>
 
     <div>
-      <div class="canvasWrap"><canvas id="ed" width="540" height="960"></canvas></div>
+      <div class="canvasWrap" id="canvasWrap"><div id="zoomer"><canvas id="ed" width="540" height="960"></canvas></div>
+        <button id="zoomReset" class="hidden">recentrer</button></div>
       <div class="legend">
-        <span><i style="background:rgba(234,50,60,.45)"></i>frame précédente (calque)</span>
+        <span><i style="background:rgba(234,50,60,.45)"></i>pas précédents (calque)</span>
         <span><i style="background:rgba(0,152,220,.5)"></i>guide : le robot qui marche</span>
-        <span>grille 54 × 96 pixels · export 1080 × 1920</span>
+        <span>grille 54 × 96 · export 1080 × 1920 · sur téléphone : zoom à deux doigts</span>
       </div>
     </div>
 
     <div class="side">
-      <div class="resv" id="resv">Commence à dessiner pour réserver ton pas.</div>
+      <div class="resv" id="resv">Connexion à la marche…</div>
       <div>
         <h3>Palette · 64 couleurs</h3>
         <div class="pal" id="pal"></div>
@@ -234,9 +286,15 @@
       </div>
       <div>
         <h3>Affichage</h3>
-        <label class="toggle"><input type="checkbox" id="onion" checked> calque du pas précédent <span class="note">(O)</span></label>
-        <label class="toggle" style="margin-top:6px"><input type="checkbox" id="guide" checked> <span>guide · pose <b id="poseNum" style="font-weight:500">1</b>/8</span> <span class="note">(M)</span></label>
+        <div class="note">calque des pas précédents <span class="note">(O)</span></div>
+        <div class="onionSel" id="onionSel"><button data-o="0">aucun</button><button data-o="1">1</button><button data-o="2" class="on">2</button><button data-o="3">3</button></div>
+        <label class="toggle" style="margin-top:8px"><input type="checkbox" id="guide" checked> <span>guide · pose <b id="poseNum" style="font-weight:500">1</b>/8</span> <span class="note">(M)</span></label>
         <label class="toggle" style="margin-top:6px"><input type="checkbox" id="grid" checked> grille <span class="note">(#)</span></label>
+      </div>
+      <div>
+        <h3>Aperçu du mouvement</h3>
+        <div class="pv"><canvas id="pvCanvas" width="54" height="96"></canvas>
+          <div><button class="ghostbtn" id="pvBtn">▶ jouer</button><p class="note" style="margin:6px 0 0">les 7 pas d'avant, puis les tiens</p></div></div>
       </div>
       <div class="field">
         <h3>Signature</h3>
@@ -259,7 +317,7 @@
 
 <section class="block" id="coups-de-coeur">
   <h2 class="px">Coups de cœur</h2>
-  <p class="note">Les pas préférés de la marche. Un cœur par personne et par pas — clique sur un pas pour le revoir dans la boucle.</p>
+  <p class="note">Les pas préférés de la marche. Un cœur par personne et par pas — clique sur un pas pour ouvrir sa fiche.</p>
   <div class="top" id="top"></div>
 </section>
 
@@ -270,10 +328,12 @@
     </div>
     <div>
       <h3 class="px">Une marche à mille mains</h3>
-      <p>Mosaic Army est une œuvre d'art interactive et collective. Un personnage marche, et chacun de ses pas est dessiné par une personne différente. Comme dans le cadavre exquis des surréalistes, chacun ne voit que le pas qui précède le sien : personne ne connaît l'œuvre entière au moment où il y contribue.</p>
+      <p>Mosaic Army est une œuvre d'art interactive et collective. Un personnage marche, et chacun de ses pas est dessiné par une personne différente. Comme dans le cadavre exquis des surréalistes, chacun ne voit que les pas qui précèdent le sien : personne ne connaît l'œuvre entière au moment où il y contribue.</p>
       <h3 class="px">Comment ça marche</h3>
       <ul>
-        <li>Dessine ton pas en pixel art, en suivant la pose du personnage en filigrane. Ton numéro est réservé pendant que tu dessines.</li>
+        <li>Chaque case de la marche a sa pose, de 1 à 8. Dessine ton pas en pixel art en suivant le robot en filigrane : ta case t'est réservée tant que tu dessines.</li>
+        <li>Huit personnes peuvent dessiner en même temps. Si la marche est pleine, tu attends ton tour dans la file — tu peux t'entraîner en attendant.</li>
+        <li>Une case abandonnée montre le robot jusqu'à ce que quelqu'un la reprenne : la marche ne s'arrête jamais.</li>
         <li>Enchaîne plusieurs pas si tu veux. À partir de 3, prends le contrôle : fais danser, sauter, tomber le personnage — seule règle, ton dernier pas revient à la pose du guide pour ne pas briser la chaîne.</li>
         <li>Chaque pas coûte <span class="unitPrice">1 €</span> et devient ton NFT, envoyé à ton adresse e-mail.</li>
       </ul>
@@ -291,6 +351,11 @@
   <ul class="credits" id="creditList"><li>Personne pour l'instant.</li></ul>
 </section>
 
+<section class="block hidden" id="admin">
+  <h2 class="px">Admin</h2>
+  <p class="note">Visible par toi seule. Retirer un pas libère sa case (le robot la remplace). Les pas signalés 3 fois sont masqués en attendant ta décision.</p>
+  <div id="adminList"></div>
+</section>
 
 <footer>Mosaic Army — chaque pas est dessiné par une personne différente. <span id="cookieLink" class="hidden">· <a href="#" id="cookieBtn" style="color:inherit">cookies</a></span></footer>
 
@@ -299,10 +364,11 @@
   <div class="row"><button class="ghostbtn" id="consentNo">Refuser</button><button class="ghostbtn" id="consentYes" style="border-color:var(--paper)">Accepter</button></div>
 </div>
 
+<!-- paiement -->
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
   <div class="card">
     <h3 class="px" id="mTitle">Tes pas dans la marche</h3>
-    <p>Aperçu : les trois derniers pas de la marche, puis les tiens.</p>
+    <p>Aperçu : les pas d'avant, puis les tiens.</p>
     <div class="prevRow">
       <canvas id="prev" width="54" height="96"></canvas>
       <div id="lastWrap" class="hidden"><canvas id="lastCheck" width="54" height="96"></canvas><div class="lastLbl" id="lastLbl"></div></div>
@@ -313,74 +379,222 @@
     <div id="ts" style="margin-top:12px"></div>
     <p class="err hidden" id="mErr" role="alert"></p>
     <div class="proto hidden" id="mockNote"><b>Mode test —</b> le paiement est simulé, rien n'est encaissé.</div>
-    <p class="note" id="stripeNote" style="margin-top:12px">Paiement sécurisé par Stripe. Tu reviens ici juste après.</p>
+    <p class="note hidden" id="stripeNote" style="margin-top:12px">Paiement sécurisé par Stripe. Tu reviens ici juste après.</p>
     <div class="row">
       <button class="ghostbtn" id="cancel">Retour au dessin</button>
       <button class="pay" id="confirm">Payer</button>
     </div>
   </div>
 </div>
+
+<!-- fiche d'un pas / partage -->
+<div class="modal" id="ficheModal" role="dialog" aria-modal="true" aria-labelledby="fTitle">
+  <div class="card fiche">
+    <h3 class="px" id="fTitle">Pas n°1</h3>
+    <canvas class="big" id="fCanvas" width="54" height="96"></canvas>
+    <div class="meta" id="fMeta"></div>
+    <div class="btnRow">
+      <button class="ghostbtn" id="fLoop">▶ voir le mouvement</button>
+      <button class="ghostbtn" id="fGo">voir dans la marche</button>
+      <button class="ghostbtn" id="fCopy">copier le lien</button>
+      <button class="ghostbtn" id="fVideo">vidéo pour Instagram</button>
+      <button class="ghostbtn report" id="fFlag">⚑ signaler</button>
+    </div>
+    <div class="vidProg hidden" id="vidProg"><i></i></div>
+    <p class="note hidden" id="fNote" style="text-align:center;margin-top:10px"></p>
+    <div class="row"><button class="ghostbtn" id="fClose">Fermer</button></div>
+  </div>
+</div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
+/* Mosaic Army — branchement du SITE EN LIGNE (api.php sur l'hébergement OVH). */
 (() => {
-  const { W, H, N, PAL, RGB, enc, dec, GUIDE } = window.Mosaic;
-  let CONF = { priceCents: 100, maxSeries: 12, payment: "off", turnstileSiteKey: "", gtmId: "", nft: false };
-  const RESV_REFRESH = 15 * 60 * 1000;
-  const euros = n => { const v = n * CONF.priceCents / 100; return v.toLocaleString("fr-FR", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 }) + " €"; };
-  const toImage = p => { const d=new ImageData(W,H);
-    for (let i=0;i<N;i++){ const c=RGB[p[i]]; d.data[i*4]=c[0]; d.data[i*4+1]=c[1]; d.data[i*4+2]=c[2]; d.data[i*4+3]=255; }
-    return d; };
-
-  const $ = id => document.getElementById(id);
-  const toast = (m, ms=3600) => { const t=$("toast"); t.textContent=m; t.classList.add("show"); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.remove("show"),ms); };
-  const fmtDate = t => { try { return new Date(t).toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"numeric"}); } catch(e){ return ""; } };
-  const thumbCanvas = p => { const c=document.createElement("canvas"); c.width=W; c.height=H; c.getContext("2d").putImageData(toImage(p),0,0); return c; };
-  const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }, del(k){ try { localStorage.removeItem(k); } catch(e){} } };
-
-  /* ---------- identifiant anonyme du navigateur ---------- */
+  const STATE_MS = 10000, VOTES_MS = 60000, PAGE = 1000;
+  let skew = 0, H = null, epoch = null, seq = 0, loading = false;
   const clientId = (() => {
-    let c = store.get("mosaic-client");
-    if (!/^[a-zA-Z0-9]{16,40}$/.test(c || "")) { c = [...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,"0")).join(""); store.set("mosaic-client", c); }
+    let c = null; try { c = localStorage.getItem("mosaic-client"); } catch(e){}
+    if (!/^[a-zA-Z0-9]{16,40}$/.test(c || "")){ c = [...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,"0")).join(""); try { localStorage.setItem("mosaic-client", c); } catch(e){} }
     return c;
   })();
   async function api(path, body){
-    const r = await fetch(path, body ? { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(body) } : { cache:"no-store" });
-    const j = await r.json().catch(()=>({}));
-    if (!r.ok) throw Object.assign(new Error(j.error || "Erreur réseau"), { status:r.status });
+    const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ clientId }, body)) } : { cache: "no-store" });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(j.error || "La marche ne répond pas pour l'instant."), { status: r.status });
     return j;
   }
+  const mapFrame = f => ({ id: f.id, slot: f.slot, t: f.t, name: f.name || "", rle: f.px, sub: f.sub });
 
-  /* ---------- état ---------- */
-  let frames = [], framesVersion = -1;
-  let state = { resv: { me:null, drawing:0, nextSlot:1 }, votes:{}, myVotes:[], live:0 }, clockSkew = 0, online = false, loaded = false;
-  let myVotes = new Set();
-  let batch = [], edReady = false;
-  const now = () => Date.now() + clockSkew;
+  // téléchargement progressif : par pages de 1000, seulement ce qui est nouveau
+  async function loadFrames(full){
+    if (loading) return; loading = true;
+    try {
+      let after = full ? 0 : seq, first = true;
+      for (;;){
+        const r = await api(`/api/frames?epoch=${full ? "" : epoch}&after=${after}&limit=${PAGE}`);
+        const replace = (full || r.full) && first;
+        if (r.full && !full){ full = true; }
+        epoch = r.epoch;
+        H.onFrames(r.frames.map(mapFrame), replace);
+        if (r.frames.length) after = Math.max(after, ...r.frames.map(f => f.seq));
+        first = false;
+        if (!r.more) { seq = Math.max(after, seq); break; }
+      }
+    } finally { loading = false; }
+  }
+  async function pollState(){
+    try {
+      const s = await api("/api/state?clientId=" + clientId);
+      skew = (s.now || Date.now()) - Date.now();
+      H.onState({ me: s.me, drawing: s.drawing, queueLen: s.queueLen, artists: s.artists });
+      if (epoch === null || s.epoch !== epoch) await loadFrames(true);
+      else if (s.seq > seq) await loadFrames(false);
+    } catch(e){ /* nouvel essai au prochain tour */ }
+  }
+  async function pollVotes(){ try { H.onVotes(await api("/api/votes?clientId=" + clientId)); } catch(e){} }
+
+  window.MosaicBackend = {
+    now: () => Date.now() + skew,
+    admin: null,
+    async start(handlers){
+      H = handlers;
+      const conf = await api("/api/config");
+      await pollState(); pollVotes();
+      setInterval(() => { if (!document.hidden) pollState(); }, STATE_MS);
+      setInterval(() => { if (!document.hidden) pollVotes(); }, VOTES_MS);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) pollState(); });
+      return conf;
+    },
+    async reserve(n){ const me = await api("/api/reserve", { n }); return me; },
+    async release(){ try { await api("/api/release", {}); } catch(e){} },
+    async publish({ frames, name, email, turnstileToken }){
+      const r = await api("/api/checkout", { frames, name, email, turnstileToken });
+      if (!r.url) setTimeout(pollState, 300);
+      return r;
+    },
+    submissionStatus: id => api("/api/submission/" + id),
+    async vote(id){ return api("/api/vote", { frameId: id }); },
+    async report(id){ const r = await api("/api/report", { frameId: id }); if (r.hidden) setTimeout(() => loadFrames(true), 300); return r; },
+    async saveFile(blob, filename, title){
+      const file = new File([blob], filename, { type: blob.type });
+      if (navigator.canShare && navigator.canShare({ files: [file] })){
+        try { await navigator.share({ files: [file], title }); return; } catch(e){ if (e.name === "AbortError") return; }
+      }
+      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: filename });
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    },
+    permalink: slot => `${location.origin}/pas/${slot}`,
+    routeFor: slot => slot ? `/pas/${slot}` : "/",
+  };
+})();
+
+</script>
+<script>
+/* Mosaic Army — interface (commune au prototype et au site en ligne).
+   Les données passent par window.MosaicBackend (voir backend-*.js). */
+(() => {
+  const { W, H, N, PAL, RGB, enc, dec, GUIDE } = window.Mosaic;
+  const B = window.MosaicBackend;
+  const FPS = 8, IDLE_MS = 5 * 60 * 1000;
+  let CONF = { priceCents: 100, maxSeries: 12, payment: "off", turnstileSiteKey: "", gtmId: "", nft: false, window: 8 };
+
+  const $ = id => document.getElementById(id);
+  const toast = (m, ms=3600) => { const t=$("toast"); t.textContent=m; t.classList.add("show"); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.remove("show"),ms); };
+  const euros = n => { const v = n * CONF.priceCents / 100; return v.toLocaleString("fr-FR", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 }) + " €"; };
+  const fmtDate = t => { try { return new Date(t).toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"numeric"}); } catch(e){ return ""; } };
+  const poseOf = slot => (slot - 1) % 8;
+  const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }, del(k){ try { localStorage.removeItem(k); } catch(e){} } };
+  const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props || {}); kids.forEach(k => e.append(k)); return e; };
+
+  /* ---------- images ---------- */
+  function pxImage(p){ const d=new ImageData(W,H);
+    for (let i=0;i<N;i++){ const c=RGB[p[i]]; d.data[i*4]=c[0]; d.data[i*4+1]=c[1]; d.data[i*4+2]=c[2]; d.data[i*4+3]=255; }
+    return d; }
+  function robotImage(pose){ const g = GUIDE[pose], d = new ImageData(W,H);
+    for (let i=0;i<N;i++){ const v = g[i]===1 ? 150 : g[i]===2 ? 228 : 255; d.data[i*4]=v; d.data[i*4+1]=v; d.data[i*4+2]=v; d.data[i*4+3]=255; }
+    return d; }
+  const robotImgs = GUIDE.map((_, k) => robotImage(k));
+  // les dessins restent compressés ; on ne décode que ce qu'on affiche (petit cache)
+  const pxCache = new Map();
+  function framePx(f){
+    let p = pxCache.get(f.id);
+    if (!p){ p = dec(f.rle); if (!p) p = new Uint8Array(N); pxCache.set(f.id, p); if (pxCache.size > 160) pxCache.delete(pxCache.keys().next().value); }
+    return p;
+  }
+  function slotImage(slot){ const f = bySlot.get(slot); return f ? pxImage(framePx(f)) : robotImgs[poseOf(slot)]; }
+  function slotPx(slot){ const f = bySlot.get(slot); return f ? framePx(f) : null; }
+  const canvasOf = (img, cls) => { const c = el("canvas", { width: W, height: H }); if (cls) c.className = cls; c.getContext("2d").putImageData(img, 0, 0); return c; };
+
+  /* ---------- données ---------- */
+  const frames = new Map();              // id -> frame (publiées, y compris masquées)
+  let bySlot = new Map(), maxSlot = 0, liveCount = 0;
+  let state = { me: { status: "none" }, drawing: 0, queueLen: 0, artists: 0 };
+  let votes = new Map(), myVotes = new Set();
+  let started = false, online = false;
+
+  function rebuild(){
+    bySlot = new Map(); maxSlot = 0;
+    for (const f of frames.values()){
+      if (f.hidden) continue;
+      const cur = bySlot.get(f.slot);
+      if (!cur || f.t < cur.t) bySlot.set(f.slot, f);
+      if (f.slot > maxSlot) maxSlot = f.slot;
+    }
+    liveCount = bySlot.size;
+  }
+  function onFrames(list, replace){
+    if (replace){ frames.clear(); pxCache.clear(); }
+    for (const f of list){ if (f.removed) { frames.delete(f.id); pxCache.delete(f.id); } else frames.set(f.id, f); }
+    const before = maxSlot;
+    rebuild();
+    if (!started && maxSlot){ idx = Math.max(0, maxSlot - 64); started = true; }
+    if (before === 0 && maxSlot) idx = Math.max(0, maxSlot - 64);
+    $("empty").style.display = maxSlot ? "none" : "flex";
+    $("scrub").max = Math.max(1, maxSlot);
+    drawLoop(); renderCounters(); renderTop(); renderCredits(); renderAdmin(); refreshEditor(); handleRoute();
+  }
+  function onState(s){
+    state = Object.assign(state, s);
+    online = true;
+    renderCounters(); renderResv(); refreshEditor();
+  }
+  function onVotes(v){
+    votes = new Map(Object.entries(v.counts || {}));
+    myVotes = new Set(v.mine || []);
+    drawLoop(); renderTop(); renderAdmin();
+  }
+
+  /* ---------- compteurs ---------- */
+  function renderCounters(){
+    const c = $("counters"); c.textContent = "";
+    if (!online && !liveCount){ c.append("une œuvre interactive qui ne sera jamais finie · un pas = ", euros(1)); return; }
+    const b = t => el("b", { textContent: t });
+    c.append(b(liveCount.toLocaleString("fr-FR")), liveCount > 1 ? " pas · " : " pas · ",
+      b((state.artists || 0).toLocaleString("fr-FR")), (state.artists || 0) > 1 ? " artistes · " : " artiste · ",
+      b(state.drawing || 0), (state.drawing || 0) > 1 ? " dessinent en ce moment" : " dessine en ce moment");
+  }
 
   /* ---------- LECTEUR ---------- */
   const loop = $("loop"), lctx = loop.getContext("2d");
-  const fps = 8;                 // vitesse fixe de la marche : 8 images/seconde
   let playing = true, idx = 0, acc = 0, last = performance.now();
   function drawLoop(){
-    if (!frames.length){
-      const g = GUIDE[idx % 8], d = new ImageData(W,H);
-      for (let i=0;i<N;i++){ const v = g[i]===1 ? 150 : g[i]===2 ? 228 : 255; d.data[i*4]=v; d.data[i*4+1]=v; d.data[i*4+2]=v; d.data[i*4+3]=255; }
-      lctx.putImageData(d,0,0); return; }
-    idx = ((idx % frames.length) + frames.length) % frames.length;
-    const f = frames[idx];
-    lctx.putImageData(f.img,0,0);
+    if (!maxSlot){ lctx.putImageData(robotImgs[idx % 8], 0, 0); $("status").textContent = online ? "Aucun pas pour l'instant." : "Chargement de la marche…"; return; }
+    idx = ((idx % maxSlot) + maxSlot) % maxSlot;
+    const slot = idx + 1, f = bySlot.get(slot);
+    lctx.putImageData(slotImage(slot), 0, 0);
     const st = $("status"); st.textContent = "";
-    st.append("pas ", Object.assign(document.createElement("b"),{textContent:idx+1}), ` / ${frames.length} · dessiné par `,
-      Object.assign(document.createElement("b"),{textContent:f.name||"anonyme"}));
-    $("heartN").textContent = state.votes[f.id] || 0;
-    const mine = myVotes.has(f.id);
-    $("heart").classList.toggle("on", mine); $("heart").firstChild.textContent = mine ? "♥ " : "♡ ";
+    if (f) st.append("pas ", el("b",{textContent:slot}), ` / ${maxSlot} · par `, el("b",{textContent:f.name||"anonyme"}));
+    else st.append("pas ", el("b",{textContent:slot}), ` / ${maxSlot} · en attente d'un dessin`);
+    $("scrub").value = slot;
+    $("heartN").textContent = f ? (votes.get(f.id) || 0) : 0;
+    const mine = f && myVotes.has(f.id);
+    $("heart").classList.toggle("on", !!mine); $("heart").firstChild.textContent = mine ? "♥ " : "♡ ";
+    $("heart").disabled = !f; $("flagBtn").disabled = !f;
   }
   function tick(t){
     const dt = t - last; last = t;
-    if (playing && frames.length !== 1){ acc += dt; const step = 1000/fps;
-      if (acc >= step){ acc %= step; idx = (idx+1) % (frames.length || 8); drawLoop(); } }
+    if (playing){ acc += dt; const step = 1000/FPS;
+      if (acc >= step){ acc %= step; idx = (idx+1) % (maxSlot || 8); drawLoop(); } }
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
@@ -388,74 +602,109 @@
   $("playBtn").onclick = () => setPlaying(!playing);
   $("prevF").onclick = () => { setPlaying(false); idx--; drawLoop(); };
   $("nextF").onclick = () => { setPlaying(false); idx++; drawLoop(); };
+  $("scrub").oninput = e => { setPlaying(false); idx = (+e.target.value) - 1; drawLoop(); };
+  $("toStart").onclick = () => { idx = 0; drawLoop(); };
+  $("toRecent").onclick = () => { idx = Math.max(0, maxSlot - 64); setPlaying(true); drawLoop(); };
+  $("status").onclick = () => { if (maxSlot) openFiche(idx + 1); };
 
-  /* ---------- RÉSERVATION ---------- */
-  const myResv = () => { const m = state.resv.me; return m && m.until > now() ? m : null; };
-  const baseSlot = () => { const m = myResv(); return m ? m.slot : state.resv.nextSlot || (frames.length + 1); };
-  function updateNums(){
-    const n = baseSlot() + batch.length;
-    $("nextNum").textContent = n;
-    $("poseNum").textContent = (n - 1) % 8 + 1;
+  /* ---------- RÉSERVATION / FILE D'ATTENTE ---------- */
+  let lastActivity = 0, resvBusy = false;
+  const me = () => state.me || { status: "none" };
+  const reserved = () => { const m = me(); return m.status === "reserved" && m.until > B.now() ? m : null; };
+  // case où l'on dessine maintenant (première case réservée + pas déjà mis de côté)
+  function currentSlot(){
+    const m = reserved();
+    if (m) return m.start + batch.length;
+    return null;
   }
-  let resvBusy = false;
-  async function reserve(force){
-    if (!online || resvBusy) return;
-    const m = myResv(), need = batch.length + 1;
-    if (m && !force && m.n === need && m.until - now() > RESV_REFRESH) return;
+  function guessSlot(){ // estimation quand on n'a pas encore de case : premier trou
+    for (let s = 1; s <= maxSlot + 1; s++) if (!bySlot.has(s)) return s;
+    return maxSlot + 1;
+  }
+  async function reserve(n, why){
+    if (!online || resvBusy) return null;
     resvBusy = true;
-    try { state.resv.me = await api("/api/reserve", { clientId, n: need }); renderResv(); updateNums(); if (edReady) renderEd(); }
-    catch(e){ if (force) toast(e.message); }
+    try {
+      const r = await B.reserve(n);
+      state.me = r; renderResv(); refreshEditor();
+      return r;
+    } catch(e){ if (why === "user") toast(e.message); return null; }
     finally { resvBusy = false; }
   }
+  function touchActivity(){
+    lastActivity = Date.now();
+    const m = me();
+    if (m.status === "none" || (m.status === "reserved" && m.until <= B.now())) reserve(batch.length + 1);
+  }
+  // battement : prolonge la réservation tant qu'on dessine, se met en veille après 5 min sans dessiner
+  setInterval(() => {
+    const m = me();
+    if (document.hidden) return;
+    if (m.status === "queued") reserve(batch.length + 1);
+    else if (m.status === "reserved" && Date.now() - lastActivity < IDLE_MS && m.until - B.now() < 4 * 60 * 1000) reserve(Math.max(m.n, batch.length + 1));
+  }, 15000);
   function renderResv(){
-    const el = $("resv");
-    if (!online){ el.className="resv"; el.textContent = loaded ? "Le serveur ne répond pas : réservation indisponible pour l'instant." : "Connexion à la marche…"; return; }
-    const me = myResv(), others = state.resv.drawing || 0;
-    el.textContent = "";
-    if (me){
-      const left = Math.max(0, me.until - now()), mm = Math.floor(left/60000), ss = String(Math.floor(left/1000)%60).padStart(2,"0");
-      const a = baseSlot(), z = a + batch.length;
-      el.className = "resv ok";
-      el.append(z>a ? `Pas n°${a} à ${z} réservés pour toi` : `Pas n°${a} réservé pour toi`);
-      el.append(Object.assign(document.createElement("span"),{className:"px",textContent:`${mm}:${ss}`}));
-      el.append(me.ahead ? `${me.ahead} pas en cours de dessin avant le tien.` : "Personne ne dessine avant toi.");
-      const b = Object.assign(document.createElement("button"),{className:"ghostbtn",textContent:"Prolonger de 20 min"});
-      b.onclick = () => reserve(true).then(()=>toast("Réservation prolongée."));
-      el.append(b);
+    const box = $("resv"), m = me();
+    box.textContent = ""; box.className = "resv";
+    if (!online){ box.textContent = "Connexion à la marche…"; return; }
+    if (m.status === "reserved" && m.until > B.now()){
+      const left = Math.max(0, m.until - B.now()), mm = Math.floor(left/60000), ss = String(Math.floor(left/1000)%60).padStart(2,"0");
+      const a = m.start, z = m.start + Math.max(m.n, batch.length + 1) - 1;
+      box.className = "resv ok";
+      box.append(z > a ? `Cases n°${a} à ${z} réservées pour toi` : `Case n°${a} réservée pour toi`);
+      box.append(el("span",{className:"px",textContent:`${mm}:${ss}`}));
+      box.append(left > 6 * 60 * 1000 ? "Ta place est gardée pendant le paiement." : "Elle reste à toi tant que tu dessines (pause de 5 min max).");
+    } else if (m.status === "queued"){
+      box.className = "resv queue";
+      box.append("La marche est pleine pour l'instant :");
+      box.append(el("span",{className:"px",textContent: m.position === 1 ? "tu es le prochain" : `tu es ${m.position}e`}));
+      box.append("dans la file. Tu peux t'entraîner en attendant : ton dessin est gardé.");
+    } else if (m.status === "reserved"){
+      box.append("Ta réservation a expiré. Reprends ton dessin pour obtenir une nouvelle case.");
     } else {
-      el.className = "resv";
-      el.append("Commence à dessiner pour réserver ton pas pendant 20 min.");
-      if (others) el.append(Object.assign(document.createElement("div"),{textContent:`${others} ${others>1?"personnes dessinent":"personne dessine"} en ce moment.`,style:"margin-top:6px"}));
+      box.append("Commence à dessiner : une case t'est réservée aussitôt.");
+      if (state.drawing) box.append(el("div",{textContent:`${state.drawing} ${state.drawing>1?"personnes dessinent":"personne dessine"} en ce moment.`,style:"margin-top:6px"}));
     }
   }
-  let lastSlot = 0;
-  setInterval(() => { renderResv(); const s = baseSlot(); if (s !== lastSlot){ lastSlot = s; updateNums(); if (edReady) renderEd(); } }, 1000);
+  setInterval(renderResv, 1000);
 
   /* ---------- ÉDITEUR ---------- */
   const ed = $("ed"), ectx = ed.getContext("2d");
-  const off = document.createElement("canvas"); off.width=W; off.height=H; const octx = off.getContext("2d");
+  const off = el("canvas",{width:W,height:H}), octx = off.getContext("2d");
   let px = new Uint8Array(N);
-  let tool = "pen", color = 1, size = 1, showOnion = true, showGrid = true, showGuide = true;
+  let tool = "pen", color = 1, size = 1, onion = 2, showGrid = true, showGuide = true;
   const undoS = [], redoS = [];
+  let batch = [];
 
   { const d = dec(store.get("mosaic-draft")); if (d) px = d; $("sig").value = store.get("mosaic-sig") || ""; }
   try { const b = JSON.parse(store.get("mosaic-batch")||"[]"); if (Array.isArray(b)) batch = b.map(dec).filter(Boolean).slice(0,23); } catch(e){}
   let saveT; const saveDraft = () => { clearTimeout(saveT); saveT = setTimeout(()=>{ store.set("mosaic-draft", enc(px)); renderBatch(); }, 300); };
   const saveBatch = () => store.set("mosaic-batch", JSON.stringify(batch.map(enc)));
 
+  const editSlot = () => currentSlot() || (guessSlot() + batch.length);
+  // pas précédents : d'abord mes propres pas mis de côté, puis la marche, puis le robot
+  function prevPx(k){ // k = 1, 2, 3 pas en arrière
+    if (batch.length - k >= 0) return batch[batch.length - k];
+    const s = editSlot() - k;
+    if (s < 1) return null;
+    return slotPx(s) || "robot:" + poseOf(s);
+  }
   function renderEd(){
-    const d = toImage(px);
-    const ghost = showOnion ? (batch.length ? batch[batch.length-1] : frames.length ? frames[frames.length-1].px : null) : null;
-    if (ghost){
-      for (let i=0;i<N;i++) if (px[i]===0 && ghost[i]!==0){
-        const g=RGB[ghost[i]], a=.3;
-        d.data[i*4]   = Math.round(255*(1-a) + (g[0]*.4+234*.6)*a);
-        d.data[i*4+1] = Math.round(255*(1-a) + (g[1]*.4+50*.6)*a);
-        d.data[i*4+2] = Math.round(255*(1-a) + (g[2]*.4+60*.6)*a);
-      }
+    const d = pxImage(px);
+    const tint = [[234,50,60,.32],[234,50,60,.18],[234,50,60,.1]];
+    for (let k = Math.min(onion,3); k >= 1; k--){
+      const g = prevPx(k); if (!g) continue;
+      const [r,gg,b,a] = tint[k-1];
+      if (typeof g === "string"){ const rob = GUIDE[+g.split(":")[1]];
+        for (let i=0;i<N;i++) if (px[i]===0 && rob[i]===1){ d.data[i*4]=Math.round(d.data[i*4]*(1-a)+r*a); d.data[i*4+1]=Math.round(d.data[i*4+1]*(1-a)+gg*a); d.data[i*4+2]=Math.round(d.data[i*4+2]*(1-a)+b*a); }
+        continue; }
+      for (let i=0;i<N;i++) if (px[i]===0 && g[i]!==0){ const c=RGB[g[i]];
+        d.data[i*4]   = Math.round(d.data[i*4]*(1-a)   + (c[0]*.4+r*.6)*a);
+        d.data[i*4+1] = Math.round(d.data[i*4+1]*(1-a) + (c[1]*.4+gg*.6)*a);
+        d.data[i*4+2] = Math.round(d.data[i*4+2]*(1-a) + (c[2]*.4+b*.6)*a); }
     }
     if (showGuide){
-      const g = GUIDE[(baseSlot() + batch.length - 1) % 8], b = [0,152,220];
+      const g = GUIDE[poseOf(editSlot())], b = [0,152,220];
       for (let i=0;i<N;i++) if (g[i] && px[i]===0){ const a = g[i]===1 ? .5 : .14;
         for (let c=0;c<3;c++) d.data[i*4+c] = Math.round(d.data[i*4+c]*(1-a) + b[c]*a); }
     }
@@ -474,67 +723,119 @@
       ectx.strokeStyle="rgba(20,17,26,.15)"; ectx.stroke();
     }
   }
+  function refreshEditor(){
+    const s = editSlot(), approx = !currentSlot();
+    $("nextNum").textContent = (approx ? "~" : "") + s;
+    $("poseNum").textContent = poseOf(s) + 1;
+    renderEd();
+  }
 
   const snapshot = () => { undoS.push(px.slice()); if (undoS.length>60) undoS.shift(); redoS.length=0; };
   const undo = () => { if (!undoS.length) return; redoS.push(px.slice()); px = undoS.pop(); renderEd(); saveDraft(); };
   const redo = () => { if (!redoS.length) return; undoS.push(px.slice()); px = redoS.pop(); renderEd(); saveDraft(); };
   function stamp(x,y,c){
     const o = Math.floor((size-1)/2);
-    for (let dy=0;dy<size;dy++) for (let dx=0;dx<size;dx++){
-      const X=x-o+dx, Y=y-o+dy; if (X>=0&&Y>=0&&X<W&&Y<H) px[Y*W+X]=c; }
+    for (let dy=0;dy<size;dy++) for (let dx=0;dx<size;dx++){ const X=x-o+dx, Y=y-o+dy; if (X>=0&&Y>=0&&X<W&&Y<H) px[Y*W+X]=c; }
   }
   function line(x0,y0,x1,y1,c){
     const dx=Math.abs(x1-x0), sx=x0<x1?1:-1, dy=-Math.abs(y1-y0), sy=y0<y1?1:-1; let e=dx+dy;
-    for(;;){ stamp(x0,y0,c); if (x0===x1&&y0===y1) break; const e2=2*e;
-      if (e2>=dy){ e+=dy; x0+=sx; } if (e2<=dx){ e+=dx; y0+=sy; } }
+    for(;;){ stamp(x0,y0,c); if (x0===x1&&y0===y1) break; const e2=2*e; if (e2>=dy){ e+=dy; x0+=sx; } if (e2<=dx){ e+=dx; y0+=sy; } }
   }
+  function rect(x0,y0,x1,y1,c){ line(x0,y0,x1,y0,c); line(x1,y0,x1,y1,c); line(x1,y1,x0,y1,c); line(x0,y1,x0,y0,c); }
   function flood(x,y,c){
     const t = px[y*W+x]; if (t===c) return; const st=[y*W+x];
-    while (st.length){ const i=st.pop(); if (px[i]!==t) continue; px[i]=c;
-      const X=i%W, Y=(i/W)|0;
+    while (st.length){ const i=st.pop(); if (px[i]!==t) continue; px[i]=c; const X=i%W, Y=(i/W)|0;
       if (X>0) st.push(i-1); if (X<W-1) st.push(i+1); if (Y>0) st.push(i-W); if (Y<H-1) st.push(i+W); }
   }
+  function shift(dx,dy){ snapshot(); const n = new Uint8Array(N);
+    for (let y=0;y<H;y++) for (let x=0;x<W;x++){ const X=x+dx, Y=y+dy; if (X>=0&&Y>=0&&X<W&&Y<H) n[Y*W+X]=px[y*W+x]; }
+    px = n; renderEd(); saveDraft(); touchActivity(); }
+  function mirror(){ snapshot(); const n = new Uint8Array(N);
+    for (let y=0;y<H;y++) for (let x=0;x<W;x++) n[y*W+(W-1-x)] = px[y*W+x];
+    px = n; renderEd(); saveDraft(); touchActivity(); }
   const cell = e => { const r=ed.getBoundingClientRect();
-    return [Math.min(W-1,Math.max(0,Math.floor((e.clientX-r.left)/r.width*W))),
-            Math.min(H-1,Math.max(0,Math.floor((e.clientY-r.top)/r.height*H)))]; };
+    return [Math.min(W-1,Math.max(0,Math.floor((e.clientX-r.left)/r.width*W))), Math.min(H-1,Math.max(0,Math.floor((e.clientY-r.top)/r.height*H)))]; };
 
-  let drawing=false, lx=0, ly=0;
-  ed.addEventListener("pointerdown", e => {
-    e.preventDefault(); const [x,y]=cell(e);
+  /* dessin + zoom à deux doigts */
+  const wrap = $("canvasWrap"), zoomer = $("zoomer");
+  let zoom = { s: 1, x: 0, y: 0 };
+  const touches = new Map();
+  let drawing = false, lx = 0, ly = 0, sx0 = 0, sy0 = 0, base = null, pinch = null;
+  function applyZoom(){
+    const r = wrap.getBoundingClientRect(), w = r.width, h = r.height;
+    zoom.s = Math.min(6, Math.max(1, zoom.s));
+    zoom.x = Math.min(0, Math.max(w - w*zoom.s, zoom.x)); zoom.y = Math.min(0, Math.max(h - h*zoom.s, zoom.y));
+    zoomer.style.transform = `translate(${zoom.x}px,${zoom.y}px) scale(${zoom.s})`;
+    $("zoomReset").classList.toggle("hidden", zoom.s <= 1.01);
+  }
+  $("zoomReset").onclick = () => { zoom = { s:1, x:0, y:0 }; applyZoom(); };
+  wrap.addEventListener("pointerdown", e => {
+    if (e.target.id === "zoomReset") return;
+    e.preventDefault();
+    if (e.pointerType === "touch"){
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2){
+        if (drawing && base){ px = base; renderEd(); undoS.pop(); }   // le 2e doigt annule le trait commencé
+        drawing = false;
+        const [a, b] = [...touches.values()], r = wrap.getBoundingClientRect();
+        pinch = { d: Math.hypot(a.x-b.x, a.y-b.y), s: zoom.s, x: zoom.x, y: zoom.y, mx: (a.x+b.x)/2 - r.left, my: (a.y+b.y)/2 - r.top };
+        return;
+      }
+      if (touches.size > 2) return;
+    }
+    const [x,y] = cell(e);
     if (tool==="pick"){ setColor(px[y*W+x]); setTool("pen"); return; }
-    reserve(false);
-    snapshot();
+    touchActivity(); snapshot(); base = px.slice();
     if (tool==="fill"){ flood(x,y,color); renderEd(); saveDraft(); return; }
-    drawing=true; ed.setPointerCapture(e.pointerId); lx=x; ly=y;
-    stamp(x,y, tool==="eraser"?0:color); renderEd();
+    drawing = true; wrap.setPointerCapture(e.pointerId); lx=sx0=x; ly=sy0=y;
+    if (tool==="pen"||tool==="eraser") stamp(x,y, tool==="eraser"?0:color);
+    else if (tool==="line") line(x,y,x,y,color);
+    else if (tool==="rect") rect(x,y,x,y,color);
+    renderEd();
   });
-  ed.addEventListener("pointermove", e => {
-    if (!drawing) return; const [x,y]=cell(e);
-    if (x!==lx||y!==ly){ line(lx,ly,x,y, tool==="eraser"?0:color); lx=x; ly=y; renderEd(); }
+  wrap.addEventListener("pointermove", e => {
+    if (e.pointerType === "touch" && touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && touches.size === 2){
+      const [a, b] = [...touches.values()], r = wrap.getBoundingClientRect();
+      const s = Math.min(6, Math.max(1, pinch.s * Math.hypot(a.x-b.x, a.y-b.y) / pinch.d));
+      const mx = (a.x+b.x)/2 - r.left, my = (a.y+b.y)/2 - r.top;
+      zoom.s = s; zoom.x = mx - (pinch.mx - pinch.x) * s / pinch.s; zoom.y = my - (pinch.my - pinch.y) * s / pinch.s;
+      applyZoom(); return;
+    }
+    if (!drawing) return;
+    const [x,y]=cell(e);
+    if (tool==="pen"||tool==="eraser"){ if (x!==lx||y!==ly){ line(lx,ly,x,y, tool==="eraser"?0:color); lx=x; ly=y; renderEd(); } }
+    else if (tool==="line"){ px = base.slice(); line(sx0,sy0,x,y,color); renderEd(); }
+    else if (tool==="rect"){ px = base.slice(); rect(sx0,sy0,x,y,color); renderEd(); }
   });
-  const end = () => { if (drawing){ drawing=false; saveDraft(); } };
-  ed.addEventListener("pointerup", end); ed.addEventListener("pointercancel", end);
-  ed.addEventListener("contextmenu", e=>e.preventDefault());
+  const end = e => {
+    if (e && e.pointerType === "touch"){ touches.delete(e.pointerId); if (touches.size < 2) pinch = null; }
+    if (drawing){ drawing=false; base=null; saveDraft(); }
+  };
+  wrap.addEventListener("pointerup", end); wrap.addEventListener("pointercancel", end);
+  wrap.addEventListener("contextmenu", e=>e.preventDefault());
+  window.addEventListener("resize", applyZoom);
 
   function setTool(t){ tool=t; document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("on", b.dataset.tool===t)); }
   document.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => setTool(b.dataset.tool));
+  document.querySelectorAll("[data-shift]").forEach(b => b.onclick = () => { const [dx,dy] = b.dataset.shift.split(",").map(Number); shift(dx,dy); });
+  $("mirror").onclick = mirror;
   $("undo").onclick = undo; $("redo").onclick = redo;
   let clearArmed=false;
   $("clear").onclick = () => {
     if (!clearArmed){ clearArmed=true; toast("Clique encore sur « vider » pour tout effacer."); setTimeout(()=>clearArmed=false,2500); return; }
     clearArmed=false; snapshot(); px.fill(0); renderEd(); saveDraft();
   };
-
   const palEl = $("pal");
-  PAL.forEach((h,i) => { const b=document.createElement("button"); b.className="sw"; b.style.background=h;
-    b.title = i===0 ? "blanc (fond)" : h; b.setAttribute("aria-label", i===0 ? "blanc, couleur du fond" : "couleur "+h);
+  PAL.forEach((h,i) => { const b=el("button",{className:"sw",title: i===0 ? "blanc (fond)" : h}); b.style.background=h;
+    b.setAttribute("aria-label", i===0 ? "blanc, couleur du fond" : "couleur "+h);
     b.onclick=()=>{ setColor(i); if(tool==="eraser"||tool==="pick") setTool("pen"); }; palEl.appendChild(b); });
   function setColor(i){ color=i; [...palEl.children].forEach((b,j)=>b.classList.toggle("on", j===i));
     $("curSw").style.background=PAL[i]; $("curName").textContent = i===0 ? "blanc (fond)" : PAL[i]; }
   setColor(1);
-
   document.querySelectorAll("#sizes button").forEach(b => b.onclick = () => { size=+b.dataset.s; document.querySelectorAll("#sizes button").forEach(x=>x.classList.toggle("on", x===b)); });
-  $("onion").onchange = e => { showOnion=e.target.checked; renderEd(); };
+  const setOnion = v => { onion = v; document.querySelectorAll("#onionSel button").forEach(x=>x.classList.toggle("on", +x.dataset.o===v)); renderEd(); };
+  document.querySelectorAll("#onionSel button").forEach(b => b.onclick = () => setOnion(+b.dataset.o));
   $("grid").onchange = e => { showGrid=e.target.checked; renderEd(); };
   $("guide").onchange = e => { showGuide=e.target.checked; renderEd(); };
   $("sig").oninput = e => store.set("mosaic-sig", e.target.value);
@@ -544,85 +845,244 @@
     const k=e.key.toLowerCase();
     if ((e.ctrlKey||e.metaKey) && k==="z"){ e.preventDefault(); e.shiftKey?redo():undo(); return; }
     if ((e.ctrlKey||e.metaKey) && k==="y"){ e.preventDefault(); redo(); return; }
-    if ($("modal").classList.contains("open")){ if (k==="escape") close(); return; }
+    if (document.querySelector(".modal.open")){ if (k==="escape"){ closePay(); closeFiche(); } return; }
+    if (e.shiftKey && k.startsWith("arrow")){ e.preventDefault(); shift(k==="arrowleft"?-1:k==="arrowright"?1:0, k==="arrowup"?-1:k==="arrowdown"?1:0); return; }
     if (k==="b") setTool("pen"); else if (k==="e") setTool("eraser"); else if (k==="g") setTool("fill"); else if (k==="i") setTool("pick");
-    else if (k==="o"){ $("onion").click(); }
-    else if (k==="m"){ $("guide").click(); }
-    else if (k==="#"){ $("grid").click(); }
+    else if (k==="l") setTool("line"); else if (k==="r") setTool("rect"); else if (k==="x") mirror();
+    else if (k==="o") setOnion((onion+1)%4);
+    else if (k==="m") $("guide").click();
+    else if (k==="#") $("grid").click();
   });
 
-  /* ---------- SÉRIE + MODE LIBRE ---------- */
+  /* ---------- APERÇU DU MOUVEMENT ---------- */
   const isEmpty = p => !p.some(v=>v!==0);
   const myFrames = () => isEmpty(px) ? batch.slice() : [...batch, px.slice()];
+  function contextSeq(firstSlot, count, extra){ // images : `count` cases avant firstSlot, puis `extra`
+    const seq = [];
+    for (let s = Math.max(1, firstSlot - count); s < firstSlot; s++) seq.push(slotImage(s));
+    for (const p of extra) seq.push(pxImage(p));
+    return seq;
+  }
+  let pvTimer = null;
+  $("pvBtn").onclick = () => {
+    const pctx = $("pvCanvas").getContext("2d");
+    if (pvTimer){ clearInterval(pvTimer); pvTimer = null; $("pvBtn").textContent = "▶ jouer"; renderPvStill(); return; }
+    const mine = [...batch, px.slice()], first = editSlot() - batch.length;
+    const seq = contextSeq(first, 7, mine); let k = 0;
+    pctx.putImageData(seq[0],0,0);
+    pvTimer = setInterval(() => { k=(k+1)%seq.length; pctx.putImageData(seq[k],0,0); }, 1000/FPS);
+    $("pvBtn").textContent = "■ arrêter";
+  };
+  function renderPvStill(){ $("pvCanvas").getContext("2d").putImageData(pxImage(px),0,0); }
+
+  /* ---------- SÉRIE + MODE LIBRE ---------- */
   function renderBatch(){
-    const el = $("batch"); el.innerHTML = "";
+    const box = $("batch"); box.innerHTML = "";
     batch.forEach((b,i) => {
-      const d = document.createElement("div"); d.className = "thumb";
-      const n = Object.assign(document.createElement("span"),{textContent:i+1});
-      const x = Object.assign(document.createElement("button"),{textContent:"×",title:"Retirer ce pas"});
-      x.setAttribute("aria-label","Retirer le pas "+(i+1));
-      x.onclick = () => { batch.splice(i,1); saveBatch(); renderBatch(); renderEd(); reserve(true); };
-      d.append(thumbCanvas(b), n, x); el.appendChild(d);
+      const x = el("button",{textContent:"×",title:"Retirer ce pas"}); x.setAttribute("aria-label","Retirer le pas "+(i+1));
+      x.onclick = () => { batch.splice(i,1); saveBatch(); renderBatch(); refreshEditor(); };
+      box.appendChild(el("div",{className:"thumb"}, canvasOf(pxImage(b)), el("span",{textContent:i+1}), x));
     });
-    el.style.display = batch.length ? "grid" : "none";
+    box.style.display = batch.length ? "grid" : "none";
     $("batchCount").textContent = batch.length ? "· "+batch.length+" pas en attente" : "";
     $("nextBtn").disabled = batch.length >= CONF.maxSeries-1;
-    const series = batch.length + 1, free = series >= 3;
+    const free = batch.length + 1 >= 3;
     $("freeNote").classList.toggle("hidden", !free);
-    if (free) $("freeNote").textContent = "✦ Mode libre débloqué. Tes pas du milieu peuvent danser, sauter, tomber… Seule règle : ton dernier pas reprend la pose du guide, pour que la marche continue après toi.";
+    if (free) $("freeNote").textContent = "✦ Mode libre débloqué. Tes pas du milieu peuvent danser, sauter, tomber… Seule règle : ton dernier pas reprend la pose du robot, pour que la marche continue après toi.";
     $("seriesNote").classList.toggle("hidden", free);
     const n = Math.max(1, myFrames().length);
     $("payBtn").textContent = n > 1 ? `Ajouter mes ${n} pas · ${euros(n)}` : `Ajouter mon pas · ${euros(1)}`;
-    updateNums();
+    if (!pvTimer) renderPvStill();
   }
-  $("nextBtn").onclick = () => {
+  $("nextBtn").onclick = async () => {
     if (isEmpty(px)){ toast("Dessine d'abord ce pas avant de passer au suivant."); return; }
     if (batch.length >= CONF.maxSeries-1){ toast(`${CONF.maxSeries} pas maximum par série.`); return; }
+    if (online){
+      const r = await reserve(batch.length + 2, "user");
+      if (r && r.extendFailed){ toast("La case suivante vient d'être prise par quelqu'un : publie ta série maintenant, tu pourras en commencer une autre après.", 6500); return; }
+      if (r && r.status === "queued"){ toast("Tu es dans la file d'attente : tu pourras continuer ta série dès qu'une place se libère.", 5000); }
+    }
     batch.push(px.slice()); saveBatch(); snapshot(); px.fill(0); saveDraft();
-    renderBatch(); renderEd(); reserve(true);
-    toast(batch.length+1 === 3 ? "Mode libre débloqué ! Le calque montre maintenant ton propre pas." : `Pas ${batch.length} mis de côté. Le calque montre maintenant ton propre pas.`);
+    renderBatch(); refreshEditor();
+    toast(batch.length+1 === 3 ? "Mode libre débloqué ! Le calque montre maintenant tes propres pas." : `Pas ${batch.length} mis de côté. Le calque montre maintenant ton propre pas.`);
   };
 
-  /* ---------- VOTES ---------- */
-  $("heart").onclick = async () => {
-    if (!frames.length) return;
-    setPlaying(false);
-    const f = frames[idx];
+  /* ---------- VOTES + SIGNALEMENTS ---------- */
+  async function vote(f){
     const was = myVotes.has(f.id);
     if (was) myVotes.delete(f.id); else myVotes.add(f.id);
-    state.votes[f.id] = Math.max(0, (state.votes[f.id]||0) + (was ? -1 : 1));
+    votes.set(f.id, Math.max(0, (votes.get(f.id)||0) + (was ? -1 : 1)));
     drawLoop();
-    try { const r = await api("/api/vote", { clientId, frameId: f.id }); state.votes[f.id] = r.count; if (r.on) myVotes.add(f.id); else myVotes.delete(f.id); }
+    try { const r = await B.vote(f.id); votes.set(f.id, r.count); if (r.on) myVotes.add(f.id); else myVotes.delete(f.id); }
     catch(e){ toast(e.message); if (was) myVotes.add(f.id); else myVotes.delete(f.id); }
     drawLoop(); renderTop();
+  }
+  $("heart").onclick = () => { setPlaying(false); const f = bySlot.get(idx+1); if (f) vote(f); };
+  const flagged = new Set(JSON.parse(store.get("mosaic-flags") || "[]"));
+  async function report(f){
+    if (flagged.has(f.id)){ toast("Tu as déjà signalé ce pas, merci."); return; }
+    try {
+      const r = await B.report(f.id);
+      flagged.add(f.id); store.set("mosaic-flags", JSON.stringify([...flagged]));
+      toast(r.hidden ? "Merci. Ce pas est masqué en attendant la modération." : "Merci, ce pas est signalé à la modération.");
+    } catch(e){ toast(e.message); }
+  }
+  let flagArmed = false;
+  $("flagBtn").onclick = () => {
+    setPlaying(false);
+    const f = bySlot.get(idx+1); if (!f) return;
+    if (!flagArmed){ flagArmed = true; toast("Signaler ce pas comme choquant ? Clique encore sur ⚑ pour confirmer."); setTimeout(()=>flagArmed=false, 3000); return; }
+    flagArmed = false; report(f);
   };
   function renderTop(){
-    const el = $("top"); el.innerHTML = "";
-    const ranked = frames.map((f,i)=>({f,i,v:state.votes[f.id]||0})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v||a.i-b.i).slice(0,12);
-    if (!ranked.length){ el.append(Object.assign(document.createElement("p"),{className:"note",textContent:"Pas encore de coup de cœur. Mets la marche en pause et clique sur ♡ sous l'animation."})); return; }
+    const box = $("top"); box.innerHTML = "";
+    const ranked = [...bySlot.values()].map(f=>({f,v:votes.get(f.id)||0})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v||a.f.slot-b.f.slot).slice(0,12);
+    if (!ranked.length){ box.append(el("p",{className:"note",textContent:"Pas encore de coup de cœur. Mets la marche en pause et clique sur ♡ sous l'animation."})); return; }
     ranked.forEach((x,r) => {
-      const b = document.createElement("button"); b.className = "card-f";
-      const info = document.createElement("div");
-      info.append(Object.assign(document.createElement("span"),{className:"rk",textContent:`#${r+1} `}), `pas ${x.i+1} · ♥ ${x.v}`, document.createElement("br"),
-        Object.assign(document.createElement("b"),{textContent:x.f.name||"anonyme"}));
-      b.append(thumbCanvas(x.f.px), info);
-      b.onclick = () => { setPlaying(false); idx = x.i; drawLoop(); window.scrollTo({top:0,behavior:"smooth"}); };
-      el.appendChild(b);
+      const info = el("div",{}, el("span",{className:"rk",textContent:`#${r+1} `}), `pas ${x.f.slot} · ♥ ${x.v}`, el("br"), el("b",{textContent:x.f.name||"anonyme"}));
+      const b = el("button",{className:"card-f"}, canvasOf(pxImage(framePx(x.f))), info);
+      b.onclick = () => openFiche(x.f.slot);
+      box.appendChild(b);
     });
   }
 
   /* ---------- CRÉDITS ---------- */
   function renderCredits(){
-    const el = $("creditList"); el.innerHTML = "";
-    if (!frames.length){ el.append(Object.assign(document.createElement("li"),{textContent:"Personne pour l'instant."})); return; }
+    const box = $("creditList"); box.innerHTML = "";
+    const list = [...bySlot.values()].sort((a,b)=>a.slot-b.slot);
+    if (!list.length){ box.append(el("li",{textContent:"Personne pour l'instant."})); return; }
     let i = 0;
-    while (i < frames.length){
-      const f = frames[i]; let j = i;
-      while (j+1 < frames.length && frames[j+1].sub===f.sub) j++;
-      const li = document.createElement("li");
-      li.append(i===j ? `n°${i+1} · ` : `n°${i+1}–${j+1} · `, Object.assign(document.createElement("b"),{textContent:f.name||"anonyme"}), ` · ${fmtDate(f.t)}`);
-      el.appendChild(li); i = j+1;
+    while (i < list.length){
+      const f = list[i]; let j = i;
+      while (j+1 < list.length && list[j+1].sub===f.sub && list[j+1].slot===list[j].slot+1) j++;
+      box.appendChild(el("li",{}, i===j ? `n°${f.slot} · ` : `n°${f.slot}–${list[j].slot} · `, el("b",{textContent:f.name||"anonyme"}), ` · ${fmtDate(f.t)}`));
+      i = j+1;
     }
+  }
+
+  /* ---------- ADMIN (prototype : la propriétaire, directement dans la page) ---------- */
+  function renderAdmin(){
+    const A = B.admin;
+    $("admin").classList.toggle("hidden", !(A && A.isOwner));
+    if (!(A && A.isOwner)) return;
+    const box = $("adminList"); box.innerHTML = "";
+    const all = [...frames.values()].sort((a,b)=>(b.hidden?1:0)-(a.hidden?1:0) || (b.reports||0)-(a.reports||0) || b.t-a.t);
+    if (!all.length){ box.append(el("p",{className:"note",textContent:"Aucun pas pour l'instant."})); return; }
+    for (const f of all){
+      const info = el("div",{className:"note"}, el("b",{textContent:`Pas n°${f.slot}`,style:"color:var(--paper);font-weight:500"}));
+      if (f.hidden) info.append(el("span",{className:"tagr",textContent:"masqué"}));
+      else if (f.reports) info.append(el("span",{className:"tagr",textContent:`⚑ ${f.reports}`}));
+      info.append(el("br"), `${f.name||"anonyme"} · ${fmtDate(f.t)} · ♥ ${votes.get(f.id)||0}`);
+      const acts = el("div",{style:"display:flex;flex-direction:column;gap:6px"});
+      if (f.reports || f.hidden){ const ok = el("button",{className:"ghostbtn",textContent:"Garder"}); ok.onclick = async () => { ok.disabled = true; try { await A.restore(f.id); toast("Pas rétabli, signalements effacés."); } catch(e){ toast(e.message); ok.disabled=false; } }; acts.append(ok); }
+      const del = el("button",{className:"del",textContent:"Retirer"}); let armed = false;
+      del.onclick = async () => {
+        if (!armed){ armed=true; del.classList.add("armed"); del.textContent="Confirmer"; setTimeout(()=>{armed=false;del.classList.remove("armed");del.textContent="Retirer";},3000); return; }
+        del.disabled = true; try { await A.remove(f.id); toast(`Pas n°${f.slot} retiré : le robot reprend sa case.`); } catch(e){ toast(e.message); del.disabled=false; }
+      };
+      acts.append(del);
+      box.appendChild(el("div",{className:"admin-row"}, canvasOf(pxImage(framePx(f))), info, acts));
+    }
+  }
+
+  /* ---------- FICHE D'UN PAS ---------- */
+  let ficheSlot = 0, ficheTimer = null;
+  function openFiche(slot){
+    ficheSlot = slot; setPlaying(false);
+    const f = bySlot.get(slot);
+    $("fTitle").textContent = `Pas n°${slot}`;
+    $("fCanvas").getContext("2d").putImageData(slotImage(slot),0,0);
+    const meta = $("fMeta"); meta.textContent = "";
+    if (f){
+      meta.append("dessiné par ", el("b",{textContent:f.name||"anonyme"}), ` · ${fmtDate(f.t)} · pose ${poseOf(slot)+1}/8 · ♥ ${votes.get(f.id)||0}`, el("br"),
+        CONF.nft ? "Ce pas est un NFT qui appartient à son auteur." : "");
+    } else meta.append(`Cette case attend encore son dessin (pose ${poseOf(slot)+1}/8) : c'est le robot qui marche à sa place.`);
+    $("fFlag").classList.toggle("hidden", !f); $("fVideo").disabled = false;
+    $("fNote").classList.add("hidden"); $("vidProg").classList.add("hidden");
+    $("fLoop").textContent = "▶ voir le mouvement";
+    $("ficheModal").classList.add("open");
+    try { if (location.hash !== "#pas-"+slot) history.replaceState(null, "", B.routeFor ? B.routeFor(slot) : "#pas-"+slot); } catch(e){}
+  }
+  function closeFiche(){
+    $("ficheModal").classList.remove("open"); clearInterval(ficheTimer); ficheTimer = null;
+    try { history.replaceState(null, "", B.routeFor ? B.routeFor(0) : location.pathname + location.search); } catch(e){}
+  }
+  $("fClose").onclick = closeFiche;
+  $("ficheModal").addEventListener("click", e => { if (e.target.id==="ficheModal") closeFiche(); });
+  $("fGo").onclick = () => { idx = ficheSlot - 1; drawLoop(); closeFiche(); window.scrollTo({top:0,behavior:"smooth"}); };
+  $("fLoop").onclick = () => {
+    const c = $("fCanvas").getContext("2d");
+    if (ficheTimer){ clearInterval(ficheTimer); ficheTimer = null; c.putImageData(slotImage(ficheSlot),0,0); $("fLoop").textContent = "▶ voir le mouvement"; return; }
+    const seq = []; for (let s = Math.max(1, ficheSlot-4); s <= Math.min(Math.max(maxSlot, ficheSlot), ficheSlot+3); s++) seq.push(slotImage(s));
+    let k = 0; ficheTimer = setInterval(() => { k=(k+1)%seq.length; c.putImageData(seq[k],0,0); }, 1000/FPS);
+    $("fLoop").textContent = "■ arrêter";
+  };
+  $("fCopy").onclick = async () => {
+    const url = B.permalink(ficheSlot);
+    try { await navigator.clipboard.writeText(url); toast("Lien copié : " + url); }
+    catch(e){ $("fNote").textContent = url; $("fNote").classList.remove("hidden"); }
+  };
+  let ficheFlagArmed = false;
+  $("fFlag").onclick = () => {
+    const f = bySlot.get(ficheSlot); if (!f) return;
+    if (!ficheFlagArmed){ ficheFlagArmed = true; $("fFlag").textContent = "⚑ confirmer le signalement"; setTimeout(()=>{ ficheFlagArmed=false; $("fFlag").textContent="⚑ signaler"; }, 3000); return; }
+    ficheFlagArmed = false; $("fFlag").textContent = "⚑ signaler"; report(f);
+  };
+  $("fVideo").onclick = () => makeVideo(ficheSlot, null);
+  function handleRoute(){
+    const m = (location.hash.match(/^#pas-(\d+)$/) || location.pathname.match(/\/pas\/(\d+)\/?$/));
+    if (!m) return;
+    const s = +m[1];
+    if (s >= 1 && (s <= maxSlot) && !$("ficheModal").classList.contains("open")) openFiche(s);
+  }
+  window.addEventListener("hashchange", handleRoute);
+
+  /* ---------- VIDÉO VERTICALE 1080 × 1920 (stories Instagram) ---------- */
+  async function makeVideo(slot, mineOverride){
+    if (typeof MediaRecorder === "undefined"){ toast("Ton navigateur ne sait pas créer de vidéo. Essaie avec Chrome, Safari ou Firefox récents."); return; }
+    const btn = $("fVideo"); btn.disabled = true; btn.textContent = "création de la vidéo…";
+    const prog = $("vidProg"); prog.classList.remove("hidden"); prog.firstChild.style.width = "0";
+    try {
+      const f = bySlot.get(slot);
+      const seq = [];
+      const from = Math.max(1, slot - 7), to = mineOverride ? slot - 1 : slot;
+      for (let s = from; s <= to; s++) seq.push(slotImage(s));
+      if (mineOverride) mineOverride.forEach(p => seq.push(pxImage(p)));
+      const loops = Math.max(2, Math.ceil(40 / seq.length));
+      const W2 = 1080, H2 = 1920, cv = el("canvas",{width:W2,height:H2}), c = cv.getContext("2d");
+      const small = el("canvas",{width:W,height:H}), sc = small.getContext("2d");
+      try { await document.fonts.load("40px Silkscreen"); } catch(e){}
+      const name = f ? (f.name || "anonyme") : ($("sig").value.trim() || "anonyme");
+      const draw = img => {
+        sc.putImageData(img,0,0); c.imageSmoothingEnabled = false;
+        c.drawImage(small, 0, 0, W2, H2);
+        c.fillStyle = "rgba(20,17,26,.88)"; c.fillRect(0, H2-190, W2, 190);
+        c.fillStyle = "#f4efe6"; c.font = "56px Silkscreen, monospace"; c.textBaseline = "middle";
+        c.fillText("MOSAIC ARMY", 60, H2-125);
+        c.fillStyle = "#ffc825"; c.font = "34px Silkscreen, monospace";
+        c.fillText(`pas n°${slot} · par ${name}`.slice(0, 40), 60, H2-62);
+      };
+      draw(seq[0]);
+      const types = ["video/mp4;codecs=avc1.42E01E","video/mp4","video/webm;codecs=vp9","video/webm"];
+      const type = types.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || "";
+      const stream = cv.captureStream(FPS), rec = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 6e6 } : undefined);
+      const chunks = []; rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+      const done = new Promise(r => rec.onstop = r);
+      rec.start();
+      const total = seq.length * loops;
+      for (let i = 0; i < total; i++){
+        draw(seq[i % seq.length]);
+        prog.firstChild.style.width = Math.round(100*(i+1)/total) + "%";
+        await new Promise(r => setTimeout(r, 1000/FPS));
+      }
+      rec.stop(); await done;
+      const mime = rec.mimeType || type || "video/webm", ext = mime.includes("mp4") ? "mp4" : "webm";
+      const blob = new Blob(chunks, { type: mime.split(";")[0] });
+      await B.saveFile(blob, `mosaic-army-pas-${slot}.${ext}`, `Mosaic Army — pas n°${slot}`);
+      if (ext === "webm"){ $("fNote").textContent = "Vidéo au format WebM : pour Instagram, ouvre-la depuis ton téléphone ou convertis-la en MP4."; $("fNote").classList.remove("hidden"); }
+    } catch(e){
+      if (e && e.name !== "AbortError") toast("La vidéo n'a pas pu être créée : " + (e.message || e));
+    } finally { btn.disabled = false; btn.textContent = "vidéo pour Instagram"; prog.classList.add("hidden"); }
   }
 
   /* ---------- PAIEMENT ---------- */
@@ -630,54 +1090,54 @@
   function loadTurnstile(){
     if (!CONF.turnstileSiteKey) return Promise.resolve(null);
     if (window.turnstile) return Promise.resolve(window.turnstile);
-    return new Promise(resolve => {
-      const s = document.createElement("script");
-      s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; s.async = true;
-      s.onload = () => resolve(window.turnstile || null); s.onerror = () => resolve(null);
-      document.head.appendChild(s);
-    });
+    return new Promise(resolve => { const s = el("script",{src:"https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit",async:true});
+      s.onload = () => resolve(window.turnstile || null); s.onerror = () => resolve(null); document.head.appendChild(s); });
   }
   const showErr = m => { $("mErr").textContent = m; $("mErr").classList.toggle("hidden", !m); };
   $("payBtn").onclick = async () => {
     const mine = myFrames();
     if (!mine.length){ toast("Ta frame est vide : dessine ton pas d'abord."); return; }
     if (CONF.payment === "off"){ toast("Les contributions ne sont pas encore ouvertes. Reviens très vite !"); return; }
-    const a = baseSlot(), z = a + mine.length - 1;
+    if (!online){ toast("La marche ne répond pas pour l'instant, réessaie dans un instant."); return; }
+    let m = me();
+    if (!(m.status === "reserved" && m.until > B.now() && m.n >= mine.length)) m = await reserve(mine.length, "user") || me();
+    if (m.status === "queued"){ toast(`Tu es ${m.position === 1 ? "le prochain" : m.position + "e"} dans la file : tu pourras publier dès qu'une case se libère. Ton dessin est gardé.`, 6000); return; }
+    if (m.status !== "reserved" || m.n < mine.length){ toast(m.extendFailed ? "Les cases qui suivent la tienne ont été prises : retire un pas de ta série ou publie-la en plusieurs fois." : "Impossible de réserver ta case pour l'instant, réessaie."); return; }
+    const a = m.start, z = a + mine.length - 1;
     $("mTitle").textContent = mine.length > 1 ? "Tes pas dans la marche" : "Ton pas dans la marche";
-    $("mNum").textContent = mine.length > 1 ? `Frames n°${a} à ${z}` : `Frame n°${a}`;
+    $("mNum").textContent = mine.length > 1 ? `Cases n°${a} à ${z}` : `Case n°${a}`;
     $("mPrice").textContent = euros(mine.length);
     $("mSig").textContent = $("sig").value.trim() || "anonyme";
     $("confirm").textContent = CONF.payment === "mock" ? "Simuler le paiement" : `Payer ${euros(mine.length)}`;
-    const seq = [...frames.slice(-3).map(f=>f.img), ...mine.map(toImage)]; let k=0;
+    const seq = contextSeq(a, 3, mine); let k=0;
     clearInterval(prevTimer); pctx.putImageData(seq[0],0,0);
-    prevTimer = setInterval(()=>{ k=(k+1)%seq.length; pctx.putImageData(seq[k],0,0); }, 1000/fps);
+    prevTimer = setInterval(()=>{ k=(k+1)%seq.length; pctx.putImageData(seq[k],0,0); }, 1000/FPS);
     const free = mine.length >= 3;
     $("lastWrap").classList.toggle("hidden", !free);
     if (free){
-      const g = GUIDE[(z-1)%8], d = toImage(mine[mine.length-1]);
+      const g = GUIDE[poseOf(z)], d = pxImage(mine[mine.length-1]);
       for (let i=0;i<N;i++) if (g[i]===1){ d.data[i*4]=0; d.data[i*4+1]=152; d.data[i*4+2]=220; }
       $("lastCheck").getContext("2d").putImageData(d,0,0);
-      $("lastLbl").textContent = `Ton dernier pas reprend-il la pose ${(z-1)%8+1}/8 (en bleu) ?`;
+      $("lastLbl").textContent = `Ton dernier pas reprend-il la pose ${poseOf(z)+1}/8 (en bleu) ?`;
     }
     showErr("");
-    $("modal").classList.add("open"); $("email").focus();
-    reserve(false);
+    $("modal").classList.add("open"); (CONF.nft ? $("email") : $("confirm")).focus();
     const ts = await loadTurnstile();
     if (ts && tsWidget === null) tsWidget = ts.render("#ts", { sitekey: CONF.turnstileSiteKey, theme: "dark", callback: t => { tsToken = t; }, "expired-callback": () => { tsToken = ""; } });
   };
-  const close = () => { $("modal").classList.remove("open"); clearInterval(prevTimer); };
-  $("cancel").onclick = close;
-  $("modal").addEventListener("click", e => { if (e.target.id==="modal") close(); });
+  function closePay(){ $("modal").classList.remove("open"); clearInterval(prevTimer); }
+  $("cancel").onclick = closePay;
+  $("modal").addEventListener("click", e => { if (e.target.id==="modal") closePay(); });
 
-  function onPublished(n, slot){
-    snapshot(); px.fill(0); batch = []; saveBatch(); store.set("mosaic-draft", enc(px)); renderBatch(); renderEd();
+  function onPublished(n, slot, mine){
+    snapshot(); px.fill(0); batch = []; saveBatch(); store.set("mosaic-draft", enc(px)); renderBatch(); refreshEditor();
     store.del("mosaic-pending");
-    setPlaying(true); if (slot) idx = Math.max(0, slot - 1);
+    if (slot){ idx = Math.max(0, slot - 1); }
+    setPlaying(true);
     toast(n > 1 ? `Merci ! Tes ${n} pas sont dans la marche.` + (CONF.nft ? " Tes NFT arrivent par e-mail." : "")
                 : "Merci ! Ton pas est dans la marche." + (CONF.nft ? " Ton NFT arrive par e-mail." : ""), 6000);
-    refresh(true);
+    if (slot) setTimeout(() => { openFiche(slot + n - 1); $("fNote").textContent = "Ton pas est dans la marche ! Crée sa vidéo pour la partager en story."; $("fNote").classList.remove("hidden"); }, 600);
   }
-
   $("confirm").onclick = async () => {
     const em = $("email").value.trim();
     if (CONF.nft && !em){ showErr("Indique ton e-mail pour recevoir ton NFT."); $("email").focus(); return; }
@@ -685,11 +1145,12 @@
     if (CONF.turnstileSiteKey && !tsToken){ showErr("Attends la vérification anti-robots juste au-dessus, puis réessaie."); return; }
     showErr("");
     const btn=$("confirm"), label = btn.textContent; btn.disabled=true; btn.textContent="Un instant…";
-    const mine = myFrames(), slot = baseSlot();
+    const mine = myFrames(), slot = me().start;
     try {
-      const r = await api("/api/checkout", { clientId, frames: mine.map(enc), name: $("sig").value.trim().slice(0,24), email: em, turnstileToken: tsToken });
-      if (r.url){ store.set("mosaic-pending", r.submissionId); window.location.href = r.url; return; }
-      close(); onPublished(mine.length, slot);
+      const r = await B.publish({ frames: mine.map(enc), name: $("sig").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot });
+      if (r.url){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot })); window.location.href = r.url; return; }
+      closePay(); state.me = { status: "none" }; renderResv();
+      onPublished(mine.length, r.slot || slot, mine);
     } catch(e){
       showErr(e.message);
       if (window.turnstile && tsWidget !== null){ window.turnstile.reset(tsWidget); tsToken = ""; }
@@ -697,86 +1158,52 @@
   };
   $("email").addEventListener("input", () => showErr(""));
 
-  /* retour de Stripe */
   async function handleReturn(){
     const q = new URLSearchParams(location.search);
     const paid = q.get("paid"), cancelled = q.get("annule");
     if (paid || cancelled) history.replaceState(null, "", location.pathname + location.hash);
     if (cancelled){ toast("Paiement annulé : ton dessin t'attend toujours."); return; }
-    if (!paid || !/^[a-f0-9]{24}$/.test(paid)) return;
-    const n = Math.max(1, myFrames().length);
+    if (!paid || !/^[a-f0-9]{24}$/.test(paid) || !B.submissionStatus) return;
+    let pend = {}; try { pend = JSON.parse(store.get("mosaic-pending") || "{}"); } catch(e){}
+    const n = pend.n || Math.max(1, myFrames().length);
     toast("Paiement reçu, tes pas entrent dans la marche…", 8000);
     for (let i=0;i<20;i++){
-      try { const s = await api("/api/submission/"+paid); if (s.status === "paid"){ onPublished(n); return; } if (s.status === "expired"){ toast("Ce paiement a expiré. Ton dessin est toujours là."); return; } } catch(e){}
+      try { const s = await B.submissionStatus(paid); if (s.status === "paid"){ onPublished(n, s.slot || pend.slot); return; } if (s.status === "expired"){ toast("Ce paiement a expiré. Ton dessin est toujours là."); return; } } catch(e){}
       await new Promise(r=>setTimeout(r,1500));
     }
     toast("Paiement bien reçu ; tes pas apparaîtront dans la marche d'ici quelques minutes.", 8000);
   }
 
-  /* ---------- SYNCHRO AVEC LE SERVEUR ---------- */
-  function setFrames(list){
-    frames = list;
-    $("empty").style.display = frames.length ? "none" : "flex";
-    if (!frames.length) $("status").textContent = online ? "Aucun pas pour l'instant." : "Chargement de la marche…";
-    drawLoop(); updateNums(); if (edReady) renderEd();
-    renderTop(); renderCredits();
-  }
-  async function loadFrames(){
-    const r = await api("/api/frames");
-    const list = [];
-    for (const f of r.frames || []){ const p = dec(f.px); if (!p) continue;
-      list.push({ id:f.id, px:p, img:toImage(p), name: typeof f.name==="string" ? f.name.slice(0,24) : "", t:+f.t||0, sub:f.sub }); }
-    framesVersion = r.version; setFrames(list);
-  }
-  let refreshing = false;
-  async function refresh(force){
-    if (refreshing) return; refreshing = true;
-    try {
-      const s = await api("/api/state?clientId="+clientId);
-      clockSkew = (s.now || Date.now()) - Date.now();
-      state = s; myVotes = new Set(s.myVotes || []);
-      online = true; loaded = true;
-      if (force || s.version !== framesVersion) await loadFrames(); else { drawLoop(); renderTop(); }
-      renderResv(); updateNums();
-    } catch(e){
-      online = false; loaded = true; renderResv();
-      if (!frames.length) $("status").textContent = "La marche ne répond pas pour l'instant…";
-    } finally { refreshing = false; }
-  }
-  setInterval(() => { if (!document.hidden) refresh(false); }, 4000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(false); });
-
-  /* ---------- COOKIES / GOOGLE TAG MANAGER ---------- */
-  function loadGtm(id){
-    window.dataLayer = window.dataLayer || []; window.dataLayer.push({ "gtm.start": Date.now(), event: "gtm.js" });
-    const s = document.createElement("script"); s.async = true; s.src = "https://www.googletagmanager.com/gtm.js?id=" + encodeURIComponent(id);
-    document.head.appendChild(s);
-  }
+  /* ---------- cookies / Google Tag Manager ---------- */
   function setupConsent(){
     if (!CONF.gtmId) return;
+    const load = () => { window.dataLayer = window.dataLayer || []; window.dataLayer.push({ "gtm.start": Date.now(), event: "gtm.js" });
+      document.head.appendChild(el("script",{async:true,src:"https://www.googletagmanager.com/gtm.js?id="+encodeURIComponent(CONF.gtmId)})); };
     $("cookieLink").classList.remove("hidden");
     const c = store.get("mosaic-consent");
-    if (c === "yes") loadGtm(CONF.gtmId); else if (c !== "no") $("consent").classList.remove("hidden");
-    $("consentYes").onclick = () => { store.set("mosaic-consent","yes"); $("consent").classList.add("hidden"); loadGtm(CONF.gtmId); };
+    if (c === "yes") load(); else if (c !== "no") $("consent").classList.remove("hidden");
+    $("consentYes").onclick = () => { store.set("mosaic-consent","yes"); $("consent").classList.add("hidden"); load(); };
     $("consentNo").onclick = () => { store.set("mosaic-consent","no"); $("consent").classList.add("hidden"); };
     $("cookieBtn").onclick = e => { e.preventDefault(); $("consent").classList.remove("hidden"); };
   }
 
   /* ---------- DÉMARRAGE ---------- */
-  edReady = true;
-  renderBatch(); setFrames([]); renderResv();
+  renderBatch(); refreshEditor(); drawLoop(); renderResv(); renderCounters();
   (async () => {
-    try { CONF = Object.assign(CONF, await api("/api/config")); } catch(e){}
-    document.querySelectorAll(".unitPrice").forEach(el => el.textContent = euros(1));
+    try { CONF = Object.assign(CONF, await B.start({ onFrames, onState, onVotes })); }
+    catch(e){ $("status").textContent = "La marche ne répond pas pour l'instant…"; }
+    document.querySelectorAll(".unitPrice").forEach(x => x.textContent = euros(1));
     $("emailField").classList.toggle("hidden", !CONF.nft);
+    if (CONF.nftNote) $("emailNote").textContent = CONF.nftNote;
     $("mockNote").classList.toggle("hidden", CONF.payment !== "mock");
+    if (CONF.mockText) $("mockNote").innerHTML = CONF.mockText;
     $("stripeNote").classList.toggle("hidden", CONF.payment !== "stripe");
     if (CONF.payment === "off") $("payNote").textContent = "Les contributions ouvrent bientôt : tu peux déjà dessiner, ton dessin est gardé dans ce navigateur.";
-    renderBatch(); setupConsent();
-    await refresh(true);
-    handleReturn();
+    renderBatch(); setupConsent(); renderCounters();
+    handleReturn(); handleRoute();
   })();
 })();
+
 </script>
 </body>
 </html>

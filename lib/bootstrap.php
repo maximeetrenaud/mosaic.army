@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 const MA_W = 54, MA_H = 96, MA_N = 5184, MA_SCALE = 20, MA_FMT = '9x16-e64';
-const MA_RESV_MS = 20 * 60 * 1000;
 
 function cfg(string $key, $default = null) {
     static $c = null;
@@ -96,26 +95,49 @@ function db(): PDO {
     return $pdo;
 }
 function migrate(PDO $pdo, string $driver): void {
-    try { $pdo->query("SELECT v FROM ma_meta WHERE k = 'schema'")->fetch(); return; } catch (Throwable $e) { /* première installation */ }
+    $schema = null;
+    try { $schema = (int) $pdo->query("SELECT v FROM ma_meta WHERE k = 'schema'")->fetchColumn(); } catch (Throwable $e) { /* première installation */ }
+    if ($schema === 3) return;
+    if ($schema !== null && $schema > 0) throw new RuntimeException("La base contient une ancienne version d'essai de Mosaic Army (schéma $schema) : supprime ses tables ma_* puis recharge la page.");
     $suffix = $driver === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
-    $pdo->exec("CREATE TABLE IF NOT EXISTS ma_frames (id VARCHAR(12) PRIMARY KEY, submission_id VARCHAR(24) NOT NULL, slot INT NOT NULL, s INT NOT NULL, t BIGINT NOT NULL,
+    $pdo->exec("CREATE TABLE IF NOT EXISTS ma_frames (id VARCHAR(12) PRIMARY KEY, seq INT NOT NULL, submission_id VARCHAR(24) NOT NULL, slot INT NOT NULL, t BIGINT NOT NULL,
         name VARCHAR(100) NOT NULL DEFAULT '', px MEDIUMTEXT NOT NULL, status VARCHAR(10) NOT NULL, nft_status VARCHAR(12) NOT NULL, nft_attempts INT NOT NULL DEFAULT 0,
         nft_next BIGINT NOT NULL DEFAULT 0, nft_error VARCHAR(400) NULL, nft_id VARCHAR(120) NULL)$suffix");
     $pdo->exec("CREATE TABLE IF NOT EXISTS ma_submissions (id VARCHAR(24) PRIMARY KEY, client_id VARCHAR(40) NOT NULL, frames MEDIUMTEXT NULL, name VARCHAR(100) NOT NULL DEFAULT '',
         email VARCHAR(200) NULL, slot INT NOT NULL, created_at BIGINT NOT NULL, status VARCHAR(20) NOT NULL, amount INT NOT NULL, stripe_session VARCHAR(120) NULL,
         paid_at BIGINT NULL, via VARCHAR(10) NULL)$suffix");
     $pdo->exec("CREATE TABLE IF NOT EXISTS ma_votes (frame_id VARCHAR(12) NOT NULL, voter VARCHAR(24) NOT NULL, PRIMARY KEY (frame_id, voter))$suffix");
-    $pdo->exec("CREATE TABLE IF NOT EXISTS ma_resv (client_id VARCHAR(40) PRIMARY KEY, at BIGINT NOT NULL, until_ms BIGINT NOT NULL, n INT NOT NULL, ip VARCHAR(64) NOT NULL)$suffix");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS ma_reports (frame_id VARCHAR(12) NOT NULL, reporter VARCHAR(24) NOT NULL, t BIGINT NOT NULL, PRIMARY KEY (frame_id, reporter))$suffix");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS ma_resv (client_id VARCHAR(40) PRIMARY KEY, start_slot INT NOT NULL, n INT NOT NULL, at BIGINT NOT NULL, until_ms BIGINT NOT NULL,
+        queued INT NOT NULL DEFAULT 0, qat BIGINT NOT NULL DEFAULT 0, ip VARCHAR(64) NOT NULL)$suffix");
     $pdo->exec("CREATE TABLE IF NOT EXISTS ma_meta (k VARCHAR(40) PRIMARY KEY, v BIGINT NOT NULL)$suffix");
     $pdo->exec("CREATE TABLE IF NOT EXISTS ma_limits (k VARCHAR(120) PRIMARY KEY, n INT NOT NULL, reset_ms BIGINT NOT NULL)$suffix");
-    foreach (['version' => 1, 'nft_lock' => 0, 'schema' => 1] as $k => $v) {
+    foreach (['CREATE INDEX ma_frames_status_slot ON ma_frames (status, slot)', 'CREATE INDEX ma_frames_seq ON ma_frames (seq)',
+              'CREATE INDEX ma_frames_sub ON ma_frames (submission_id)', 'CREATE INDEX ma_votes_voter ON ma_votes (voter)'] as $sql) {
+        try { $pdo->exec($sql); } catch (Throwable $e) { /* index déjà présent */ }
+    }
+    foreach (['epoch' => 1, 'seq' => 0, 'nft_lock' => 0, 'slot_lock' => 0, 'schema' => 3] as $k => $v) {
         $st = $pdo->prepare('SELECT COUNT(*) FROM ma_meta WHERE k = ?'); $st->execute([$k]);
         if (!(int) $st->fetchColumn()) $pdo->prepare('INSERT INTO ma_meta (k, v) VALUES (?, ?)')->execute([$k, $v]);
     }
 }
 function q(string $sql, array $args = []): PDOStatement { $st = db()->prepare($sql); $st->execute($args); return $st; }
 function meta_get(string $k): int { return (int) q('SELECT v FROM ma_meta WHERE k = ?', [$k])->fetchColumn(); }
-function bump_version(): void { q("UPDATE ma_meta SET v = v + 1 WHERE k = 'version'"); }
+function bump_epoch(): void { q("UPDATE ma_meta SET v = v + 1 WHERE k = 'epoch'"); cache_clear(); }
+function next_seq(): int { q("UPDATE ma_meta SET v = v + 1 WHERE k = 'seq'"); return meta_get('seq'); }
+function window_size(): int { return min(32, max(1, (int) cfg('window', 8))); }
+function report_hide(): int { return max(1, (int) cfg('report_hide', 3)); }
+
+/* ---------- petit cache fichier (quelques secondes) pour encaisser beaucoup de visiteurs ---------- */
+function cache_get(string $key, int $ttlMs, callable $make) {
+    $file = data_dir() . "/cache-$key.json";
+    $raw = @file_get_contents($file);
+    if ($raw !== false) { $c = json_decode($raw, true); if (is_array($c) && isset($c['at']) && now_ms() - (int) $c['at'] < $ttlMs) return $c['v']; }
+    $v = $make();
+    @file_put_contents($file, json_encode(['at' => now_ms(), 'v' => $v]), LOCK_EX);
+    return $v;
+}
+function cache_clear(): void { foreach (glob(data_dir() . '/cache-*.json') ?: [] as $f) @unlink($f); }
 
 /* ---------- limites de fréquence ---------- */
 function limited(string $key, int $max, int $windowMs): bool {

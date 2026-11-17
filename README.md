@@ -6,23 +6,30 @@ Cette version est faite pour un **hébergement web classique OVH** (offre Perso 
 
 ## Ce que fait le site
 
-- **Header plein écran** : la marche tourne en boucle à 8 images/seconde, avec pause et pas à pas.
-- **Éditeur pixel art** : grille 54 × 96 (export 1080 × 1920), palette de 64 couleurs, crayon, gomme, pot de peinture, pipette, annuler/rétablir.
-- **Guide de marche** : un robot en pixels qui marche en 8 poses, plus le pas précédent en calque.
-- **Réservation** : ton numéro est bloqué 20 minutes pendant que tu dessines (prolongeable), puis pendant le paiement.
-- **Séries** : jusqu'à 12 pas d'affilée, payés en une fois. Dès 3 pas, **mode libre** : danse, saut… à condition de revenir à la pose du guide à la fin.
-- **Paiement Stripe** (page de paiement hébergée par Stripe) : les pas n'entrent dans la marche qu'une fois le paiement confirmé.
-- **NFT par e-mail via Crossmint** : un NFT par pas, créé après le paiement, avec relances automatiques en cas de panne. L'e-mail est effacé dès que les NFT sont envoyés.
+- **Header plein écran** : la marche tourne en boucle à 8 images/seconde. Elle démarre sur les derniers pas ; une frise permet de parcourir toute la marche, avec pause et pas à pas.
+- **Compteurs vivants** : nombre de pas, d'artistes et de personnes qui dessinent en ce moment.
+- **Cases fixes** : chaque case de la marche a sa pose de 1 à 8, pour toujours. Une case pas encore dessinée (ou abandonnée) montre le robot en gris, jusqu'à ce que quelqu'un la reprenne.
+- **8 personnes à la fois** : chaque nouvel arrivant reçoit la plus petite case libre parmi les 8 premières cases non dessinées (les trous d'abord). Au-delà, **file d'attente** (« tu es 2e »), on peut s'entraîner en attendant.
+- **Réservation** : la case reste à toi tant que tu dessines, et se libère après 5 minutes d'inactivité. Pendant le paiement, elle reste bloquée.
+- **Éditeur pixel art** : grille 54 × 96 (export 1080 × 1920), 64 couleurs, crayon, gomme, ligne, rectangle, pot de peinture, pipette, miroir, déplacement d'un pixel, annuler/rétablir. **Zoom à deux doigts** sur téléphone.
+- **Calque** des 1 à 3 pas précédents, **guide robot** dans la pose de la case, et **aperçu** du mouvement avant de payer.
+- **Séries** : jusqu'à 12 pas d'affilée, payés en une fois. Dès 3 pas, **mode libre** (danse, saut…), à condition de revenir à la pose du guide.
+- **Paiement Stripe** : les pas n'entrent dans la marche qu'une fois le paiement confirmé.
+- **NFT par e-mail via Crossmint** : un NFT par pas (« Mosaic Army — Pas n°124 »), avec relances automatiques. L'e-mail est effacé dès que les NFT sont envoyés.
+- **Fiche de chaque pas** à l'adresse `/pas/124` : auteur, date, mouvement, lien à copier.
+- **Vidéo verticale pour Instagram** (1080 × 1920) : générée dans le navigateur depuis la fiche d'un pas, avec partage direct sur téléphone.
 - **Coups de cœur** (un par personne et par pas), **top 12** et **crédits**.
-- **Anti-robots** Cloudflare Turnstile.
-- **Admin** sur `/admin` : retirer ou remettre un pas, relancer un NFT, suivre les paiements.
-- **Statistiques** Google Tag Manager, chargées seulement si le visiteur accepte les cookies.
+- **Signalement** : un pas signalé 3 fois est masqué (le robot reprend sa place) en attendant ta décision dans l'admin.
+- **Anti-robots** Cloudflare Turnstile, **admin** sur `/admin`, **statistiques** Google Tag Manager avec bandeau de cookies.
+
+**Tenue de charge** : la page ne télécharge que les nouveaux pas (par paquets de 1000) et ne décode en mémoire que ce qu'elle affiche ; elle interroge le serveur toutes les 10 secondes, et le serveur garde ses réponses communes en cache quelques secondes. Pour un lancement avec du monde, prends l'offre Pro plutôt que Perso et mets Cloudflare (gratuit) devant le site.
 
 ## Les fichiers
 
 | Fichier | Rôle |
 |---|---|
-| `index.html`, `admin.html`, `shared.js` | les pages du site |
+| `index.html`, `admin.html`, `shared.js` | les pages du site (`index.html` est généré depuis `src/`) |
+| `src/` | les sources de la page et le script qui la génère |
 | `api.php`, `lib/` | la partie serveur (paiement, NFT, base de données) |
 | `cron.php` | la tâche planifiée (relances de NFT, ménage) |
 | `config.example.php` | modèle de configuration → à copier en `config.php` |

@@ -1,0 +1,7 @@
+Sources de la page. index.html est GÉNÉRÉ à partir de ces fichiers :
+  python3 src/build.py . /chemin/vers/prototype.html
+- page.html, base.css, extra.css : la page et son style
+- app.js : l'interface (éditeur, boucle, fiches, vidéo…), commune au site et au prototype
+- backend-php.js : branchement du site sur api.php
+- backend-artifact.js : branchement du prototype hébergé sur Claude
+Ne modifie pas index.html directement : modifie ces sources puis relance build.py.

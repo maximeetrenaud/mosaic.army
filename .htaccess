@@ -11,11 +11,13 @@ AddDefaultCharset utf-8
   # RewriteCond %{HTTPS} off
   # RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
   # fichiers privés : jamais servis
-  RewriteRule ^(config\.php|config\.example\.php|cron\.php|dev-router\.php|README\.md|lib/|data/|\.git|\.ovhconfig) - [F,L]
+  RewriteRule ^(config\.php|config\.example\.php|cron\.php|dev-router\.php|README\.md|lib/|data/|src/|\.git|\.ovhconfig) - [F,L]
   # API et images des pas
   RewriteRule ^api/(.*)$ api.php?r=$1 [QSA,L]
   RewriteRule ^frames/([a-f0-9]{12})\.png$ api.php?r=png/$1 [QSA,L]
   RewriteRule ^admin/?$ admin.html [L]
+  # fiche d'un pas : /pas/124
+  RewriteRule ^pas/[0-9]+/?$ index.html [L]
 </IfModule>
 
 <IfModule mod_headers.c>

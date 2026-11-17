@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mosaic Army — l'œuvre qui ne sera jamais finie</title>
+<meta name="description" content="Mosaic Army : une œuvre d'art interactive et collective, un cycle de marche en pixel art dessiné pas à pas par ses visiteurs. Chaque pas est un NFT.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+{{HEAD_SCRIPTS}}
+<style>
+{{CSS}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="topbar">
+    <h1 class="px">Mosaic <em>Army</em></h1>
+    <div class="counters" id="counters">une œuvre interactive qui ne sera jamais finie · un pas = <span class="unitPrice">1 €</span></div>
+  </div>
+  <div class="stage">
+    <div class="frameBox">
+      <canvas id="loop" width="54" height="96"></canvas>
+      <div class="empty" id="empty">
+        <div class="px">La marche n'a pas encore commencé</div>
+        <div>Dessine le premier pas</div>
+      </div>
+    </div>
+    <a class="cta" href="#dessiner">Contribute<i></i></a>
+  </div>
+  <div class="hud">
+    <div id="status" title="Ouvrir la fiche de ce pas">Chargement de la marche…</div>
+    <div class="ctrl">
+      <button class="chip" id="prevF" title="Pas précédent" aria-label="Pas précédent">◀</button>
+      <button class="chip" id="playBtn">❚❚ pause</button>
+      <button class="chip" id="nextF" title="Pas suivant" aria-label="Pas suivant">▶</button>
+      <button class="chip heart" id="heart" title="Coup de cœur pour ce pas">♡ <span id="heartN">0</span></button>
+      <button class="chip" id="flagBtn" title="Signaler ce pas" aria-label="Signaler ce pas">⚑</button>
+    </div>
+  </div>
+  <div class="scrubRow">
+    <button class="chip" id="toStart" title="Revenir au premier pas">début</button>
+    <input type="range" id="scrub" min="1" max="1" value="1" aria-label="Se déplacer dans la marche">
+    <button class="chip" id="toRecent" title="Aller aux derniers pas">derniers pas</button>
+  </div>
+</header>
+
+<main id="dessiner">
+  <div class="intro">
+    <div>
+      <h2 class="px">Dessine la frame suivante</h2>
+      <p>Tu ne vois que les pas d'avant, en transparence. Suis le robot, continue le mouvement, et la marche avance d'un pas — pour toujours.</p>
+    </div>
+    <div class="num">ta frame sera la n°<span class="px" id="nextNum">1</span></div>
+  </div>
+
+  <div class="workspace">
+    <div class="tools" id="tools">
+      <button class="tool on" data-tool="pen" title="Crayon (B)">
+        <svg viewBox="0 0 10 10"><path fill="currentColor" d="M7 1h1v1h1v1H8v1H7v1H6v1H5v1H4v1H2V7h1V6h1V5h1V4h1V3h1z"/></svg>crayon<kbd>B</kbd></button>
+      <button class="tool" data-tool="eraser" title="Gomme (E)">
+        <svg viewBox="0 0 10 10"><path fill="currentColor" d="M5 1h2v1h1v1h1v2H8v1H7v1H6v1H2V7H1V5h1V4h1V3h1V2h1z"/></svg>gomme<kbd>E</kbd></button>
+      <button class="tool" data-tool="line" title="Ligne droite (L)">
+        <svg viewBox="0 0 10 10"><path fill="currentColor" d="M8 1h1v1H8zM7 2h1v1H7zM6 3h1v1H6zM5 4h1v1H5zM4 5h1v1H4zM3 6h1v1H3zM2 7h1v1H2zM1 8h1v1H1z"/></svg>ligne<kbd>L</kbd></button>
+      <button class="tool" data-tool="rect" title="Rectangle (R)">
+        <svg viewBox="0 0 10 10"><path fill="currentColor" d="M1 2h8v1H1zM1 7h8v1H1zM1 3h1v4H1zM8 3h1v4H8z"/></svg>rectangle<kbd>R</kbd></button>
+      <button class="tool" data-tool="fill" title="Pot de peinture (G)">
+        <svg viewBox="0 0 10 10"><path fill="currentColor" d="M4 1h1v1h1v1h1v1h1v1H7v1H6v1H5v1H4V7H3V6H2V5H1V4h1V3h1V2h1zM8 6h1v2H8z"/></svg>remplir<kbd>G</kbd></button>
+      <button class="tool" data-tool="pick" title="Pipette (I)">
+        <svg viewBox="0 0 10 10"><path fill="currentColor" d="M7 1h2v2H8v1H7v1H6v1H5v1H4v1H3v1H1V7h1V6h1V5h1V4h1V3h1V2h1z"/></svg>pipette<kbd>I</kbd></button>
+      <div class="sep"></div>
+      <div class="grp" aria-label="Déplacer le dessin d'un pixel">
+        <button class="mini" data-shift="0,-1" title="Déplacer vers le haut (Maj + ↑)" aria-label="Déplacer vers le haut">↑</button>
+        <button class="mini" data-shift="0,1" title="Déplacer vers le bas (Maj + ↓)" aria-label="Déplacer vers le bas">↓</button>
+        <button class="mini" data-shift="-1,0" title="Déplacer vers la gauche (Maj + ←)" aria-label="Déplacer vers la gauche">←</button>
+        <button class="mini" data-shift="1,0" title="Déplacer vers la droite (Maj + →)" aria-label="Déplacer vers la droite">→</button>
+      </div>
+      <button class="tool" id="mirror" title="Miroir horizontal (X)">
+        <svg viewBox="0 0 10 10"><path fill="currentColor" d="M4.5 0h1v10h-1zM1 3h2v1H2v2h1v1H1zM7 3h2v4H7V6h1V4H7z"/></svg>miroir<kbd>X</kbd></button>
+      <div class="sep"></div>
+      <button class="tool" id="undo" title="Annuler (Ctrl+Z)">
+        <svg viewBox="0 0 10 10"><path fill="currentColor" d="M3 2h1v1h4v1h1v3H8v1H5V7h3V4H4v1H3V4H2V3h1z"/></svg>annuler</button>
+      <button class="tool" id="redo" title="Rétablir (Ctrl+Maj+Z)">
+        <svg viewBox="0 0 10 10"><path fill="currentColor" d="M6 2h1v1h1v1H7v1H6V4H2v3h3v1H2V7H1V4h1V3h4z"/></svg>rétablir</button>
+      <button class="tool" id="clear" title="Tout effacer">
+        <svg viewBox="0 0 10 10"><path fill="currentColor" d="M2 2h1v1h1v1h2V3h1V2h1v1H7v1H6v2h1v1h1v1H7V7H6V6H4v1H3v1H2V7h1V6h1V4H3V3H2z"/></svg>vider</button>
+    </div>
+
+    <div>
+      <div class="canvasWrap" id="canvasWrap"><div id="zoomer"><canvas id="ed" width="540" height="960"></canvas></div>
+        <button id="zoomReset" class="hidden">recentrer</button></div>
+      <div class="legend">
+        <span><i style="background:rgba(234,50,60,.45)"></i>pas précédents (calque)</span>
+        <span><i style="background:rgba(0,152,220,.5)"></i>guide : le robot qui marche</span>
+        <span>grille 54 × 96 · export 1080 × 1920 · sur téléphone : zoom à deux doigts</span>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="resv" id="resv">Connexion à la marche…</div>
+      <div>
+        <h3>Palette · 64 couleurs</h3>
+        <div class="pal" id="pal"></div>
+        <div class="curcol"><i id="curSw"></i><span id="curName"></span></div>
+      </div>
+      <div>
+        <h3>Taille du pinceau</h3>
+        <div class="sizes" id="sizes">
+          <button data-s="1" class="on">1</button><button data-s="2">2</button><button data-s="3">3</button>
+        </div>
+      </div>
+      <div>
+        <h3>Affichage</h3>
+        <div class="note">calque des pas précédents <span class="note">(O)</span></div>
+        <div class="onionSel" id="onionSel"><button data-o="0">aucun</button><button data-o="1">1</button><button data-o="2" class="on">2</button><button data-o="3">3</button></div>
+        <label class="toggle" style="margin-top:8px"><input type="checkbox" id="guide" checked> <span>guide · pose <b id="poseNum" style="font-weight:500">1</b>/8</span> <span class="note">(M)</span></label>
+        <label class="toggle" style="margin-top:6px"><input type="checkbox" id="grid" checked> grille <span class="note">(#)</span></label>
+      </div>
+      <div>
+        <h3>Aperçu du mouvement</h3>
+        <div class="pv"><canvas id="pvCanvas" width="54" height="96"></canvas>
+          <div><button class="ghostbtn" id="pvBtn">▶ jouer</button><p class="note" style="margin:6px 0 0">les 7 pas d'avant, puis les tiens</p></div></div>
+      </div>
+      <div class="field">
+        <h3>Signature</h3>
+        <input id="sig" maxlength="24" placeholder="ton nom ou pseudo">
+      </div>
+      <div>
+        <h3>Ta série <span id="batchCount"></span></h3>
+        <div class="batch" id="batch"></div>
+        <button class="ghostbtn" id="nextBtn">＋ dessiner le pas suivant</button>
+        <div class="free hidden" id="freeNote"></div>
+        <p class="note" id="seriesNote" style="margin:6px 0 0">Enchaîne plusieurs pas et paie tout en une fois. Dès 3 pas, le mode libre se débloque.</p>
+      </div>
+      <div>
+        <button class="pay" id="payBtn">Ajouter mon pas · 1 €</button>
+        <p class="note" id="payNote" style="margin:8px 0 0">Tes pas prennent la place réservée dans la boucle, après le paiement.</p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<section class="block" id="coups-de-coeur">
+  <h2 class="px">Coups de cœur</h2>
+  <p class="note">Les pas préférés de la marche. Un cœur par personne et par pas — clique sur un pas pour ouvrir sa fiche.</p>
+  <div class="top" id="top"></div>
+</section>
+
+<section class="block" id="a-propos">
+  <div class="about">
+    <div>
+      <h2 class="px">La première œuvre<br>qui ne sera <em>jamais finie</em></h2>
+    </div>
+    <div>
+      <h3 class="px">Une marche à mille mains</h3>
+      <p>Mosaic Army est une œuvre d'art interactive et collective. Un personnage marche, et chacun de ses pas est dessiné par une personne différente. Comme dans le cadavre exquis des surréalistes, chacun ne voit que les pas qui précèdent le sien : personne ne connaît l'œuvre entière au moment où il y contribue.</p>
+      <h3 class="px">Comment ça marche</h3>
+      <ul>
+        <li>Chaque case de la marche a sa pose, de 1 à 8. Dessine ton pas en pixel art en suivant le robot en filigrane : ta case t'est réservée tant que tu dessines.</li>
+        <li>Huit personnes peuvent dessiner en même temps. Si la marche est pleine, tu attends ton tour dans la file — tu peux t'entraîner en attendant.</li>
+        <li>Une case abandonnée montre le robot jusqu'à ce que quelqu'un la reprenne : la marche ne s'arrête jamais.</li>
+        <li>Enchaîne plusieurs pas si tu veux. À partir de 3, prends le contrôle : fais danser, sauter, tomber le personnage — seule règle, ton dernier pas revient à la pose du guide pour ne pas briser la chaîne.</li>
+        <li>Chaque pas coûte <span class="unitPrice">1 €</span> et devient ton NFT, envoyé à ton adresse e-mail.</li>
+      </ul>
+      <h3 class="px">À qui appartient-elle ?</h3>
+      <p>Chaque frame est un NFT, qui appartient à la personne qui l'a dessinée. L'œuvre appartient donc à tous ses créateurs à la fois, et à aucun en particulier. Pour la posséder en entier, il faudrait racheter chacun de ses pas, un par un, à chacun de ses auteurs — et pendant ce temps, d'autres pas viendraient s'ajouter. Posséder une œuvre, est-ce en détenir chaque morceau, ou en faire partie ?</p>
+      <h3 class="px">Une œuvre sans fin</h3>
+      <p>Tant qu'elle vit sur un serveur, la marche continue. Elle n'a pas de dernière image, pas de date d'achèvement, pas de version définitive. Peut-être que dans cent ans, des inconnus y ajouteront encore un pas.</p>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="credits">
+  <h2 class="px">Crédits</h2>
+  <p class="note">Toutes les mains de la marche, dans l'ordre.</p>
+  <ul class="credits" id="creditList"><li>Personne pour l'instant.</li></ul>
+</section>
+
+<section class="block hidden" id="admin">
+  <h2 class="px">Admin</h2>
+  <p class="note">Visible par toi seule. Retirer un pas libère sa case (le robot la remplace). Les pas signalés 3 fois sont masqués en attendant ta décision.</p>
+  <div id="adminList"></div>
+</section>
+
+<footer>Mosaic Army — chaque pas est dessiné par une personne différente. <span id="cookieLink" class="hidden">· <a href="#" id="cookieBtn" style="color:inherit">cookies</a></span></footer>
+
+<div class="consent hidden" id="consent" role="dialog" aria-label="Cookies">
+  <p>Mosaic Army utilise Google Tag Manager pour compter ses visites. Tu acceptes ces cookies de mesure d'audience ?</p>
+  <div class="row"><button class="ghostbtn" id="consentNo">Refuser</button><button class="ghostbtn" id="consentYes" style="border-color:var(--paper)">Accepter</button></div>
+</div>
+
+<!-- paiement -->
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="card">
+    <h3 class="px" id="mTitle">Tes pas dans la marche</h3>
+    <p>Aperçu : les pas d'avant, puis les tiens.</p>
+    <div class="prevRow">
+      <canvas id="prev" width="54" height="96"></canvas>
+      <div id="lastWrap" class="hidden"><canvas id="lastCheck" width="54" height="96"></canvas><div class="lastLbl" id="lastLbl"></div></div>
+    </div>
+    <div class="price"><span><span id="mNum">Frame n°1</span> · signée <b id="mSig">anonyme</b></span><span class="px" id="mPrice">1 €</span></div>
+    <div class="field" id="emailField"><input id="email" type="email" placeholder="ton e-mail, pour recevoir ton NFT" autocomplete="email" aria-describedby="emailNote">
+      <p class="note" id="emailNote" style="margin:6px 0 0">Ton NFT est envoyé à cette adresse (via Crossmint). Elle ne sert qu'à ça et n'est jamais affichée.</p></div>
+    <div id="ts" style="margin-top:12px"></div>
+    <p class="err hidden" id="mErr" role="alert"></p>
+    <div class="proto hidden" id="mockNote"><b>Mode test —</b> le paiement est simulé, rien n'est encaissé.</div>
+    <p class="note hidden" id="stripeNote" style="margin-top:12px">Paiement sécurisé par Stripe. Tu reviens ici juste après.</p>
+    <div class="row">
+      <button class="ghostbtn" id="cancel">Retour au dessin</button>
+      <button class="pay" id="confirm">Payer</button>
+    </div>
+  </div>
+</div>
+
+<!-- fiche d'un pas / partage -->
+<div class="modal" id="ficheModal" role="dialog" aria-modal="true" aria-labelledby="fTitle">
+  <div class="card fiche">
+    <h3 class="px" id="fTitle">Pas n°1</h3>
+    <canvas class="big" id="fCanvas" width="54" height="96"></canvas>
+    <div class="meta" id="fMeta"></div>
+    <div class="btnRow">
+      <button class="ghostbtn" id="fLoop">▶ voir le mouvement</button>
+      <button class="ghostbtn" id="fGo">voir dans la marche</button>
+      <button class="ghostbtn" id="fCopy">copier le lien</button>
+      <button class="ghostbtn" id="fVideo">vidéo pour Instagram</button>
+      <button class="ghostbtn report" id="fFlag">⚑ signaler</button>
+    </div>
+    <div class="vidProg hidden" id="vidProg"><i></i></div>
+    <p class="note hidden" id="fNote" style="text-align:center;margin-top:10px"></p>
+    <div class="row"><button class="ghostbtn" id="fClose">Fermer</button></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+{{SCRIPTS}}
+</body>
+</html>

@@ -6,6 +6,10 @@ return [
     // Prix d'un pas en centimes (100 = 1 €) et nombre maximum de pas par série
     'price_cents' => 100,
     'max_series' => 12,
+    // Nombre de personnes qui peuvent dessiner en même temps (au-delà : file d'attente)
+    'window' => 8,
+    // Un pas signalé ce nombre de fois est masqué en attendant ta décision dans /admin
+    'report_hide' => 3,
 
     // Base de données. Chez OVH : Hébergement > Bases de données (les infos de connexion y sont).
     'db' => [

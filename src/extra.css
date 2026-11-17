@@ -1,0 +1,30 @@
+
+  /* ---------- ajouts v3 ---------- */
+  .counters{color:var(--muted);font-size:13px}
+  .counters b{color:var(--paper);font-weight:500}
+  #status{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+  .scrubRow{display:flex;align-items:center;gap:10px;padding:0 20px 10px;background:var(--ink);font-size:12px;color:var(--muted)}
+  .scrubRow input{flex:1;accent-color:var(--red)}
+  .tools .grp{display:grid;grid-template-columns:repeat(2,1fr);gap:4px;width:76px}
+  .tools .mini{height:30px;border:1px solid var(--line);background:var(--ink2);font-size:13px;padding:0}
+  .tools .mini:hover{border-color:var(--paper)}
+  .canvasWrap{overflow:hidden}
+  #zoomer{transform-origin:0 0;will-change:transform}
+  #zoomReset{position:absolute;right:6px;top:6px;z-index:2;border:1px solid var(--ink);background:var(--paper);color:var(--ink);font-size:12px;padding:4px 8px}
+  .onionSel{display:flex;gap:4px;margin-top:6px}
+  .onionSel button{flex:1;border:1px solid var(--line);background:var(--ink2);padding:4px 0;font-size:12px}
+  .onionSel button.on{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+  .pv{display:flex;gap:10px;align-items:flex-end}
+  #pvCanvas{width:84px;aspect-ratio:9/16;image-rendering:pixelated;background:#fff;border:1px solid var(--line);display:block}
+  .resv.queue{border-color:var(--blue)}
+  .resv.queue .px{color:var(--blue)}
+  .fiche .big{display:block;height:52vh;aspect-ratio:9/16;image-rendering:pixelated;background:#fff;border:1px solid var(--line);margin:12px auto}
+  .fiche .meta{font-size:13px;color:var(--muted);line-height:1.6;text-align:center}
+  .fiche .meta b{color:var(--paper);font-weight:500}
+  .btnRow{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .btnRow > *{flex:1 1 140px}
+  .report{border-color:#7a3a40!important;color:#ff9aa2}
+  .vidProg{height:4px;background:var(--line);margin-top:10px}
+  .vidProg i{display:block;height:100%;width:0;background:var(--yellow)}
+  .admin-row .tagr{display:inline-block;border:1px solid #ff9aa2;color:#ff9aa2;font-size:11px;padding:0 6px;margin-left:6px}
+  @media (max-width:900px){ .tools .grp{width:auto;flex:1} #zoomReset{font-size:11px} }
