@@ -11,13 +11,14 @@ page = (SRC / "page.html").read_text()
 css = (SRC / "base.css").read_text() + (SRC / "extra.css").read_text()
 shared = (SITE / "shared.js").read_text()
 app = (SRC / "app.js").read_text()
+i18n = (SRC / "i18n.js").read_text()
 
 def build(head, scripts):
     return page.replace("{{CSS}}", css).replace("{{HEAD_SCRIPTS}}", head).replace("{{SCRIPTS}}", scripts)
 
-proto = build("", f"<script>\n{shared}\n</script>\n<script>\n{(SRC / 'backend-artifact.js').read_text()}\n</script>\n<script>\n{app}\n</script>")
+proto = build("", f"<script>\n{shared}\n</script>\n<script>\n{i18n}\n</script>\n<script>\n{(SRC / 'backend-artifact.js').read_text()}\n</script>\n<script>\n{app}\n</script>")
 PROTO.write_text(proto)
-site = build('<script src="/shared.js"></script>', f"<script>\n{(SRC / 'backend-php.js').read_text()}\n</script>\n<script>\n{app}\n</script>")
+site = build('<script src="/shared.js"></script>', f"<script>\n{i18n}\n</script>\n<script>\n{(SRC / 'backend-php.js').read_text()}\n</script>\n<script>\n{app}\n</script>")
 (SITE / "index.html").write_text(site)
 print("prototype :", PROTO, len(proto), "octets")
 print("site      :", SITE / "index.html", len(site), "octets")

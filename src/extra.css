@@ -28,3 +28,7 @@
   .vidProg i{display:block;height:100%;width:0;background:var(--yellow)}
   .admin-row .tagr{display:inline-block;border:1px solid #ff9aa2;color:#ff9aa2;font-size:11px;padding:0 6px;margin-left:6px}
   @media (max-width:900px){ .tools .grp{width:auto;flex:1} #zoomReset{font-size:11px} }
+  .topRight{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .langSw{display:flex;border:1px solid var(--line)}
+  .langSw button{background:transparent;border:0;padding:4px 9px;font-size:12px;color:var(--muted)}
+  .langSw button.on{background:var(--paper);color:var(--ink)}

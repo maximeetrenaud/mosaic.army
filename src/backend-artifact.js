@@ -5,7 +5,7 @@
   let db = null, uid = null, H = null;
   let frameDocs = [], resvDocs = new Map(), voteDocs = [], reportDocs = [];
   const rid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
-  const err = m => Object.assign(new Error(m), {});
+  const err = m => new Error(window.I18N ? I18N.t(m) : m);
 
   /* ---------- calculs ---------- */
   function reportCounts(){ const m = new Map(); for (const d of reportDocs) for (const id of new Set(d.ids)) m.set(id, (m.get(id)||0)+1); return m; }

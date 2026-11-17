@@ -21,6 +21,7 @@ Cette version est faite pour un **hébergement web classique OVH** (offre Perso 
 - **Coups de cœur** (un par personne et par pas), **top 12** et **crédits**.
 - **Signalement** : un pas signalé 3 fois est masqué (le robot reprend sa place) en attendant ta décision dans l'admin.
 - **Anti-robots** Cloudflare Turnstile, **admin** sur `/admin`, **statistiques** Google Tag Manager avec bandeau de cookies.
+- **Français / anglais** : sélecteur FR | EN en haut à droite (le choix est mémorisé). Au premier passage, le site s'affiche en français pour une connexion française (DOM-TOM compris) et en anglais ailleurs. Le pays est fourni par **Cloudflare** : sans Cloudflare devant le site, c'est la langue du navigateur qui décide. Le paiement Stripe et les messages du serveur suivent la langue choisie.
 
 **Tenue de charge** : la page ne télécharge que les nouveaux pas (par paquets de 1000) et ne décode en mémoire que ce qu'elle affiche ; elle interroge le serveur toutes les 10 secondes, et le serveur garde ses réponses communes en cache quelques secondes. Pour un lancement avec du monde, prends l'offre Pro plutôt que Perso et mets Cloudflare (gratuit) devant le site.
 
@@ -29,7 +30,7 @@ Cette version est faite pour un **hébergement web classique OVH** (offre Perso 
 | Fichier | Rôle |
 |---|---|
 | `index.html`, `admin.html`, `shared.js` | les pages du site (`index.html` est généré depuis `src/`) |
-| `src/` | les sources de la page et le script qui la génère |
+| `src/` | les sources de la page et le script qui la génère (`src/i18n.js` contient les textes anglais) |
 | `api.php`, `lib/` | la partie serveur (paiement, NFT, base de données) |
 | `cron.php` | la tâche planifiée (relances de NFT, ménage) |
 | `config.example.php` | modèle de configuration → à copier en `config.php` |
@@ -58,8 +59,9 @@ Cette version est faite pour un **hébergement web classique OVH** (offre Perso 
    - Crée une clé API serveur dans la console Crossmint (d'abord en staging) et mets-la dans `crossmint.api_key`.
    - En test : `env` = `staging`, `chain` = `polygon-amoy`. Vérifie que les e-mails de NFT arrivent bien.
    - Pour les vrais NFT : crée une collection en production dans la console Crossmint, puis `env` = `production`, `chain` (polygon, base ou zora) et `collection_id`.
-9. **Turnstile** (conseillé) — crée un widget dans Cloudflare et remplis `turnstile.site_key` et `turnstile.secret_key`.
-10. **Vérification** — ouvre `https://ton-site/admin` : la ligne de configuration indique le mode de paiement, le réseau NFT et l'adresse publique.
+9. **Cloudflare** (conseillé, gratuit) — fais passer ton nom de domaine par Cloudflare : il protège le site, l'accélère et indique le pays de chaque visiteur, ce qui permet d'afficher la bonne langue. Si tu l'utilises, mets `'trust_proxy' => true` dans `config.php`.
+10. **Turnstile** (conseillé) — crée un widget dans Cloudflare et remplis `turnstile.site_key` et `turnstile.secret_key`.
+11. **Vérification** — ouvre `https://ton-site/admin` : la ligne de configuration indique le mode de paiement, le réseau NFT et l'adresse publique.
 
 ## Essayer sur ton ordinateur
 

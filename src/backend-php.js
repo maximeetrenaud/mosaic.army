@@ -8,9 +8,10 @@
     return c;
   })();
   async function api(path, body){
-    const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ clientId }, body)) } : { cache: "no-store" });
+    const lang = window.I18N ? I18N.lang : "fr";
+    const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json", "X-Lang": lang }, body: JSON.stringify(Object.assign({ clientId, lang }, body)) } : { cache: "no-store", headers: { "X-Lang": lang } });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(j.error || "La marche ne répond pas pour l'instant."), { status: r.status });
+    if (!r.ok) throw Object.assign(new Error(j.error || (window.I18N ? I18N.t("La marche ne répond pas pour l'instant.") : "La marche ne répond pas pour l'instant.")), { status: r.status });
     return j;
   }
   const mapFrame = f => ({ id: f.id, slot: f.slot, t: f.t, name: f.name || "", rle: f.px, sub: f.sub });

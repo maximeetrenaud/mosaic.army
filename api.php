@@ -4,11 +4,13 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/services.php';
 require __DIR__ . '/lib/core.php';
+require __DIR__ . '/lib/i18n.php';
 
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 
 function send(int $code, array $payload, array $headers = []): never {
+    if (isset($payload['error']) && is_string($payload['error'])) $payload['error'] = tr($payload['error']);
     http_response_code($code);
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
@@ -59,7 +61,7 @@ try {
     if ($r === 'config' && method('GET')) {
         $gtm = (string) cfg('gtm_id', '');
         send(200, ['priceCents' => price_cents(), 'currency' => 'eur', 'maxSeries' => max_series(), 'payment' => payment_mode(), 'window' => window_size(),
-            'turnstileSiteKey' => (string) cfg('turnstile.site_key', ''), 'gtmId' => preg_match('/^GTM-[A-Z0-9]+$/', $gtm) ? $gtm : '', 'nft' => nft_on()]);
+            'turnstileSiteKey' => (string) cfg('turnstile.site_key', ''), 'gtmId' => preg_match('/^GTM-[A-Z0-9]+$/', $gtm) ? $gtm : '', 'nft' => nft_on(), 'country' => visitor_country()]);
     }
 
     /* ---------- la marche : envoyée par pages, seulement ce qui est nouveau ---------- */
@@ -143,7 +145,7 @@ try {
         $b = body_json(); $cid = $b['clientId'] ?? null;
         if (!is_client_id($cid)) send(400, ['error' => 'Identifiant invalide']);
         $list = $b['frames'] ?? null;
-        if (!is_array($list) || !$list || count($list) > max_series()) send(400, ['error' => 'Entre 1 et ' . max_series() . ' pas par envoi.']);
+        if (!is_array($list) || !$list || count($list) > max_series()) send(400, ['error' => tr('Entre 1 et {n} pas par envoi.', ['n' => max_series()])]);
         $frames = [];
         foreach ($list as $s) { $px = rle_decode($s); if (!$px) send(400, ['error' => 'Dessin illisible.']); if (is_blank($px)) send(400, ['error' => 'Un des pas est vide.']); $frames[] = rle_encode($px); }
         $email = is_string($b['email'] ?? null) ? trim($b['email']) : '';
@@ -165,10 +167,10 @@ try {
             $base = public_url() ?: ((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost'));
             $session = stripe_checkout(array_filter([
                 'mode' => 'payment',
-                'line_items' => [['quantity' => count($frames), 'price_data' => ['currency' => 'eur', 'unit_amount' => price_cents(), 'product_data' => ['name' => 'Mosaic Army — un pas de la marche']]]],
+                'line_items' => [['quantity' => count($frames), 'price_data' => ['currency' => 'eur', 'unit_amount' => price_cents(), 'product_data' => ['name' => tr('Mosaic Army — un pas de la marche')]]]],
                 'success_url' => "$base/?paid=$id", 'cancel_url' => "$base/?annule=1#dessiner",
                 'customer_email' => $email ?: null, 'client_reference_id' => $id, 'metadata' => ['submissionId' => $id],
-                'expires_at' => intdiv($expires, 1000), 'locale' => 'fr',
+                'expires_at' => intdiv($expires, 1000), 'locale' => lang() === 'en' ? 'en' : 'fr',
             ], fn($v) => $v !== null));
             q('UPDATE ma_submissions SET stripe_session = ? WHERE id = ?', [(string) ($session['id'] ?? ''), $id]);
             send(200, ['url' => $session['url'], 'submissionId' => $id]);
@@ -243,7 +245,7 @@ try {
         $slotTaken = fn() => (int) q("SELECT COUNT(*) FROM ma_frames WHERE slot = ? AND status = 'live' AND id <> ?", [$f['slot'], $f['id']])->fetchColumn() > 0;
         if ($m[2] === 'remove') { q("UPDATE ma_frames SET status = 'removed' WHERE id = ?", [$f['id']]); @unlink(data_dir() . "/png/{$f['id']}.png"); bump_epoch(); }
         if ($m[2] === 'restore' || $m[2] === 'keep') {
-            if ($f['status'] !== 'live' && $slotTaken()) send(409, ['error' => "La case n°{$f['slot']} a déjà été redessinée par quelqu'un d'autre."]);
+            if ($f['status'] !== 'live' && $slotTaken()) send(409, ['error' => tr("La case n°{slot} a déjà été redessinée par quelqu'un d'autre.", ['slot' => $f['slot']])]);
             if ($m[2] === 'keep') q('DELETE FROM ma_reports WHERE frame_id = ?', [$f['id']]);
             q("UPDATE ma_frames SET status = 'live' WHERE id = ?", [$f['id']]); bump_epoch();
         }

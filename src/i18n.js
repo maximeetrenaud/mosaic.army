@@ -1,0 +1,181 @@
+/* Mosaic Army — langues. Le français est la langue source ; ce fichier contient l'anglais.
+   Clés « @… » : textes fixes de la page. Autres clés : la phrase française elle-même. */
+(() => {
+  const EN = {
+    /* ---------- textes fixes ---------- */
+    "@empty.t": "The walk hasn't started yet",
+    "@empty.s": "Draw the first step",
+    "@start": "start", "@recent": "latest steps",
+    "@intro.h": "Draw the next frame",
+    "@intro.p": "You only see the steps before yours, faintly. Follow the robot, carry the movement on, and the walk moves forward one step — forever.",
+    "@num": "your frame will be #",
+    "@leg.onion": "previous steps (onion skin)", "@leg.guide": "guide: the walking robot",
+    "@leg.grid": "54 × 96 grid · exported at 1080 × 1920 · on phones: pinch to zoom",
+    "@zoom": "reset zoom",
+    "@tool.pen": "pencil", "@tool.eraser": "eraser", "@tool.line": "line", "@tool.rect": "rectangle", "@tool.fill": "fill",
+    "@tool.pick": "picker", "@tool.mirror": "mirror", "@tool.undo": "undo", "@tool.redo": "redo", "@tool.clear": "clear",
+    "@h.pal": "Palette · 64 colours", "@h.size": "Brush size", "@h.view": "Display", "@onion.l": "onion skin of previous steps",
+    "@onion.none": "none", "@guide.l": "guide · pose", "@grid.l": "grid", "@h.pv": "Motion preview", "@pv.n": "the 7 steps before, then yours",
+    "@h.sig": "Signature", "@h.series": "Your series", "@nextBtn": "＋ draw the next step",
+    "@series.n": "Draw several steps in a row and pay for them all at once. From 3 steps on, free mode unlocks.",
+    "@pay.n": "Your steps take their reserved place in the loop once paid for.",
+    "@top.h": "Favourites", "@top.p": "The walk's most loved steps. One heart per person per step — click a step to open its page.",
+    "@about.h": "The first artwork<br>that will <em>never be finished</em>",
+    "@about.h1": "A walk with a thousand hands",
+    "@about.p1": "Mosaic Army is an interactive, collective artwork. A character walks, and each of its steps is drawn by a different person. Like the Surrealists' exquisite corpse, everyone only sees the steps that come before their own: no one knows the whole work when they add to it.",
+    "@about.h2": "How it works",
+    "@about.ul": "<li>Every square of the walk has its pose, from 1 to 8. Draw your step in pixel art following the robot in the background: your square is held for you while you draw.</li><li>Eight people can draw at the same time. If the walk is full, you wait your turn in the queue — you can practise in the meantime.</li><li>An abandoned square shows the robot until someone takes it over: the walk never stops.</li><li>Draw several steps in a row if you like. From 3 on, take control: make the character dance, jump, fall — the only rule is that your last step returns to the guide's pose so the chain isn't broken.</li><li>Each step costs <span class=\"unitPrice\">€1</span> and becomes your NFT, sent to your email address.</li>",
+    "@about.h3": "Who does it belong to?",
+    "@about.p3": "Every frame is an NFT owned by the person who drew it. The work therefore belongs to all its creators at once, and to none of them in particular. To own it whole, you would have to buy back every one of its steps, one by one, from each of their authors — and meanwhile, new steps would keep being added. Does owning an artwork mean holding every piece of it, or being part of it?",
+    "@about.h4": "A never-ending work",
+    "@about.p4": "As long as it lives on a server, the walk goes on. It has no last frame, no completion date, no final version. Perhaps in a hundred years, strangers will still be adding a step.",
+    "@cred.h": "Credits", "@cred.p": "Every hand in the walk, in order.",
+    "@footer": "Mosaic Army — every step is drawn by a different person.",
+    "@consent.p": "Mosaic Army uses Google Tag Manager to count its visits. Do you accept these audience measurement cookies?",
+    "@consent.no": "Decline", "@consent.yes": "Accept",
+    "@m.p": "Preview: the steps before, then yours.", "@m.signed": "signed",
+    "@email.n": "Your NFT is sent to this address (via Crossmint). It's used for nothing else and never displayed.",
+    "@mock.n": "<b>Test mode —</b> payment is simulated, nothing is charged.",
+    "@stripe.n": "Secure payment by Stripe. You'll come straight back here afterwards.",
+    "@m.back": "Back to drawing", "@f.go": "see it in the walk", "@f.copy": "copy link", "@f.close": "Close",
+    /* attributs */
+    "ph:ton nom ou pseudo": "your name or nickname", "ph:ton e-mail, pour recevoir ton NFT": "your email, to receive your NFT",
+    "title:Ouvrir la fiche de ce pas": "Open this step's page", "title:Pas précédent": "Previous step", "title:Pas suivant": "Next step",
+    "title:Coup de cœur pour ce pas": "Heart this step", "title:Signaler ce pas": "Report this step", "title:Revenir au premier pas": "Back to the first step",
+    "title:Se déplacer dans la marche": "Move through the walk", "title:Aller aux derniers pas": "Go to the latest steps",
+    "title:Crayon (B)": "Pencil (B)", "title:Gomme (E)": "Eraser (E)", "title:Ligne droite (L)": "Straight line (L)", "title:Rectangle (R)": "Rectangle (R)",
+    "title:Pot de peinture (G)": "Paint bucket (G)", "title:Pipette (I)": "Colour picker (I)", "title:Miroir horizontal (X)": "Horizontal mirror (X)",
+    "title:Annuler (Ctrl+Z)": "Undo (Ctrl+Z)", "title:Rétablir (Ctrl+Maj+Z)": "Redo (Ctrl+Shift+Z)", "title:Tout effacer": "Clear everything",
+    "title:Déplacer vers le haut (Maj + ↑)": "Move up (Shift + ↑)", "title:Déplacer vers le bas (Maj + ↓)": "Move down (Shift + ↓)",
+    "title:Déplacer vers la gauche (Maj + ←)": "Move left (Shift + ←)", "title:Déplacer vers la droite (Maj + →)": "Move right (Shift + →)",
+    "title:Déplacer vers le haut": "Move up", "title:Déplacer vers le bas": "Move down", "title:Déplacer vers la gauche": "Move left", "title:Déplacer vers la droite": "Move right",
+    "title:Déplacer le dessin d'un pixel": "Move the drawing by one pixel", "title:blanc (fond)": "white (background)", "title:Retirer ce pas": "Remove this step",
+
+    /* ---------- textes dynamiques ---------- */
+    "une œuvre interactive qui ne sera jamais finie · un pas = {p}": "an interactive artwork that will never be finished · one step = {p}",
+    "{n} pas · ": "{n} steps · ", "{n} artiste · ": "{n} artist · ", "{n} artistes · ": "{n} artists · ",
+    "{n} dessine en ce moment": "{n} drawing right now", "{n} dessinent en ce moment": "{n} drawing right now",
+    "Aucun pas pour l'instant.": "No steps yet.", "Chargement de la marche…": "Loading the walk…",
+    "pas {s} / {m} · par {name}": "step {s} / {m} · by {name}", "pas {s} / {m} · en attente d'un dessin": "step {s} / {m} · waiting for a drawing",
+    "anonyme": "anonymous", "❚❚ pause": "❚❚ pause", "▶ lecture": "▶ play",
+    "Connexion à la marche…": "Connecting to the walk…",
+    "Cases n°{a} à {z} réservées pour toi": "Squares #{a} to #{z} are reserved for you", "Case n°{a} réservée pour toi": "Square #{a} is reserved for you",
+    "Ta place est gardée pendant le paiement.": "Your place is held during payment.",
+    "Elle reste à toi tant que tu dessines (pause de 5 min max).": "It stays yours while you draw (5-minute break max).",
+    "La marche est pleine pour l'instant :": "The walk is full right now:", "tu es le prochain": "you're next", "tu es {n}e": "you're #{n}",
+    "dans la file. Tu peux t'entraîner en attendant : ton dessin est gardé.": "in the queue. You can practise while you wait: your drawing is kept.",
+    "Ta réservation a expiré. Reprends ton dessin pour obtenir une nouvelle case.": "Your reservation has expired. Carry on drawing to get a new square.",
+    "Commence à dessiner : une case t'est réservée aussitôt.": "Start drawing: a square is reserved for you straight away.",
+    "{n} personne dessine en ce moment.": "{n} person is drawing right now.", "{n} personnes dessinent en ce moment.": "{n} people are drawing right now.",
+    "Clique encore sur « vider » pour tout effacer.": "Click “clear” again to erase everything.",
+    "blanc, couleur du fond": "white, background colour", "couleur {h}": "colour {h}",
+    "▶ jouer": "▶ play", "■ arrêter": "■ stop",
+    "Retirer le pas {n}": "Remove step {n}", "· {n} pas en attente": "· {n} steps waiting", "· 1 pas en attente": "· 1 step waiting",
+    "✦ Mode libre débloqué. Tes pas du milieu peuvent danser, sauter, tomber… Seule règle : ton dernier pas reprend la pose du robot, pour que la marche continue après toi.":
+      "✦ Free mode unlocked. Your middle steps can dance, jump, fall… The only rule: your last step returns to the robot's pose, so the walk can carry on after you.",
+    "Ajouter mes {n} pas · {p}": "Add my {n} steps · {p}", "Ajouter mon pas · {p}": "Add my step · {p}",
+    "Dessine d'abord ce pas avant de passer au suivant.": "Draw this step first before moving on to the next.",
+    "{n} pas maximum par série.": "{n} steps maximum per series.",
+    "La case suivante vient d'être prise par quelqu'un : publie ta série maintenant, tu pourras en commencer une autre après.": "Someone just took the next square: publish your series now, you can start another one afterwards.",
+    "Tu es dans la file d'attente : tu pourras continuer ta série dès qu'une place se libère.": "You're in the queue: you can carry on your series as soon as a place frees up.",
+    "Mode libre débloqué ! Le calque montre maintenant tes propres pas.": "Free mode unlocked! The onion skin now shows your own steps.",
+    "Pas {n} mis de côté. Le calque montre maintenant ton propre pas.": "Step {n} set aside. The onion skin now shows your own step.",
+    "Tu as déjà signalé ce pas, merci.": "You've already reported this step, thank you.",
+    "Merci. Ce pas est masqué en attendant la modération.": "Thank you. This step is hidden pending moderation.",
+    "Merci, ce pas est signalé à la modération.": "Thank you, this step has been reported to moderation.",
+    "Signaler ce pas comme choquant ? Clique encore sur ⚑ pour confirmer.": "Report this step as offensive? Click ⚑ again to confirm.",
+    "Pas encore de coup de cœur. Mets la marche en pause et clique sur ♡ sous l'animation.": "No favourites yet. Pause the walk and click ♡ under the animation.",
+    "pas {s} · ♥ {v}": "step {s} · ♥ {v}", "Personne pour l'instant.": "No one yet.",
+    "n°{a} · ": "#{a} · ", "n°{a}–{z} · ": "#{a}–{z} · ",
+    "Pas n°{s}": "Step #{s}", "dessiné par ": "drawn by ", " · {d} · pose {p}/8 · ♥ {v}": " · {d} · pose {p}/8 · ♥ {v}",
+    "Ce pas est un NFT qui appartient à son auteur.": "This step is an NFT owned by its author.",
+    "Cette case attend encore son dessin (pose {p}/8) : c'est le robot qui marche à sa place.": "This square is still waiting for its drawing (pose {p}/8): the robot walks in its place.",
+    "▶ voir le mouvement": "▶ see the movement", "Lien copié : {u}": "Link copied: {u}",
+    "⚑ signaler": "⚑ report", "⚑ confirmer le signalement": "⚑ confirm the report",
+    "vidéo pour Instagram": "video for Instagram", "création de la vidéo…": "creating the video…",
+    "Ton navigateur ne sait pas créer de vidéo. Essaie avec Chrome, Safari ou Firefox récents.": "Your browser can't create videos. Try a recent Chrome, Safari or Firefox.",
+    "pas n°{s} · par {name}": "step #{s} · by {name}",
+    "Vidéo au format WebM : pour Instagram, ouvre-la depuis ton téléphone ou convertis-la en MP4.": "The video is in WebM format: for Instagram, open it on your phone or convert it to MP4.",
+    "La vidéo n'a pas pu être créée : {e}": "The video couldn't be created: {e}",
+    "Ta frame est vide : dessine ton pas d'abord.": "Your frame is empty: draw your step first.",
+    "Les contributions ne sont pas encore ouvertes. Reviens très vite !": "Contributions aren't open yet. Come back very soon!",
+    "La marche ne répond pas pour l'instant, réessaie dans un instant.": "The walk isn't responding right now, try again in a moment.",
+    "Tu es le prochain dans la file : tu pourras publier dès qu'une case se libère. Ton dessin est gardé.": "You're next in the queue: you can publish as soon as a square frees up. Your drawing is kept.",
+    "Tu es {n}e dans la file : tu pourras publier dès qu'une case se libère. Ton dessin est gardé.": "You're #{n} in the queue: you can publish as soon as a square frees up. Your drawing is kept.",
+    "Les cases qui suivent la tienne ont été prises : retire un pas de ta série ou publie-la en plusieurs fois.": "The squares after yours have been taken: remove a step from your series or publish it in several goes.",
+    "Impossible de réserver ta case pour l'instant, réessaie.": "Couldn't reserve your square right now, please try again.",
+    "Tes pas dans la marche": "Your steps in the walk", "Ton pas dans la marche": "Your step in the walk",
+    "Cases n°{a} à {z}": "Squares #{a} to #{z}", "Case n°{a}": "Square #{a}",
+    "Simuler le paiement": "Simulate payment", "Payer {p}": "Pay {p}", "Un instant…": "One moment…",
+    "Ton dernier pas reprend-il la pose {p}/8 (en bleu) ?": "Does your last step return to pose {p}/8 (in blue)?",
+    "Merci ! Tes {n} pas sont dans la marche.": "Thank you! Your {n} steps are in the walk.", "Merci ! Ton pas est dans la marche.": "Thank you! Your step is in the walk.",
+    " Tes NFT arrivent par e-mail.": " Your NFTs are on their way by email.", " Ton NFT arrive par e-mail.": " Your NFT is on its way by email.",
+    "Ton pas est dans la marche ! Crée sa vidéo pour la partager en story.": "Your step is in the walk! Create its video to share it in your story.",
+    "Indique ton e-mail pour recevoir ton NFT.": "Enter your email to receive your NFT.", "Cet e-mail ne semble pas valide.": "This email doesn't look valid.",
+    "Attends la vérification anti-robots juste au-dessus, puis réessaie.": "Wait for the anti-bot check just above, then try again.",
+    "Paiement annulé : ton dessin t'attend toujours.": "Payment cancelled: your drawing is still waiting for you.",
+    "Paiement reçu, tes pas entrent dans la marche…": "Payment received, your steps are joining the walk…",
+    "Ce paiement a expiré. Ton dessin est toujours là.": "This payment has expired. Your drawing is still here.",
+    "Paiement bien reçu ; tes pas apparaîtront dans la marche d'ici quelques minutes.": "Payment received; your steps will appear in the walk within a few minutes.",
+    "La marche ne répond pas pour l'instant…": "The walk isn't responding right now…",
+    "Les contributions ouvrent bientôt : tu peux déjà dessiner, ton dessin est gardé dans ce navigateur.": "Contributions open soon: you can already draw, your drawing is kept in this browser.",
+    /* prototype */
+    "Prototype : ton e-mail n'est pas enregistré et aucun NFT n'est créé.": "Prototype: your email isn't stored and no NFT is created.",
+    "<b>Prototype —</b> sur le vrai site, cette étape comprend la vérification anti-robots, le paiement sécurisé (Stripe) et l'envoi de ton NFT par e-mail (Crossmint). Ici, rien n'est encaissé.":
+      "<b>Prototype —</b> on the real site, this step includes the anti-bot check, secure payment (Stripe) and your NFT being sent by email (Crossmint). Nothing is charged here.",
+    "Connecte-toi à claude.ai pour participer.": "Sign in to claude.ai to take part.",
+    "Ta case n'est plus réservée : reprends ton dessin pour en obtenir une nouvelle.": "Your square is no longer reserved: carry on drawing to get a new one.",
+    "Une de tes cases vient d'être prise : réessaie, une nouvelle case va t'être donnée.": "One of your squares was just taken: try again, you'll be given a new one.",
+    "Ta part de la marche est pleine pour ce prototype.": "Your share of the walk is full for this prototype.",
+    "Ton accès ne permet pas de publier (il faut être contributeur).": "Your access doesn't allow publishing (you need to be a contributor).",
+    "La publication a échoué, réessaie.": "Publishing failed, please try again.",
+    "Connecte-toi pour donner un cœur.": "Sign in to give a heart.", "Connecte-toi pour signaler un pas.": "Sign in to report a step.",
+    "le téléchargement n'est pas disponible ici": "downloading isn't available here",
+    "La marche ne répond pas pour l'instant.": "The walk isn't responding right now.",
+  };
+
+  const FR_TERRITORIES = ["FR","GP","MQ","GF","RE","YT","PM","NC","PF","WF","BL","MF","TF"];
+  let lang = "fr";
+  const t = (fr, p) => {
+    let s = lang === "en" && EN[fr] != null ? EN[fr] : fr;
+    if (p) s = s.replace(/\{(\w+)\}/g, (m, k) => (p[k] != null ? p[k] : m));
+    return s;
+  };
+  function applyStatic(root){
+    root = root || document;
+    root.querySelectorAll("[data-i18n]").forEach(el => {
+      if (el.dataset.fr === undefined) el.dataset.fr = el.innerHTML;
+      const en = EN["@" + el.dataset.i18n];
+      el.innerHTML = lang === "en" && en != null ? en : el.dataset.fr;
+    });
+    root.querySelectorAll("[data-i18n-ph]").forEach(el => {
+      if (el.dataset.frPh === undefined) el.dataset.frPh = el.placeholder;
+      const en = EN["ph:" + el.dataset.frPh];
+      el.placeholder = lang === "en" && en != null ? en : el.dataset.frPh;
+    });
+    root.querySelectorAll("[title],[aria-label]").forEach(el => {
+      for (const attr of ["title", "aria-label"]){
+        if (!el.hasAttribute(attr)) continue;
+        const key = "fr" + attr.replace("-l", "L");
+        if (el.dataset[key] === undefined) el.dataset[key] = el.getAttribute(attr);
+        const fr = el.dataset[key], en = EN["title:" + fr];
+        el.setAttribute(attr, lang === "en" && en != null ? en : fr);
+      }
+    });
+    document.documentElement.lang = lang;
+  }
+  /** Langue au premier affichage : choix mémorisé > pays de la connexion > langue du navigateur. */
+  function detect(country){
+    try { const s = localStorage.getItem("mosaic-lang"); if (s === "fr" || s === "en") return s; } catch(e){}
+    if (country) return FR_TERRITORIES.includes(String(country).toUpperCase()) ? "fr" : "en";
+    return /^fr\b/i.test(navigator.language || "") ? "fr" : "en";
+  }
+  window.I18N = {
+    t, applyStatic, detect,
+    get lang(){ return lang; },
+    set(l, remember){ lang = l === "en" ? "en" : "fr"; if (remember){ try { localStorage.setItem("mosaic-lang", lang); } catch(e){} } applyStatic(); },
+    remembered(){ try { return localStorage.getItem("mosaic-lang"); } catch(e){ return null; } },
+    locale(){ return lang === "en" ? "en-GB" : "fr-FR"; },
+  };
+  lang = detect(null);
+})();
