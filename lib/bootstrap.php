@@ -1,0 +1,143 @@
+<?php
+// Mosaic Army — socle commun : configuration, base de données, outils.
+declare(strict_types=1);
+
+const MA_W = 54, MA_H = 96, MA_N = 5184, MA_SCALE = 20, MA_FMT = '9x16-e64';
+const MA_RESV_MS = 20 * 60 * 1000;
+
+function cfg(string $key, $default = null) {
+    static $c = null;
+    if ($c === null) {
+        $file = dirname(__DIR__) . '/config.php';
+        $c = is_file($file) ? (require $file) : [];
+        if (!is_array($c)) $c = [];
+    }
+    $v = $c;
+    foreach (explode('.', $key) as $k) { if (!is_array($v) || !array_key_exists($k, $v)) return $default; $v = $v[$k]; }
+    return $v ?? $default;
+}
+
+function now_ms(): int { return (int) round(microtime(true) * 1000); }
+function rid(int $bytes): string { return bin2hex(random_bytes($bytes)); }
+function short_hash(string $s): string { return substr(hash('sha256', $s), 0, 24); }
+function is_client_id($s): bool { return is_string($s) && preg_match('/^[a-zA-Z0-9]{16,40}$/', $s) === 1; }
+function clean_name($s): string { $s = preg_replace('/[\x00-\x1F\x7F<>]/u', '', (string) $s) ?? ''; return mb_substr(trim($s), 0, 24); }
+function is_email($s): bool { return is_string($s) && strlen($s) <= 200 && filter_var($s, FILTER_VALIDATE_EMAIL) !== false; }
+function log_line(string $msg): void {
+    $dir = data_dir(); @file_put_contents($dir . '/mosaic.log', gmdate('c') . ' ' . $msg . "\n", FILE_APPEND | LOCK_EX);
+}
+function data_dir(): string {
+    $d = cfg('data_dir') ?: dirname(__DIR__) . '/data';
+    if (!is_dir($d)) @mkdir($d, 0750, true);
+    return $d;
+}
+function client_ip(): string {
+    if (cfg('trust_proxy') && !empty($_SERVER['HTTP_X_FORWARDED_FOR'])) return trim(explode(',', $_SERVER['HTTP_X_FORWARDED_FOR'])[0]);
+    return $_SERVER['REMOTE_ADDR'] ?? '?';
+}
+function price_cents(): int { return max(50, (int) cfg('price_cents', 100)); }
+function max_series(): int { return min(24, max(1, (int) cfg('max_series', 12))); }
+function payment_mode(): string {
+    if (cfg('payment_mode') === 'mock') return 'mock';
+    return (cfg('stripe.secret_key') && cfg('stripe.webhook_secret')) ? 'stripe' : 'off';
+}
+function nft_on(): bool { return (bool) cfg('crossmint.api_key'); }
+function public_url(): string { return rtrim((string) cfg('public_url', ''), '/'); }
+
+/* ---------- palette (lue dans shared.js : une seule source pour le navigateur et le serveur) ---------- */
+function palette(): array {
+    static $pal = null;
+    if ($pal === null) {
+        $js = file_get_contents(dirname(__DIR__) . '/shared.js');
+        preg_match('/const PAL = \[(.*?)\];/s', $js, $m);
+        preg_match_all('/#([0-9a-fA-F]{6})/', $m[1] ?? '', $all);
+        $pal = array_map(fn($h) => [hexdec(substr($h, 0, 2)), hexdec(substr($h, 2, 2)), hexdec(substr($h, 4, 2))], $all[1]);
+        if (count($pal) < 2) throw new RuntimeException('Palette introuvable dans shared.js');
+    }
+    return $pal;
+}
+
+/* ---------- format d'une frame : "couleur.longueur,couleur.longueur…" ---------- */
+function rle_decode($s): ?array {
+    if (!is_string($s) || strlen($s) > 80000 || $s === '') return null;
+    $n = count(palette()); $px = []; $i = 0;
+    foreach (explode(',', $s) as $run) {
+        $p = explode('.', $run);
+        if (count($p) !== 2 || !ctype_digit($p[0]) || !ctype_digit($p[1])) return null;
+        $c = (int) $p[0]; $len = (int) $p[1];
+        if ($c >= $n || $len < 1 || $i + $len > MA_N) return null;
+        for ($k = 0; $k < $len; $k++) $px[] = $c;
+        $i += $len;
+    }
+    return $i === MA_N ? $px : null;
+}
+function rle_encode(array $px): string {
+    $o = []; $c = $px[0]; $n = 1;
+    for ($i = 1; $i < count($px); $i++) { if ($px[$i] === $c) $n++; else { $o[] = "$c.$n"; $c = $px[$i]; $n = 1; } }
+    $o[] = "$c.$n"; return implode(',', $o);
+}
+function is_blank(array $px): bool { foreach ($px as $v) if ($v !== 0) return false; return true; }
+
+/* ---------- base de données (MySQL chez OVH, SQLite pour essayer en local) ---------- */
+function db(): PDO {
+    static $pdo = null;
+    if ($pdo) return $pdo;
+    $driver = cfg('db.driver', 'sqlite');
+    if ($driver === 'mysql') {
+        $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', cfg('db.host', 'localhost'), (int) cfg('db.port', 3306), cfg('db.name'));
+        $pdo = new PDO($dsn, (string) cfg('db.user'), (string) cfg('db.password'));
+    } else {
+        $pdo = new PDO('sqlite:' . (cfg('db.path') ?: data_dir() . '/mosaic.sqlite'));
+        $pdo->exec('PRAGMA journal_mode=WAL'); $pdo->exec('PRAGMA busy_timeout=5000');
+    }
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    migrate($pdo, $driver);
+    return $pdo;
+}
+function migrate(PDO $pdo, string $driver): void {
+    try { $pdo->query("SELECT v FROM ma_meta WHERE k = 'schema'")->fetch(); return; } catch (Throwable $e) { /* première installation */ }
+    $suffix = $driver === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+    $pdo->exec("CREATE TABLE IF NOT EXISTS ma_frames (id VARCHAR(12) PRIMARY KEY, submission_id VARCHAR(24) NOT NULL, slot INT NOT NULL, s INT NOT NULL, t BIGINT NOT NULL,
+        name VARCHAR(100) NOT NULL DEFAULT '', px MEDIUMTEXT NOT NULL, status VARCHAR(10) NOT NULL, nft_status VARCHAR(12) NOT NULL, nft_attempts INT NOT NULL DEFAULT 0,
+        nft_next BIGINT NOT NULL DEFAULT 0, nft_error VARCHAR(400) NULL, nft_id VARCHAR(120) NULL)$suffix");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS ma_submissions (id VARCHAR(24) PRIMARY KEY, client_id VARCHAR(40) NOT NULL, frames MEDIUMTEXT NULL, name VARCHAR(100) NOT NULL DEFAULT '',
+        email VARCHAR(200) NULL, slot INT NOT NULL, created_at BIGINT NOT NULL, status VARCHAR(20) NOT NULL, amount INT NOT NULL, stripe_session VARCHAR(120) NULL,
+        paid_at BIGINT NULL, via VARCHAR(10) NULL)$suffix");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS ma_votes (frame_id VARCHAR(12) NOT NULL, voter VARCHAR(24) NOT NULL, PRIMARY KEY (frame_id, voter))$suffix");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS ma_resv (client_id VARCHAR(40) PRIMARY KEY, at BIGINT NOT NULL, until_ms BIGINT NOT NULL, n INT NOT NULL, ip VARCHAR(64) NOT NULL)$suffix");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS ma_meta (k VARCHAR(40) PRIMARY KEY, v BIGINT NOT NULL)$suffix");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS ma_limits (k VARCHAR(120) PRIMARY KEY, n INT NOT NULL, reset_ms BIGINT NOT NULL)$suffix");
+    foreach (['version' => 1, 'nft_lock' => 0, 'schema' => 1] as $k => $v) {
+        $st = $pdo->prepare('SELECT COUNT(*) FROM ma_meta WHERE k = ?'); $st->execute([$k]);
+        if (!(int) $st->fetchColumn()) $pdo->prepare('INSERT INTO ma_meta (k, v) VALUES (?, ?)')->execute([$k, $v]);
+    }
+}
+function q(string $sql, array $args = []): PDOStatement { $st = db()->prepare($sql); $st->execute($args); return $st; }
+function meta_get(string $k): int { return (int) q('SELECT v FROM ma_meta WHERE k = ?', [$k])->fetchColumn(); }
+function bump_version(): void { q("UPDATE ma_meta SET v = v + 1 WHERE k = 'version'"); }
+
+/* ---------- limites de fréquence ---------- */
+function limited(string $key, int $max, int $windowMs): bool {
+    $now = now_ms();
+    $row = q('SELECT n, reset_ms FROM ma_limits WHERE k = ?', [$key])->fetch();
+    if (!$row || (int) $row['reset_ms'] < $now) {
+        q('DELETE FROM ma_limits WHERE k = ?', [$key]);
+        q('INSERT INTO ma_limits (k, n, reset_ms) VALUES (?, 1, ?)', [$key, $now + $windowMs]);
+        return false;
+    }
+    q('UPDATE ma_limits SET n = n + 1 WHERE k = ?', [$key]);
+    return (int) $row['n'] + 1 > $max;
+}
+
+/* ---------- appels HTTP sortants ---------- */
+function http_post(string $url, $body, array $headers): array {
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_HTTPHEADER => $headers,
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 8]);
+    $out = curl_exec($ch);
+    $err = curl_error($ch); $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    curl_close($ch);
+    if ($out === false) throw new RuntimeException('connexion impossible : ' . $err);
+    return [$code, json_decode((string) $out, true) ?? []];
+}

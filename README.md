@@ -1,10 +1,12 @@
 # Mosaic Army
 
-Une œuvre d'art interactive qui ne sera jamais finie : un personnage marche, et chacun de ses pas est dessiné en pixel art par une personne différente. Chaque pas coûte 1 € et devient le NFT de son auteur, envoyé par e-mail.
+Une œuvre d'art interactive qui ne sera jamais finie : un robot marche, et chacun de ses pas est dessiné en pixel art par une personne différente. Chaque pas coûte 1 € et devient le NFT de son auteur, envoyé par e-mail.
+
+Cette version est faite pour un **hébergement web classique OVH** (offre Perso ou Pro) : PHP + MySQL, aucun serveur à gérer.
 
 ## Ce que fait le site
 
-- **Header plein écran** : la marche tourne en boucle, à 8 images/seconde, avec pause et pas à pas.
+- **Header plein écran** : la marche tourne en boucle à 8 images/seconde, avec pause et pas à pas.
 - **Éditeur pixel art** : grille 54 × 96 (export 1080 × 1920), palette de 64 couleurs, crayon, gomme, pot de peinture, pipette, annuler/rétablir.
 - **Guide de marche** : un robot en pixels qui marche en 8 poses, plus le pas précédent en calque.
 - **Réservation** : ton numéro est bloqué 20 minutes pendant que tu dessines (prolongeable), puis pendant le paiement.
@@ -16,45 +18,65 @@ Une œuvre d'art interactive qui ne sera jamais finie : un personnage marche, et
 - **Admin** sur `/admin` : retirer ou remettre un pas, relancer un NFT, suivre les paiements.
 - **Statistiques** Google Tag Manager, chargées seulement si le visiteur accepte les cookies.
 
-Le serveur n'a **aucune dépendance** : il suffit de Node 18 ou plus récent, pas besoin de `npm install`.
+## Les fichiers
+
+| Fichier | Rôle |
+|---|---|
+| `index.html`, `admin.html`, `shared.js` | les pages du site |
+| `api.php`, `lib/` | la partie serveur (paiement, NFT, base de données) |
+| `cron.php` | la tâche planifiée (relances de NFT, ménage) |
+| `config.example.php` | modèle de configuration → à copier en `config.php` |
+| `.htaccess`, `.ovhconfig` | réglages Apache et PHP pour OVH |
+| `data/` | journal et images des NFT (créé automatiquement) |
+| `dev-router.php` | pour essayer le site sur ton ordinateur |
+
+## Mettre en ligne chez OVH
+
+1. **Base de données** — Espace client OVH > Web Cloud > Hébergements > ton hébergement > onglet *Bases de données* > *Créer une base de données* (MySQL). Note le serveur, le nom, l'utilisateur et le mot de passe.
+2. **Configuration** — Copie `config.example.php` en `config.php` et remplis :
+   - `public_url` : ton adresse, par ex. `https://mosaic.army` ;
+   - `db` : les infos de la base de l'étape 1 (`driver` = `mysql`) ;
+   - `admin_password` : un mot de passe d'au moins 12 caractères.
+   Les tables se créent toutes seules à la première visite.
+3. **Envoi des fichiers** — Envoie tout le dossier dans le dossier `www` de l'hébergement, par FTP (FileZilla) ou avec la fonction *Git* de l'hébergement OVH reliée à ton dépôt GitHub. `config.php` n'est pas dans Git : envoie-le à part, par FTP.
+4. **PHP** — `.ovhconfig` demande PHP 8.3. Vérifie dans l'onglet *Informations générales* que la version est bien prise en compte.
+5. **https** — Active le certificat SSL (gratuit, onglet *Informations générales*), puis décommente les deux lignes « https obligatoire » dans `.htaccess`.
+6. **Tâche planifiée** — Onglet *Tâches planifiées - Cron* > *Ajouter une planification* : commande `www/cron.php`, langage PHP 8.3, fréquence toutes les heures. Elle relance les NFT en attente et fait le ménage. Les NFT partent en général tout de suite après le paiement, la tâche n'est qu'un filet de sécurité.
+7. **Stripe**
+   - Mets ta clé secrète dans `stripe.secret_key`.
+   - Dans Stripe > Développeurs > Webhooks, ajoute le point de terminaison `https://ton-site/api/stripe/webhook` avec les événements `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` et `checkout.session.expired`.
+   - Copie le secret de signature (`whsec_...`) dans `stripe.webhook_secret`.
+   - Commence avec les clés **test** et la carte 4242 4242 4242 4242, puis passe aux clés **live**.
+8. **Crossmint**
+   - Crée une clé API serveur dans la console Crossmint (d'abord en staging) et mets-la dans `crossmint.api_key`.
+   - En test : `env` = `staging`, `chain` = `polygon-amoy`. Vérifie que les e-mails de NFT arrivent bien.
+   - Pour les vrais NFT : crée une collection en production dans la console Crossmint, puis `env` = `production`, `chain` (polygon, base ou zora) et `collection_id`.
+9. **Turnstile** (conseillé) — crée un widget dans Cloudflare et remplis `turnstile.site_key` et `turnstile.secret_key`.
+10. **Vérification** — ouvre `https://ton-site/admin` : la ligne de configuration indique le mode de paiement, le réseau NFT et l'adresse publique.
 
 ## Essayer sur ton ordinateur
 
+Il faut PHP 8.1 ou plus récent.
+
 ```bash
-cp .env.example .env
-# dans .env : PAYMENT_MODE=mock et ADMIN_PASSWORD=un-mot-de-passe-long
-node server.js
+cp config.example.php config.php
+# dans config.php : 'db' => ['driver' => 'sqlite'], 'payment_mode' => 'mock', et un admin_password
+php -S localhost:8000 dev-router.php
 ```
 
-Ouvre http://localhost:3012 (le site) et http://localhost:3012/admin (l'admin). En mode `mock`, les paiements sont simulés.
+Ouvre http://localhost:8000 (le site) et http://localhost:8000/admin. En mode `mock`, les paiements sont simulés.
 
-## Mettre en ligne
+## Sauvegardes
 
-1. **Serveur** : un VPS avec Node 18+, derrière nginx (ou Caddy) en https. Lance `node server.js` avec un gestionnaire comme `pm2` pour qu'il redémarre tout seul.
-2. **`.env`** : remplis `PUBLIC_URL` (ton adresse https), `ADMIN_PASSWORD`, et `TRUST_PROXY=1` si tu es derrière nginx.
-3. **Stripe**
-   - Mets ta clé secrète dans `STRIPE_SECRET_KEY`.
-   - Dans Stripe > Développeurs > Webhooks, ajoute le point de terminaison `https://ton-site/api/stripe/webhook` avec les événements `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` et `checkout.session.expired`.
-   - Copie le secret de signature (`whsec_...`) dans `STRIPE_WEBHOOK_SECRET`.
-   - Commence avec les clés **test** et la carte 4242 4242 4242 4242, puis passe aux clés **live**.
-4. **Crossmint**
-   - Crée une clé API serveur dans la console Crossmint (d'abord en staging) et mets-la dans `CROSSMINT_API_KEY`.
-   - En test : `CROSSMINT_ENV=staging`, `CROSSMINT_CHAIN=polygon-amoy`. Vérifie que les e-mails de NFT arrivent bien.
-   - Pour les vrais NFT : crée une collection en production dans la console Crossmint, puis `CROSSMINT_ENV=production`, `CROSSMINT_CHAIN` (polygon, base ou zora) et `CROSSMINT_COLLECTION_ID`.
-   - `PUBLIC_URL` doit être une adresse https publique : c'est là que les NFT vont chercher leur image (`/frames/<id>.png`, 1080 × 1920).
-5. **Turnstile** : crée un widget dans Cloudflare et remplis `TURNSTILE_SITE_KEY` et `TURNSTILE_SECRET_KEY`.
-6. **Statistiques** : `GTM_ID` (un bandeau de consentement s'affiche automatiquement).
-
-## Données
-
-Tout est enregistré dans `data/db.json` (pas publiés, paiements, votes) et `data/png/` (images des NFT). **Sauvegarde le dossier `data/` régulièrement** : c'est l'œuvre. Ce dossier n'est jamais publié sur GitHub.
+L'œuvre, c'est la base de données. Chez OVH, les sauvegardes de la base se font depuis l'onglet *Bases de données* (bouton *…* > *Créer une sauvegarde*). Pense à en télécharger une régulièrement.
 
 ## Ce qui a changé par rapport à la première version
 
-- Format vertical 1080 × 1920, nouvel éditeur, guide généré (plus d'images de planche de walk cycle).
+- Format vertical 1080 × 1920, nouvel éditeur, guide robot généré (plus d'images de planche de walk cycle).
+- PHP + MySQL pour l'hébergement OVH classique, à la place de Node.
 - Les pas sont publiés **après** confirmation du paiement par Stripe (webhook signé), plus avant.
 - NFT : vraie adresse d'image, un NFT par pas, file d'attente avec relances, suivi dans l'admin.
 - Admin : plus de mot de passe par défaut dans le code, protection contre les essais répétés, retrait réversible.
 - Votes : un cœur par personne et par pas.
-- Plus de vidéo générée par ffmpeg : l'animation est dessinée directement dans le navigateur.
+- Plus de vidéo générée : l'animation est dessinée directement dans le navigateur.
 - La modération automatique par IA n'est pas reprise.

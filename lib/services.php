@@ -1,0 +1,61 @@
+<?php
+// Services externes : Stripe (paiement), Crossmint (NFT par e-mail), Cloudflare Turnstile (anti-robots), image PNG.
+declare(strict_types=1);
+
+function stripe_checkout(array $params): array {
+    [$code, $body] = http_post('https://api.stripe.com/v1/checkout/sessions', http_build_query($params),
+        ['Authorization: Bearer ' . cfg('stripe.secret_key'), 'Content-Type: application/x-www-form-urlencoded']);
+    if ($code < 200 || $code >= 300) throw new RuntimeException('Stripe ' . $code . ' : ' . ($body['error']['message'] ?? 'erreur inconnue'));
+    return $body;
+}
+
+/** Vérifie la signature d'un webhook Stripe. Renvoie l'événement décodé ou lève une exception. */
+function stripe_verify(string $raw, ?string $header, string $secret, int $tolerance = 300): array {
+    if (!$header) throw new RuntimeException('Signature absente');
+    $t = null; $sigs = [];
+    foreach (explode(',', $header) as $kv) {
+        [$k, $v] = array_pad(explode('=', $kv, 2), 2, '');
+        if ($k === 't') $t = $v; elseif ($k === 'v1') $sigs[] = $v;
+    }
+    if (!$t || !$sigs) throw new RuntimeException('Signature mal formée');
+    if (abs(time() - (int) $t) > $tolerance) throw new RuntimeException('Signature trop ancienne');
+    $expected = hash_hmac('sha256', $t . '.' . $raw, $secret);
+    foreach ($sigs as $s) if (hash_equals($expected, $s)) return json_decode($raw, true) ?? [];
+    throw new RuntimeException('Signature invalide');
+}
+
+function crossmint_mint(string $email, array $metadata): array {
+    $base = cfg('crossmint.base_url') ?: (cfg('crossmint.env') === 'production' ? 'https://www.crossmint.com' : 'https://staging.crossmint.com');
+    $chain = cfg('crossmint.chain') ?: (cfg('crossmint.env') === 'production' ? 'polygon' : 'polygon-amoy');
+    $url = rtrim($base, '/') . '/api/2022-06-09/collections/' . rawurlencode((string) cfg('crossmint.collection_id', 'default')) . '/nfts';
+    [$code, $body] = http_post($url, json_encode(['recipient' => "email:$email:$chain", 'metadata' => $metadata], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        ['x-api-key: ' . cfg('crossmint.api_key'), 'Content-Type: application/json']);
+    if ($code < 200 || $code >= 300) throw new RuntimeException('Crossmint ' . $code . ' : ' . substr((string) ($body['message'] ?? $body['error'] ?? json_encode($body)), 0, 200));
+    return $body;
+}
+
+function turnstile_ok($token, string $ip): bool {
+    $secret = cfg('turnstile.secret_key');
+    if (!$secret) return true;
+    if (!is_string($token) || $token === '') return false;
+    try {
+        [, $body] = http_post('https://challenges.cloudflare.com/turnstile/v0/siteverify',
+            http_build_query(['secret' => $secret, 'response' => $token, 'remoteip' => $ip]), ['Content-Type: application/x-www-form-urlencoded']);
+        return !empty($body['success']);
+    } catch (Throwable $e) { log_line('Turnstile injoignable : ' . $e->getMessage()); return false; }
+}
+
+/** Image PNG d'une frame, agrandie en pixels nets (1080 × 1920). Sans bibliothèque graphique. */
+function frame_png(array $px, int $scale = MA_SCALE): string {
+    $pal = palette(); $raw = '';
+    for ($y = 0; $y < MA_H; $y++) {
+        $row = "\0";
+        for ($x = 0; $x < MA_W; $x++) { $c = $pal[$px[$y * MA_W + $x]]; $row .= str_repeat(chr($c[0]) . chr($c[1]) . chr($c[2]), $scale); }
+        $raw .= str_repeat($row, $scale);
+    }
+    $chunk = fn(string $type, string $data) => pack('N', strlen($data)) . $type . $data . pack('N', crc32($type . $data));
+    return "\x89PNG\r\n\x1a\n"
+        . $chunk('IHDR', pack('NNCCCCC', MA_W * $scale, MA_H * $scale, 8, 2, 0, 0, 0))
+        . $chunk('IDAT', gzcompress($raw, 9))
+        . $chunk('IEND', '');
+}

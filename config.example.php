@@ -1,0 +1,47 @@
+<?php
+// Copie ce fichier en config.php et remplis-le. Ne publie JAMAIS config.php (il contient tes clés secrètes).
+return [
+    // Adresse publique du site, en https (liens Stripe et images des NFT)
+    'public_url' => 'https://mosaic.army',
+    // Prix d'un pas en centimes (100 = 1 €) et nombre maximum de pas par série
+    'price_cents' => 100,
+    'max_series' => 12,
+
+    // Base de données. Chez OVH : Hébergement > Bases de données (les infos de connexion y sont).
+    'db' => [
+        'driver' => 'mysql',          // 'mysql' chez OVH ; 'sqlite' pour essayer sur ton ordinateur
+        'host' => 'xxxxxx.mysql.db',  // nom du serveur de la base, donné par OVH
+        'port' => 3306,
+        'name' => 'mosaicarmy',
+        'user' => 'mosaicarmy',
+        'password' => '',
+    ],
+
+    // Admin (page /admin) : 12 caractères minimum, sinon l'admin reste désactivé
+    'admin_password' => '',
+
+    // Paiement Stripe : clés test (sk_test_…) pour essayer, puis clés live (sk_live_…)
+    'stripe' => [
+        'secret_key' => '',
+        'webhook_secret' => '',       // whsec_… (Stripe > Développeurs > Webhooks)
+    ],
+    // Pour essayer sans Stripe : 'mock' (paiements simulés — jamais en production)
+    'payment_mode' => '',
+
+    // Anti-robots Cloudflare Turnstile (facultatif mais conseillé)
+    'turnstile' => ['site_key' => '', 'secret_key' => ''],
+
+    // NFT par e-mail via Crossmint
+    'crossmint' => [
+        'api_key' => '',
+        'env' => 'staging',           // 'staging' = test (NFT sans valeur) ; 'production' = vrais NFT
+        'chain' => 'polygon-amoy',    // staging : polygon-amoy ; production : polygon, base ou zora
+        'collection_id' => 'default', // identifiant de ta collection Crossmint en production
+    ],
+
+    // Statistiques Google Tag Manager (chargées seulement si le visiteur accepte les cookies)
+    'gtm_id' => 'GTM-K92HQ25S',
+
+    // Mettre true seulement si le site est derrière Cloudflare ou un proxy
+    'trust_proxy' => false,
+];

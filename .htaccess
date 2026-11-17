@@ -1,0 +1,25 @@
+# Mosaic Army — règles Apache (hébergement web OVH)
+Options -Indexes
+DirectoryIndex index.html
+AddDefaultCharset utf-8
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # transmettre l'en-tête Authorization à PHP (admin)
+  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+  # https obligatoire (décommente une fois le certificat SSL actif)
+  # RewriteCond %{HTTPS} off
+  # RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+  # fichiers privés : jamais servis
+  RewriteRule ^(config\.php|config\.example\.php|cron\.php|dev-router\.php|README\.md|lib/|data/|\.git|\.ovhconfig) - [F,L]
+  # API et images des pas
+  RewriteRule ^api/(.*)$ api.php?r=$1 [QSA,L]
+  RewriteRule ^frames/([a-f0-9]{12})\.png$ api.php?r=png/$1 [QSA,L]
+  RewriteRule ^admin/?$ admin.html [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
