@@ -1,92 +1,144 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <title>Mosaic Army - Admin</title>
-    <style>
-        body { background: #111; color: #eee; font-family: 'Montserrat', sans-serif; padding: 20px; }
-        h1 { color: #4CAF50; }
-        .frame-card { background: #222; border: 1px solid #444; padding: 15px; margin-bottom: 15px; border-radius: 5px; display: flex; align-items: center; gap: 20px; }
-        .frame-card img { width: 240px; height: 136px; border: 1px solid #000; }
-        .info { flex-grow: 1; }
-        button { background: #ff4444; color: white; border: none; padding: 10px 20px; cursor: pointer; border-radius: 5px; font-weight: bold; }
-        button:hover { background: #cc0000; }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Mosaic Army — admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="/shared.js"></script>
+<style>
+  :root{ --ink:#14111a; --ink2:#1f1a28; --line:#3a3346; --paper:#f4efe6; --muted:#a59cae; --red:#ea323c; --yellow:#ffc825; --green:#5ac54f; }
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  body{margin:0;background:var(--ink);color:var(--paper);font-family:"IBM Plex Mono",monospace;font-size:14px}
+  button,input{font:inherit;color:inherit}
+  .px{font-family:"Silkscreen",monospace}
+  .wrap{max-width:1100px;margin:0 auto;padding:30px 20px 60px}
+  h1{margin:0 0 4px;font-size:28px}
+  .muted{color:var(--muted)}
+  .login{display:flex;gap:8px;margin-top:24px;max-width:460px}
+  input{flex:1;background:var(--ink2);border:1px solid var(--line);padding:10px 12px}
+  input:focus{outline:none;border-color:var(--paper)}
+  .btn{border:1px solid var(--paper);background:transparent;padding:8px 14px;cursor:pointer}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .err{color:#ff8a8a;margin-top:10px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:24px 0 10px}
+  .stat{border:1px solid var(--line);padding:12px}
+  .stat b{display:block;font-family:"Silkscreen",monospace;font-size:24px;color:var(--yellow);font-weight:400}
+  .cfg{font-size:12px;color:var(--muted);margin-bottom:22px}
+  .filters{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+  .filters button{border:1px solid var(--line);background:transparent;padding:5px 10px;cursor:pointer}
+  .filters button.on{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+  .row{display:grid;grid-template-columns:56px 1fr auto;gap:14px;align-items:center;border:1px solid var(--line);padding:8px;margin-bottom:8px}
+  .row.removed{opacity:.55}
+  .row canvas{width:56px;aspect-ratio:9/16;image-rendering:pixelated;background:#fff;display:block}
+  .tag{display:inline-block;border:1px solid currentColor;padding:0 6px;font-size:11px;margin-right:6px}
+  .ok{color:var(--green)} .warn{color:var(--yellow)} .bad{color:#ff8a8a}
+  .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .acts .danger{border-color:var(--red);color:var(--red)}
+  .acts .danger.armed{background:var(--red);color:var(--paper)}
+  .small{font-size:12px;color:var(--muted);word-break:break-word}
+</style>
 </head>
 <body>
-    <h1>QG Mosaic Army - Modération</h1>
-    <div id="password-section">
-        <input type="password" id="admin-pwd" placeholder="Mot de passe admin" style="padding:10px;">
-        <button id="login-btn" style="background:#4CAF50;">Se connecter</button>
+<div class="wrap">
+  <h1 class="px">Mosaic Army · admin</h1>
+  <div class="muted">Modération des pas, suivi des paiements et des NFT.</div>
+
+  <form class="login" id="login">
+    <input type="password" id="pwd" placeholder="mot de passe admin" autocomplete="current-password" aria-label="Mot de passe admin">
+    <button class="btn" type="submit">Entrer</button>
+  </form>
+  <div class="err" id="err" role="alert"></div>
+
+  <div id="panel" hidden>
+    <div class="stats" id="stats"></div>
+    <div class="cfg" id="cfg"></div>
+    <div class="filters" id="filters">
+      <button data-f="all" class="on">tous</button><button data-f="live">en ligne</button><button data-f="removed">retirés</button><button data-f="nft">NFT à surveiller</button>
     </div>
-    <div id="frames-list" style="display:none; margin-top: 30px;">
-        <p>Chargement des frames...</p>
-    </div>
-    
-    <script>
-        const pwdInput = document.getElementById('admin-pwd');
-        const loginBtn = document.getElementById('login-btn');
-        const framesList = document.getElementById('frames-list');
-        const passwordSection = document.getElementById('password-section');
-        let adminToken = '';
+    <div id="list"></div>
+  </div>
+</div>
+<script>
+(() => {
+  const { W, H, N, RGB, dec } = window.Mosaic;
+  const $ = id => document.getElementById(id);
+  let token = ""; try { token = sessionStorage.getItem("mosaic-admin") || ""; } catch(e){}
+  let data = null, filter = "all";
 
-        loginBtn.addEventListener('click', () => {
-            adminToken = pwdInput.value;
-            passwordSection.style.display = 'none';
-            framesList.style.display = 'block';
-            loadFrames();
-        });
+  async function call(path, method){
+    const r = await fetch(path, { method: method || "GET", headers: { Authorization: "Bearer " + token } });
+    const j = await r.json().catch(()=>({}));
+    if (!r.ok) throw new Error(j.error || "Erreur " + r.status);
+    return j;
+  }
+  function thumb(rle){
+    const c = document.createElement("canvas"); c.width=W; c.height=H;
+    const p = dec(rle); if (!p) return c;
+    const d = new ImageData(W,H);
+    for (let i=0;i<N;i++){ const k=RGB[p[i]]; d.data[i*4]=k[0]; d.data[i*4+1]=k[1]; d.data[i*4+2]=k[2]; d.data[i*4+3]=255; }
+    c.getContext("2d").putImageData(d,0,0); return c;
+  }
+  const NFT_LABEL = { minted:["NFT envoyé","ok"], pending:["NFT en attente","warn"], retry:["NFT : nouvel essai prévu","warn"], failed:["NFT en échec","bad"], none:["sans NFT","muted"], cancelled:["NFT annulé","muted"] };
 
-        async function loadFrames() {
-            try {
-                const res = await fetch('/api/admin/frames', { headers: { 'Authorization': adminToken } });
-                if (!res.ok) throw new Error('Mot de passe incorrect ou erreur réseau');
-                const frames = await res.json();
-                
-                if (frames.length === 0) {
-                    framesList.innerHTML = '<p>Aucune frame validée pour l\'instant.</p>';
-                    return;
-                }
-                
-                framesList.innerHTML = '';
-                frames.forEach(f => {
-                    const card = document.createElement('div');
-                    card.className = 'frame-card';
-                    card.innerHTML = `
-                        <img src="${f.url}" alt="Frame ${f.id}">
-                        <div class="info">
-                            <h3>Frame #${f.id}</h3>
-                            <p>Auteur: ${f.author}</p>
-                        </div>
-                        <button onclick="banFrame(${f.id})">❌ Libérer la frame</button>
-                    `;
-                    framesList.appendChild(card);
-                });
-            } catch (e) {
-                alert(e.message);
-                passwordSection.style.display = 'block';
-                framesList.style.display = 'none';
-            }
-        }
-
-        async function banFrame(frameId) {
-            if (!confirm(`Es-tu sûr de vouloir LIBÉRER la frame #${frameId} ? Elle sera supprimée et remise en jeu.`)) return;
-            try {
-                const res = await fetch(`/api/admin/ban/${frameId}`, {
-                    method: 'POST',
-                    headers: { 'Authorization': adminToken }
-                });
-                const data = await res.json();
-                if (data.success) {
-                    alert('Frame libérée avec succès !');
-                    loadFrames();
-                } else {
-                    alert('Erreur: ' + data.error);
-                }
-            } catch (e) {
-                alert('Erreur réseau.');
-            }
-        }
-    </script>
+  async function load(){
+    try {
+      data = await call("/api/admin/overview");
+      $("login").hidden = true; $("panel").hidden = false; $("err").textContent = "";
+      try { sessionStorage.setItem("mosaic-admin", token); } catch(e){}
+      render();
+    } catch(e){
+      $("err").textContent = e.message; $("login").hidden = false; $("panel").hidden = true;
+      try { sessionStorage.removeItem("mosaic-admin"); } catch(_){}
+    }
+  }
+  function render(){
+    const s = data.stats;
+    $("stats").innerHTML = "";
+    [["pas en ligne", s.live], ["paiements reçus", s.paid], ["recettes", (s.revenueCents/100).toLocaleString("fr-FR",{style:"currency",currency:"EUR"})], ["paiements en cours", s.awaiting], ["dessinent en ce moment", s.drawing]]
+      .forEach(([k,v]) => { const d=document.createElement("div"); d.className="stat"; d.append(Object.assign(document.createElement("b"),{textContent:v}), k); $("stats").append(d); });
+    $("cfg").textContent = `Paiement : ${data.config.payment} · NFT : ${data.config.nft} · adresse publique : ${data.config.publicUrl}`;
+    const list = $("list"); list.innerHTML = "";
+    const rows = data.frames.filter(f => filter==="all" || (filter==="live" && f.status==="live") || (filter==="removed" && f.status==="removed")
+      || (filter==="nft" && f.nft && ["failed","retry","pending"].includes(f.nft.status)));
+    if (!rows.length){ list.append(Object.assign(document.createElement("p"),{className:"muted",textContent:"Rien à afficher."})); return; }
+    for (const f of rows){
+      const row = document.createElement("div"); row.className = "row" + (f.status==="removed" ? " removed" : "");
+      const info = document.createElement("div");
+      info.append(Object.assign(document.createElement("b"),{textContent: f.position ? `Pas n°${f.position}` : "Pas retiré", style:"font-weight:500"}), " ",
+        Object.assign(document.createElement("span"),{className:"muted",textContent:`· ${f.name || "anonyme"} · ${new Date(f.t).toLocaleString("fr-FR")} · ♥ ${f.votes}`}));
+      const tags = document.createElement("div"); tags.style.marginTop = "4px";
+      const [lbl, cls] = NFT_LABEL[f.nft && f.nft.status] || ["NFT ?","muted"];
+      tags.append(Object.assign(document.createElement("span"),{className:"tag "+cls,textContent:lbl}));
+      if (f.nft && f.nft.attempts) tags.append(Object.assign(document.createElement("span"),{className:"small",textContent:`${f.nft.attempts} essai(s) `}));
+      info.append(tags);
+      if (f.nft && f.nft.error) info.append(Object.assign(document.createElement("div"),{className:"small",textContent:f.nft.error}));
+      const acts = document.createElement("div"); acts.className = "acts";
+      if (f.nft && ["failed","retry","cancelled"].includes(f.nft.status) && f.status==="live") acts.append(action("Relancer le NFT", f.id, "retry-nft"));
+      if (f.status==="live") acts.append(action("Retirer", f.id, "remove", true));
+      else acts.append(action("Remettre", f.id, "restore"));
+      row.append(thumb(f.px), info, acts); list.append(row);
+    }
+  }
+  function action(label, id, verb, danger){
+    const b = Object.assign(document.createElement("button"),{className:"btn"+(danger?" danger":""),textContent:label});
+    let armed = false;
+    b.onclick = async () => {
+      if (danger && !armed){ armed = true; b.classList.add("armed"); b.textContent = "Confirmer"; setTimeout(()=>{ armed=false; b.classList.remove("armed"); b.textContent=label; }, 3000); return; }
+      b.disabled = true;
+      try { await call(`/api/admin/frames/${id}/${verb}`, "POST"); await load(); }
+      catch(e){ $("err").textContent = e.message; b.disabled = false; }
+    };
+    return b;
+  }
+  $("filters").onclick = e => { const f = e.target.dataset.f; if (!f) return; filter = f;
+    [...$("filters").children].forEach(b => b.classList.toggle("on", b.dataset.f===f)); render(); };
+  $("login").onsubmit = e => { e.preventDefault(); token = $("pwd").value; load(); };
+  if (token) load();
+  setInterval(() => { if (data && !document.hidden) load(); }, 20000);
+})();
+</script>
 </body>
 </html>

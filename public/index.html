@@ -1,116 +1,784 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <!-- Google Tag Manager -->
-    <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-    new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-    j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-    'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-    })(window,document,'script','dataLayer','GTM-K92HQ25S');</script>
-    <!-- End Google Tag Manager -->
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Mosaic Army</title>
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
-    <script src="https://js.stripe.com/v3/"></script>
-    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-    <style>
-        body { font-family: 'Montserrat', sans-serif; background: #111; color: #eee; text-align: center; margin: 0; padding: 0; overflow-x: hidden; scroll-behavior: smooth; }
-        h1 { position: absolute; top: 40%; width: 100%; text-align: center; color: #fff; font-weight: 700; font-size: 3em; text-transform: uppercase; pointer-events: none; margin: 0; text-shadow: 2px 2px 0 #000; }
-        #player { width: 100vw; height: 100vh; background: #000; margin: 0; border: none; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
-        #hero-video { width: 100%; height: 100%; object-fit: cover; }
-        .scroll-indicator { position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%); text-decoration: none; color: #fff; font-family: 'Montserrat', sans-serif; text-transform: uppercase; font-weight: bold; }
-        .scroll-arrow { width: 16px; height: 16px; border-bottom: 2px solid #fff; border-right: 2px solid #fff; transform: rotate(45deg); margin: 10px auto; }
-        #upload-section { background: #222; padding: 60px 20px; min-height: 100vh; }
-        #drawing-area-layout { display: flex; flex-direction: column; align-items: center; gap: 20px; margin: 10px auto; max-width: 960px; }
-        #editor-container { position: relative; width: 100%; max-width: 960px; aspect-ratio: 960 / 544; background: #fff; border: 2px solid #555; border-radius: 8px; cursor: none; overflow: hidden; }
-        #grid-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; background-image: linear-gradient(to right, rgba(0,0,0,0.1) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.1) 1px, transparent 1px); background-size: 8px 8px; }
-        #drawing-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 20; image-rendering: pixelated; }
-        #custom-cursor { position: absolute; width: 8px; height: 8px; border: 1px solid #000; box-shadow: 0 0 0 1px #fff; background: rgba(255,255,255,0.4); pointer-events: none; z-index: 30; display: none; box-sizing: border-box; }
-        #color-palette { display: grid; grid-template-columns: repeat(32, 20px); gap: 2px; margin: 15px auto; justify-content: center; width: 640px; }
-        #tools { display: flex; justify-content: center; gap: 10px; margin-bottom: 20px; }
-        .tool-btn, .size-btn { padding: 10px 20px; cursor: pointer; border: none; border-radius: 5px; background: #333; color: #fff; }
-        .tool-btn.active, .size-btn.active { background: #4CAF50; }
-        #payment-wrapper { margin-top: 20px; }
-        .btn-wrapper { margin-top: 20px; }
-        button { padding: 12px 20px; border: none; border-radius: 5px; background: #4CAF50; color: white; font-weight: bold; cursor: pointer; }
-        .tooltip { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 10px; background: #ff4444; color: #fff; padding: 5px 10px; border-radius: 4px; font-size: 0.85em; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 100; }
-        .tooltip::after { content: ''; position: absolute; top: 100%; left: 50%; margin-left: -5px; border-width: 5px; border-style: solid; border-color: #ff4444 transparent transparent transparent; }
-        .btn-wrapper:hover .tooltip, .payment-wrapper:hover .tooltip { opacity: 1; }
-        .btn-wrapper.valid:hover .tooltip, .payment-wrapper.valid:hover .tooltip { opacity: 0; }
-        #interactive-player-section { background: #111; padding: 60px 20px; text-align: center; }
-        #credits-section { background: #222; padding: 60px 20px; text-align: center; }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mosaic Army — l'œuvre qui ne sera jamais finie</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<meta name="description" content="Mosaic Army : une œuvre d'art interactive et collective, un cycle de marche en pixel art dessiné pas à pas par ses visiteurs. Chaque pas est un NFT.">
+<script src="/shared.js"></script>
+<style>
+  :root{
+    --ink:#14111a; --ink2:#1f1a28; --line:#3a3346;
+    --paper:#f4efe6; --muted:#a59cae; --red:#ea323c; --yellow:#ffc825; --blue:#0098dc;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  html,body{margin:0;background:var(--ink);color:var(--paper);font-family:"IBM Plex Mono",monospace;font-size:15px}
+  button{font:inherit;color:inherit;cursor:pointer}
+  .px{font-family:"Silkscreen",monospace;letter-spacing:.02em}
+  .hidden{display:none!important}
+
+  /* ---------- HEADER PLEIN ÉCRAN ---------- */
+  header{height:100vh;height:100svh;min-height:520px;display:flex;flex-direction:column;background:#000;border-bottom:2px solid var(--paper)}
+  .topbar{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;padding:14px 20px;background:var(--ink)}
+  .topbar h1{margin:0;font-size:clamp(20px,3.2vw,34px);font-weight:700;line-height:1}
+  .topbar h1 em{font-style:normal;color:var(--red)}
+  .topbar .sub{color:var(--muted);font-size:13px}
+  .stage{position:relative;flex:1;min-height:0;display:flex;justify-content:center;align-items:center;padding:12px 0}
+  .frameBox{position:relative;height:100%;aspect-ratio:9/16;max-width:100%}
+  #loop{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;background:#fff}
+  .empty{position:absolute;top:0;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--ink);padding:5% 8% 0;text-align:center;pointer-events:none;font-size:clamp(11px,1.3vh,14px)}
+  .empty .px{font-size:clamp(13px,2.2vh,22px);line-height:1.15}
+  .cta{position:absolute;right:28px;bottom:28px;display:flex;flex-direction:column;align-items:center;gap:6px;color:#fff;text-decoration:none;font-family:"Silkscreen",monospace;font-size:clamp(16px,2.2vw,24px);padding:10px 18px 8px;background:var(--red);border:2px solid #fff}
+  .cta:hover{background:#ff4d5a}
+  .cta i{width:14px;height:14px;border-right:3px solid #fff;border-bottom:3px solid #fff;transform:rotate(45deg);animation:bob 1.4s steps(2) infinite}
+  @keyframes bob{50%{transform:translateY(4px) rotate(45deg)}}
+  .hud{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 20px;font-size:13px;color:var(--muted);background:var(--ink)}
+  .hud b{color:var(--paper);font-weight:500}
+  .hud .ctrl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .hud input[type=range]{accent-color:var(--red);width:100px}
+  .chip{border:1px solid var(--line);background:transparent;padding:5px 10px;border-radius:0}
+  .chip:hover{border-color:var(--paper)}
+  .heart.on{border-color:var(--red);color:var(--red)}
+
+  /* ---------- ÉDITEUR ---------- */
+  main{max-width:1260px;margin:0 auto;padding:40px 20px 60px}
+  .intro{display:grid;grid-template-columns:1fr auto;gap:20px;align-items:end;margin-bottom:22px}
+  .intro h2{margin:0 0 6px;font-size:clamp(18px,2.4vw,26px)}
+  .intro p{margin:0;color:var(--muted);max-width:62ch;line-height:1.5}
+  .num{font-size:13px;color:var(--muted);text-align:right}
+  .num .px{display:block;font-size:30px;color:var(--yellow)}
+  .workspace{display:grid;grid-template-columns:76px 1fr 250px;gap:16px;align-items:start}
+  .tools{display:flex;flex-direction:column;gap:6px}
+  .tool{width:76px;height:52px;border:1px solid var(--line);background:var(--ink2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;line-height:1}
+  .tool svg{width:20px;height:20px;shape-rendering:crispEdges}
+  .tool.on{border-color:var(--paper);background:var(--paper);color:var(--ink)}
+  .tool kbd{font-size:9px;opacity:.6;font-family:inherit}
+  .sep{height:8px}
+  .canvasWrap{position:relative;margin:0 auto;width:min(100%,calc(82vh * 9 / 16));border:2px solid var(--paper);background:#fff;touch-action:none}
+  #ed{display:block;width:100%;aspect-ratio:9/16;image-rendering:pixelated;cursor:crosshair}
+  .side{display:flex;flex-direction:column;gap:18px}
+  .side h3{margin:0 0 8px;font-size:12px;color:var(--muted);font-weight:400;text-transform:uppercase;letter-spacing:.08em}
+  .resv{border:1px solid var(--line);padding:10px 12px;font-size:12px;line-height:1.5;color:var(--muted)}
+  .resv b{color:var(--paper);font-weight:500}
+  .resv .px{font-size:18px;color:var(--yellow);display:block;margin:2px 0}
+  .resv.ok{border-color:var(--yellow)}
+  .resv button{margin-top:8px}
+  .pal{display:grid;grid-template-columns:repeat(10,1fr);gap:2px}
+  .sw{aspect-ratio:1;border:2px solid transparent;outline:1px solid var(--line);padding:0}
+  .sw.on{border-color:var(--paper);outline:2px solid var(--red)}
+  .curcol{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--muted)}
+  .curcol i{width:18px;height:18px;outline:1px solid var(--line)}
+  .sizes{display:flex;gap:4px}
+  .sizes button{flex:1;border:1px solid var(--line);background:var(--ink2);padding:6px 0}
+  .sizes button.on{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+  .toggle{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;user-select:none}
+  .toggle input{accent-color:var(--red)}
+  .field input{width:100%;background:var(--ink2);border:1px solid var(--line);color:var(--paper);padding:8px 10px;font:inherit}
+  .field input:focus{outline:none;border-color:var(--paper)}
+  .pay{border:2px solid var(--paper);background:var(--red);color:var(--paper);padding:14px 8px;font-family:"Silkscreen",monospace;font-size:14px;width:100%;white-space:nowrap}
+  .pay:hover{background:#ff4d5a}
+  .pay:disabled{opacity:.5;cursor:not-allowed}
+  .ghostbtn{border:1px solid var(--line);background:transparent;padding:8px;width:100%;font-size:13px}
+  .ghostbtn:hover{border-color:var(--paper)}
+  .ghostbtn:disabled{opacity:.4;cursor:not-allowed}
+  .note{font-size:12px;color:var(--muted);line-height:1.45}
+  .free{border:1px dashed var(--yellow);color:var(--yellow);padding:8px 10px;font-size:12px;line-height:1.45;margin-top:8px}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted)}
+  .legend i{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px}
+  .batch{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+  .thumb{position:relative;border:1px solid var(--line);background:#fff}
+  .thumb canvas{display:block;width:100%;aspect-ratio:9/16;image-rendering:pixelated}
+  .thumb span{position:absolute;left:3px;top:2px;font-size:10px;color:var(--ink)}
+  .thumb button{position:absolute;right:0;top:0;border:0;background:var(--ink);color:var(--paper);width:18px;height:18px;font-size:11px;line-height:1;padding:0}
+
+  /* ---------- SECTIONS ---------- */
+  section.block{border-top:2px solid var(--paper);max-width:1260px;margin:0 auto;padding:52px 20px 60px}
+  section.block > h2{margin:0 0 6px;font-size:clamp(20px,3vw,32px)}
+  section.block > .note{margin:0 0 22px}
+  .top{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px}
+  .card-f{border:1px solid var(--line);background:var(--ink2);padding:0;text-align:left}
+  .card-f:hover{border-color:var(--paper)}
+  .card-f canvas{display:block;width:100%;aspect-ratio:9/16;image-rendering:pixelated;background:#fff}
+  .card-f div{padding:6px 8px;font-size:11px;color:var(--muted);line-height:1.4}
+  .card-f div b{color:var(--paper);font-weight:500}
+  .card-f .rk{color:var(--yellow)}
+  .credits{columns:3 240px;column-gap:28px;font-size:13px;line-height:1.9;margin:0;padding:0;list-style:none}
+  .credits li{break-inside:avoid;color:var(--muted)}
+  .credits li b{color:var(--paper);font-weight:500}
+  .about{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:40px}
+  .about h2{margin:0;font-size:clamp(26px,4vw,48px);line-height:1.05}
+  .about h2 em{font-style:normal;color:var(--red)}
+  .about h3{margin:26px 0 8px;font-size:15px;color:var(--yellow);font-weight:400}
+  .about h3:first-child{margin-top:0}
+  .about p,.about li{margin:0 0 12px;line-height:1.7;color:#d9d0c0}
+  .about ul{padding-left:18px;margin:0 0 12px}
+  .admin-row{display:grid;grid-template-columns:64px 1fr auto;gap:14px;align-items:center;border:1px solid var(--line);padding:8px;margin-bottom:8px}
+  .admin-row canvas{width:64px;aspect-ratio:9/16;image-rendering:pixelated;background:#fff;display:block}
+  .admin-row .del{border:1px solid var(--red);color:var(--red);background:transparent;padding:6px 10px}
+  .admin-row .del.armed{background:var(--red);color:var(--paper)}
+  footer{border-top:1px solid var(--line);padding:18px 20px;color:var(--muted);font-size:12px;text-align:center}
+
+  /* ---------- MODALE ---------- */
+  .modal{position:fixed;inset:0;background:rgba(10,8,14,.82);display:none;align-items:center;justify-content:center;padding:20px;z-index:10;overflow:auto}
+  .modal.open{display:flex}
+  .card{background:var(--ink);border:2px solid var(--paper);max-width:560px;width:100%;padding:24px;margin:auto}
+  .card h3{margin:0 0 6px;font-size:22px}
+  .card p{color:var(--muted);line-height:1.5;margin:8px 0}
+  .prevRow{display:flex;gap:14px;align-items:flex-end;justify-content:center;margin:14px 0 6px}
+  #prev{height:38vh;aspect-ratio:9/16;image-rendering:pixelated;background:#fff;display:block;border:1px solid var(--line)}
+  #lastCheck{height:16vh;aspect-ratio:9/16;image-rendering:pixelated;background:#fff;display:block;border:1px solid var(--yellow)}
+  .lastLbl{font-size:11px;color:var(--yellow);max-width:16vh;margin-top:4px}
+  .price{display:flex;justify-content:space-between;align-items:center;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);padding:12px 0;margin:14px 0}
+  .price .px{font-size:26px;color:var(--yellow)}
+  .proto{border:1px dashed var(--yellow);color:var(--yellow);padding:10px 12px;font-size:12px;line-height:1.5;margin-top:12px}
+  .row{display:flex;gap:10px;margin-top:16px}
+  .row>*{flex:1}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--paper);color:var(--ink);padding:10px 16px;font-size:13px;display:none;z-index:20;max-width:90vw}
+  .toast.show{display:block}
+  .err{color:#ff8a8a;font-size:13px;margin:10px 0 0}
+  .consent{position:fixed;left:16px;bottom:16px;max-width:380px;background:var(--ink2);border:2px solid var(--paper);padding:14px 16px;z-index:30;font-size:13px;line-height:1.5}
+  .consent p{margin:0}
+
+  @media (max-width:900px){
+    .workspace{grid-template-columns:1fr}
+    .tools{flex-direction:row;flex-wrap:wrap}
+    .tool{width:auto;flex:1;min-width:56px}
+    .sep{display:none}
+    .intro,.about{grid-template-columns:1fr}
+    .num{text-align:left}
+    .cta{right:auto;left:50%;transform:translateX(-50%);bottom:18px}
+  }
+</style>
 </head>
 <body>
-    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-K92HQ25S" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
-    <div id="player">
-        <video id="hero-video" src="/animation.webm" autoplay loop muted playsinline></video>
-        <h1>CONTRIBUTE</h1>
-        <a href="#upload-section" class="scroll-indicator">
-            CONTRIBUTE
-            <div class="scroll-arrow"></div>
-        </a>
+
+<header>
+  <div class="topbar">
+    <h1 class="px">Mosaic <em>Army</em></h1>
+    <div class="sub">une œuvre interactive qui ne sera jamais finie · un pas = <span class="unitPrice">1 €</span></div>
+  </div>
+  <div class="stage">
+    <div class="frameBox">
+      <canvas id="loop" width="54" height="96"></canvas>
+      <div class="empty" id="empty">
+        <div class="px">La marche n'a pas encore commencé</div>
+        <div>Dessine le premier pas</div>
+      </div>
     </div>
-    <div id="upload-section">
-        <h2>Dessine ta frame</h2>
-        <div id="status"></div>
-        <div id="color-palette"></div>
-        <div id="tools">
-            <button class="tool-btn active" id="btn-draw">Pinceau</button>
-            <button class="tool-btn" id="btn-erase">Gomme</button>
-            <button class="size-btn active" data-size="1" id="btn-size-1">Taille 1</button>
-            <button class="size-btn" data-size="2" id="btn-size-2">Taille 2</button>
-            <button class="tool-btn" id="btn-clear" style="background: #a00;">Effacer</button>
+    <a class="cta" href="#dessiner">Contribute<i></i></a>
+  </div>
+  <div class="hud">
+    <div id="status">Chargement de la marche…</div>
+    <div class="ctrl">
+      <button class="chip" id="prevF" title="Pas précédent" aria-label="Pas précédent">◀</button>
+      <button class="chip" id="playBtn">❚❚ pause</button>
+      <button class="chip" id="nextF" title="Pas suivant" aria-label="Pas suivant">▶</button>
+      <button class="chip heart" id="heart" title="Coup de cœur pour ce pas">♡ <span id="heartN">0</span></button>
+      <label>vitesse <input type="range" id="fps" min="1" max="30" value="8"></label>
+      <b id="fpsVal">8 i/s</b>
+    </div>
+  </div>
+</header>
+
+<main id="dessiner">
+  <div class="intro">
+    <div>
+      <h2 class="px">Dessine la frame suivante</h2>
+      <p>Tu ne vois que le pas d'avant, en transparence. Suis le guide, continue le mouvement, et la marche avance d'un pas — pour toujours.</p>
+    </div>
+    <div class="num">ta frame sera la n°<span class="px" id="nextNum">1</span></div>
+  </div>
+
+  <div class="workspace">
+    <div class="tools" id="tools">
+      <button class="tool on" data-tool="pen" title="Crayon (B)">
+        <svg viewBox="0 0 10 10"><path fill="currentColor" d="M7 1h1v1h1v1H8v1H7v1H6v1H5v1H4v1H2V7h1V6h1V5h1V4h1V3h1z"/></svg>crayon<kbd>B</kbd></button>
+      <button class="tool" data-tool="eraser" title="Gomme (E)">
+        <svg viewBox="0 0 10 10"><path fill="currentColor" d="M5 1h2v1h1v1h1v2H8v1H7v1H6v1H2V7H1V5h1V4h1V3h1V2h1z"/></svg>gomme<kbd>E</kbd></button>
+      <button class="tool" data-tool="fill" title="Pot de peinture (G)">
+        <svg viewBox="0 0 10 10"><path fill="currentColor" d="M4 1h1v1h1v1h1v1h1v1H7v1H6v1H5v1H4V7H3V6H2V5H1V4h1V3h1V2h1zM8 6h1v2H8z"/></svg>remplir<kbd>G</kbd></button>
+      <button class="tool" data-tool="pick" title="Pipette (I)">
+        <svg viewBox="0 0 10 10"><path fill="currentColor" d="M7 1h2v2H8v1H7v1H6v1H5v1H4v1H3v1H1V7h1V6h1V5h1V4h1V3h1V2h1z"/></svg>pipette<kbd>I</kbd></button>
+      <div class="sep"></div>
+      <button class="tool" id="undo" title="Annuler (Ctrl+Z)">
+        <svg viewBox="0 0 10 10"><path fill="currentColor" d="M3 2h1v1h4v1h1v3H8v1H5V7h3V4H4v1H3V4H2V3h1z"/></svg>annuler</button>
+      <button class="tool" id="redo" title="Rétablir (Ctrl+Maj+Z)">
+        <svg viewBox="0 0 10 10"><path fill="currentColor" d="M6 2h1v1h1v1H7v1H6V4H2v3h3v1H2V7H1V4h1V3h4z"/></svg>rétablir</button>
+      <button class="tool" id="clear" title="Tout effacer">
+        <svg viewBox="0 0 10 10"><path fill="currentColor" d="M2 2h1v1h1v1h2V3h1V2h1v1H7v1H6v2h1v1h1v1H7V7H6V6H4v1H3v1H2V7h1V6h1V4H3V3H2z"/></svg>vider</button>
+    </div>
+
+    <div>
+      <div class="canvasWrap"><canvas id="ed" width="540" height="960"></canvas></div>
+      <div class="legend">
+        <span><i style="background:rgba(234,50,60,.45)"></i>frame précédente (calque)</span>
+        <span><i style="background:rgba(0,152,220,.5)"></i>guide de marche</span>
+        <span>grille 54 × 96 pixels · export 1080 × 1920</span>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="resv" id="resv">Commence à dessiner pour réserver ton pas.</div>
+      <div>
+        <h3>Palette · 64 couleurs</h3>
+        <div class="pal" id="pal"></div>
+        <div class="curcol"><i id="curSw"></i><span id="curName"></span></div>
+      </div>
+      <div>
+        <h3>Taille du pinceau</h3>
+        <div class="sizes" id="sizes">
+          <button data-s="1" class="on">1</button><button data-s="2">2</button><button data-s="3">3</button>
         </div>
-        <div id="drawing-area-layout">
-            <div id="editor-container">
-                <img id="template-frame" class="onion-layer" src="" alt="Template">
-                <canvas id="drawing-canvas" width="960" height="544"></canvas>
-                <div id="grid-overlay"></div>
-                <div id="custom-cursor"></div>
-            </div>
-            <div id="submit-container">
-                <input type="text" id="author-name" placeholder="Ton pseudo">
-                <input type="email" id="author-email" placeholder="Ton email">
-                <div id="payment-wrapper" class="payment-wrapper" style="display:none;">
-                    <div id="payment-element"></div>
-                    <div class="cf-turnstile" data-sitekey="0x4AAAAAACuI6g5-ALf-zbKv" data-theme="dark"></div>
-                </div>
-                <div class="btn-wrapper"><button id="submit-btn" disabled>Envoyer</button></div>
-            </div>
-        </div>
+      </div>
+      <div>
+        <h3>Affichage</h3>
+        <label class="toggle"><input type="checkbox" id="onion" checked> calque du pas précédent <span class="note">(O)</span></label>
+        <label class="toggle" style="margin-top:6px"><input type="checkbox" id="guide" checked> <span>guide · pose <b id="poseNum" style="font-weight:500">1</b>/8</span> <span class="note">(M)</span></label>
+        <label class="toggle" style="margin-top:6px"><input type="checkbox" id="grid" checked> grille <span class="note">(#)</span></label>
+      </div>
+      <div class="field">
+        <h3>Signature</h3>
+        <input id="sig" maxlength="24" placeholder="ton nom ou pseudo">
+      </div>
+      <div>
+        <h3>Ta série <span id="batchCount"></span></h3>
+        <div class="batch" id="batch"></div>
+        <button class="ghostbtn" id="nextBtn">＋ dessiner le pas suivant</button>
+        <div class="free hidden" id="freeNote"></div>
+        <p class="note" id="seriesNote" style="margin:6px 0 0">Enchaîne plusieurs pas et paie tout en une fois. Dès 3 pas, le mode libre se débloque.</p>
+      </div>
+      <div>
+        <button class="pay" id="payBtn">Ajouter mon pas · 1 €</button>
+        <p class="note" id="payNote" style="margin:8px 0 0">Tes pas prennent la place réservée dans la boucle, après le paiement.</p>
+      </div>
     </div>
-    <div id="interactive-player-section">
-        <h2>Visionneuse</h2>
-        <div id="interactive-container">
-            <img id="interactive-frame" src="" style="background: #fff; width: 100%; max-width: 960px;">
-            <div id="player-controls">
-                <button id="btn-playpause">▶️ Lecture</button>
-                <input type="range" id="fps-slider" min="1" max="30" value="10">
-                <span id="fps-display">10 FPS</span>
-                <button id="btn-vote">❤️ <span id="vote-count">0</span></button>
-            </div>
-        </div>
-        <div id="top-frames-grid"></div>
+  </div>
+</main>
+
+<section class="block" id="coups-de-coeur">
+  <h2 class="px">Coups de cœur</h2>
+  <p class="note">Les pas préférés de la marche. Un cœur par personne et par pas — clique sur un pas pour le revoir dans la boucle.</p>
+  <div class="top" id="top"></div>
+</section>
+
+<section class="block" id="a-propos">
+  <div class="about">
+    <div>
+      <h2 class="px">La première œuvre<br>qui ne sera <em>jamais finie</em></h2>
     </div>
-    <div id="manifesto-section" style="padding: 60px 20px; color: #ddd; text-align: left; max-width: 800px; margin: 0 auto; line-height: 1.6; font-size: 1.1em;">
-        <h2 style="color: #4CAF50; text-align: center; text-transform: uppercase; margin-bottom: 30px;">Rejoignez la marche vers l'éternité avec Mosaic.Army 🚶‍♂️✨</h2>
-        <p>Mosaic.Army est la 1ère œuvre digitale, participative et éternelle. Le concept ? Nous construisons ensemble une animation infinie : un cycle de marche perpétuel en pixel art.</p>
-        <h3>Comment ça marche ?</h3>
-        <ul>
-            <li>👾 <strong>Dessinez votre frame :</strong> Placez vos pixels (64 couleurs max) en respectant la position du personnage en filigrane.</li>
-            <li>🔥 <strong>Prenez le contrôle :</strong> Si vous dessinez 3 frames ou plus, libérez votre créativité (danse, saut...) ! Seule règle : revenir à la position initiale à la fin pour ne pas briser la chaîne.</li>
-            <li>💎 <strong>Devenez propriétaire :</strong> Chaque frame dessinée devient votre propre NFT. L'œuvre globale appartient à tous ses créateurs.</li>
-            <li>⏳ <strong>Une vision sur 300 ans :</strong> Créer une frame coûte 5€. Ces fonds vont servir entre autres à maintenir nos serveurs en ligne pour que vos arrière-petits-enfants puissent continuer l'œuvre demain.</li>
-        </ul>
-        <p style="font-style: italic;">À l'ère où l'IA génère tout en un clic, le pixel art nous reconnecte à la machine. Pas d'algorithme, juste de la patience et des humains.</p>
-        <p style="text-align: center; font-weight: bold; color: #fff;">Prêts à laisser votre trace ?</p>
+    <div>
+      <h3 class="px">Une marche à mille mains</h3>
+      <p>Mosaic Army est une œuvre d'art interactive et collective. Un personnage marche, et chacun de ses pas est dessiné par une personne différente. Comme dans le cadavre exquis des surréalistes, chacun ne voit que le pas qui précède le sien : personne ne connaît l'œuvre entière au moment où il y contribue.</p>
+      <h3 class="px">Comment ça marche</h3>
+      <ul>
+        <li>Dessine ton pas en pixel art, en suivant la pose du personnage en filigrane. Ton numéro est réservé pendant que tu dessines.</li>
+        <li>Enchaîne plusieurs pas si tu veux. À partir de 3, prends le contrôle : fais danser, sauter, tomber le personnage — seule règle, ton dernier pas revient à la pose du guide pour ne pas briser la chaîne.</li>
+        <li>Chaque pas coûte <span class="unitPrice">1 €</span> et devient ton NFT, envoyé à ton adresse e-mail.</li>
+      </ul>
+      <h3 class="px">À qui appartient-elle ?</h3>
+      <p>Chaque frame est un NFT, qui appartient à la personne qui l'a dessinée. L'œuvre appartient donc à tous ses créateurs à la fois, et à aucun en particulier. Pour la posséder en entier, il faudrait racheter chacun de ses pas, un par un, à chacun de ses auteurs — et pendant ce temps, d'autres pas viendraient s'ajouter. Posséder une œuvre, est-ce en détenir chaque morceau, ou en faire partie ?</p>
+      <h3 class="px">Une œuvre sans fin</h3>
+      <p>Tant qu'elle vit sur un serveur, la marche continue. Elle n'a pas de dernière image, pas de date d'achèvement, pas de version définitive. Peut-être que dans cent ans, des inconnus y ajouteront encore un pas.</p>
     </div>
-    <div id="credits-section">
-        <h2>Crédits</h2>
-        <div id="credits-list"></div>
+  </div>
+</section>
+
+<section class="block" id="credits">
+  <h2 class="px">Crédits</h2>
+  <p class="note">Toutes les mains de la marche, dans l'ordre.</p>
+  <ul class="credits" id="creditList"><li>Personne pour l'instant.</li></ul>
+</section>
+
+
+<footer>Mosaic Army — chaque pas est dessiné par une personne différente. <span id="cookieLink" class="hidden">· <a href="#" id="cookieBtn" style="color:inherit">cookies</a></span></footer>
+
+<div class="consent hidden" id="consent" role="dialog" aria-label="Cookies">
+  <p>Mosaic Army utilise Google Tag Manager pour compter ses visites. Tu acceptes ces cookies de mesure d'audience ?</p>
+  <div class="row"><button class="ghostbtn" id="consentNo">Refuser</button><button class="ghostbtn" id="consentYes" style="border-color:var(--paper)">Accepter</button></div>
+</div>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="card">
+    <h3 class="px" id="mTitle">Tes pas dans la marche</h3>
+    <p>Aperçu : les trois derniers pas de la marche, puis les tiens.</p>
+    <div class="prevRow">
+      <canvas id="prev" width="54" height="96"></canvas>
+      <div id="lastWrap" class="hidden"><canvas id="lastCheck" width="54" height="96"></canvas><div class="lastLbl" id="lastLbl"></div></div>
     </div>
-    <script src="script.js"></script>
+    <div class="price"><span><span id="mNum">Frame n°1</span> · signée <b id="mSig">anonyme</b></span><span class="px" id="mPrice">1 €</span></div>
+    <div class="field" id="emailField"><input id="email" type="email" placeholder="ton e-mail, pour recevoir ton NFT" autocomplete="email" aria-describedby="emailNote">
+      <p class="note" id="emailNote" style="margin:6px 0 0">Ton NFT est envoyé à cette adresse (via Crossmint). Elle ne sert qu'à ça et n'est jamais affichée.</p></div>
+    <div id="ts" style="margin-top:12px"></div>
+    <p class="err hidden" id="mErr" role="alert"></p>
+    <div class="proto hidden" id="mockNote"><b>Mode test —</b> le paiement est simulé, rien n'est encaissé.</div>
+    <p class="note" id="stripeNote" style="margin-top:12px">Paiement sécurisé par Stripe. Tu reviens ici juste après.</p>
+    <div class="row">
+      <button class="ghostbtn" id="cancel">Retour au dessin</button>
+      <button class="pay" id="confirm">Payer</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  const { W, H, N, PAL, RGB, enc, dec, GUIDE } = window.Mosaic;
+  let CONF = { priceCents: 100, maxSeries: 12, payment: "off", turnstileSiteKey: "", gtmId: "", nft: false };
+  const RESV_REFRESH = 15 * 60 * 1000;
+  const euros = n => { const v = n * CONF.priceCents / 100; return v.toLocaleString("fr-FR", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 }) + " €"; };
+  const toImage = p => { const d=new ImageData(W,H);
+    for (let i=0;i<N;i++){ const c=RGB[p[i]]; d.data[i*4]=c[0]; d.data[i*4+1]=c[1]; d.data[i*4+2]=c[2]; d.data[i*4+3]=255; }
+    return d; };
+
+  const $ = id => document.getElementById(id);
+  const toast = (m, ms=3600) => { const t=$("toast"); t.textContent=m; t.classList.add("show"); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.remove("show"),ms); };
+  const fmtDate = t => { try { return new Date(t).toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"numeric"}); } catch(e){ return ""; } };
+  const thumbCanvas = p => { const c=document.createElement("canvas"); c.width=W; c.height=H; c.getContext("2d").putImageData(toImage(p),0,0); return c; };
+  const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }, del(k){ try { localStorage.removeItem(k); } catch(e){} } };
+
+  /* ---------- identifiant anonyme du navigateur ---------- */
+  const clientId = (() => {
+    let c = store.get("mosaic-client");
+    if (!/^[a-zA-Z0-9]{16,40}$/.test(c || "")) { c = [...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,"0")).join(""); store.set("mosaic-client", c); }
+    return c;
+  })();
+  async function api(path, body){
+    const r = await fetch(path, body ? { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(body) } : { cache:"no-store" });
+    const j = await r.json().catch(()=>({}));
+    if (!r.ok) throw Object.assign(new Error(j.error || "Erreur réseau"), { status:r.status });
+    return j;
+  }
+
+  /* ---------- état ---------- */
+  let frames = [], framesVersion = -1;
+  let state = { resv: { me:null, drawing:0, nextSlot:1 }, votes:{}, myVotes:[], live:0 }, clockSkew = 0, online = false, loaded = false;
+  let myVotes = new Set();
+  let batch = [], edReady = false;
+  const now = () => Date.now() + clockSkew;
+
+  /* ---------- LECTEUR ---------- */
+  const loop = $("loop"), lctx = loop.getContext("2d");
+  let playing = true, fps = 8, idx = 0, acc = 0, last = performance.now();
+  function drawLoop(){
+    if (!frames.length){
+      const g = GUIDE[idx % 8], d = new ImageData(W,H);
+      for (let i=0;i<N;i++){ const v = g[i] ? 170 : 255; d.data[i*4]=v; d.data[i*4+1]=v; d.data[i*4+2]=v; d.data[i*4+3]=255; }
+      lctx.putImageData(d,0,0); return; }
+    idx = ((idx % frames.length) + frames.length) % frames.length;
+    const f = frames[idx];
+    lctx.putImageData(f.img,0,0);
+    const st = $("status"); st.textContent = "";
+    st.append("pas ", Object.assign(document.createElement("b"),{textContent:idx+1}), ` / ${frames.length} · dessiné par `,
+      Object.assign(document.createElement("b"),{textContent:f.name||"anonyme"}));
+    $("heartN").textContent = state.votes[f.id] || 0;
+    const mine = myVotes.has(f.id);
+    $("heart").classList.toggle("on", mine); $("heart").firstChild.textContent = mine ? "♥ " : "♡ ";
+  }
+  function tick(t){
+    const dt = t - last; last = t;
+    if (playing && frames.length !== 1){ acc += dt; const step = 1000/fps;
+      if (acc >= step){ acc %= step; idx = (idx+1) % (frames.length || 8); drawLoop(); } }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+  const setPlaying = v => { playing=v; $("playBtn").textContent = playing ? "❚❚ pause" : "▶ lecture"; };
+  $("playBtn").onclick = () => setPlaying(!playing);
+  $("prevF").onclick = () => { setPlaying(false); idx--; drawLoop(); };
+  $("nextF").onclick = () => { setPlaying(false); idx++; drawLoop(); };
+  $("fps").oninput = e => { fps=+e.target.value; $("fpsVal").textContent = fps+" i/s"; };
+
+  /* ---------- RÉSERVATION ---------- */
+  const myResv = () => { const m = state.resv.me; return m && m.until > now() ? m : null; };
+  const baseSlot = () => { const m = myResv(); return m ? m.slot : state.resv.nextSlot || (frames.length + 1); };
+  function updateNums(){
+    const n = baseSlot() + batch.length;
+    $("nextNum").textContent = n;
+    $("poseNum").textContent = (n - 1) % 8 + 1;
+  }
+  let resvBusy = false;
+  async function reserve(force){
+    if (!online || resvBusy) return;
+    const m = myResv(), need = batch.length + 1;
+    if (m && !force && m.n === need && m.until - now() > RESV_REFRESH) return;
+    resvBusy = true;
+    try { state.resv.me = await api("/api/reserve", { clientId, n: need }); renderResv(); updateNums(); if (edReady) renderEd(); }
+    catch(e){ if (force) toast(e.message); }
+    finally { resvBusy = false; }
+  }
+  function renderResv(){
+    const el = $("resv");
+    if (!online){ el.className="resv"; el.textContent = loaded ? "Le serveur ne répond pas : réservation indisponible pour l'instant." : "Connexion à la marche…"; return; }
+    const me = myResv(), others = state.resv.drawing || 0;
+    el.textContent = "";
+    if (me){
+      const left = Math.max(0, me.until - now()), mm = Math.floor(left/60000), ss = String(Math.floor(left/1000)%60).padStart(2,"0");
+      const a = baseSlot(), z = a + batch.length;
+      el.className = "resv ok";
+      el.append(z>a ? `Pas n°${a} à ${z} réservés pour toi` : `Pas n°${a} réservé pour toi`);
+      el.append(Object.assign(document.createElement("span"),{className:"px",textContent:`${mm}:${ss}`}));
+      el.append(me.ahead ? `${me.ahead} pas en cours de dessin avant le tien.` : "Personne ne dessine avant toi.");
+      const b = Object.assign(document.createElement("button"),{className:"ghostbtn",textContent:"Prolonger de 20 min"});
+      b.onclick = () => reserve(true).then(()=>toast("Réservation prolongée."));
+      el.append(b);
+    } else {
+      el.className = "resv";
+      el.append("Commence à dessiner pour réserver ton pas pendant 20 min.");
+      if (others) el.append(Object.assign(document.createElement("div"),{textContent:`${others} ${others>1?"personnes dessinent":"personne dessine"} en ce moment.`,style:"margin-top:6px"}));
+    }
+  }
+  let lastSlot = 0;
+  setInterval(() => { renderResv(); const s = baseSlot(); if (s !== lastSlot){ lastSlot = s; updateNums(); if (edReady) renderEd(); } }, 1000);
+
+  /* ---------- ÉDITEUR ---------- */
+  const ed = $("ed"), ectx = ed.getContext("2d");
+  const off = document.createElement("canvas"); off.width=W; off.height=H; const octx = off.getContext("2d");
+  let px = new Uint8Array(N);
+  let tool = "pen", color = 1, size = 1, showOnion = true, showGrid = true, showGuide = true;
+  const undoS = [], redoS = [];
+
+  { const d = dec(store.get("mosaic-draft")); if (d) px = d; $("sig").value = store.get("mosaic-sig") || ""; }
+  try { const b = JSON.parse(store.get("mosaic-batch")||"[]"); if (Array.isArray(b)) batch = b.map(dec).filter(Boolean).slice(0,23); } catch(e){}
+  let saveT; const saveDraft = () => { clearTimeout(saveT); saveT = setTimeout(()=>{ store.set("mosaic-draft", enc(px)); renderBatch(); }, 300); };
+  const saveBatch = () => store.set("mosaic-batch", JSON.stringify(batch.map(enc)));
+
+  function renderEd(){
+    const d = toImage(px);
+    const ghost = showOnion ? (batch.length ? batch[batch.length-1] : frames.length ? frames[frames.length-1].px : null) : null;
+    if (ghost){
+      for (let i=0;i<N;i++) if (px[i]===0 && ghost[i]!==0){
+        const g=RGB[ghost[i]], a=.3;
+        d.data[i*4]   = Math.round(255*(1-a) + (g[0]*.4+234*.6)*a);
+        d.data[i*4+1] = Math.round(255*(1-a) + (g[1]*.4+50*.6)*a);
+        d.data[i*4+2] = Math.round(255*(1-a) + (g[2]*.4+60*.6)*a);
+      }
+    }
+    if (showGuide){
+      const g = GUIDE[(baseSlot() + batch.length - 1) % 8], a = .45, b = [0,152,220];
+      for (let i=0;i<N;i++) if (g[i] && px[i]===0)
+        for (let c=0;c<3;c++) d.data[i*4+c] = Math.round(d.data[i*4+c]*(1-a) + b[c]*a);
+    }
+    octx.putImageData(d,0,0);
+    ectx.imageSmoothingEnabled = false;
+    ectx.drawImage(off,0,0,ed.width,ed.height);
+    if (showGrid){
+      const s = ed.width / W;
+      ectx.beginPath();
+      for (let x=1;x<W;x++){ ectx.moveTo(x*s+.5,0); ectx.lineTo(x*s+.5,ed.height); }
+      for (let y=1;y<H;y++){ ectx.moveTo(0,y*s+.5); ectx.lineTo(ed.width,y*s+.5); }
+      ectx.strokeStyle="rgba(20,17,26,.07)"; ectx.lineWidth=1; ectx.stroke();
+      ectx.beginPath();
+      for (let x=9;x<W;x+=9){ ectx.moveTo(x*s+.5,0); ectx.lineTo(x*s+.5,ed.height); }
+      for (let y=8;y<H;y+=8){ ectx.moveTo(0,y*s+.5); ectx.lineTo(ed.width,y*s+.5); }
+      ectx.strokeStyle="rgba(20,17,26,.15)"; ectx.stroke();
+    }
+  }
+
+  const snapshot = () => { undoS.push(px.slice()); if (undoS.length>60) undoS.shift(); redoS.length=0; };
+  const undo = () => { if (!undoS.length) return; redoS.push(px.slice()); px = undoS.pop(); renderEd(); saveDraft(); };
+  const redo = () => { if (!redoS.length) return; undoS.push(px.slice()); px = redoS.pop(); renderEd(); saveDraft(); };
+  function stamp(x,y,c){
+    const o = Math.floor((size-1)/2);
+    for (let dy=0;dy<size;dy++) for (let dx=0;dx<size;dx++){
+      const X=x-o+dx, Y=y-o+dy; if (X>=0&&Y>=0&&X<W&&Y<H) px[Y*W+X]=c; }
+  }
+  function line(x0,y0,x1,y1,c){
+    const dx=Math.abs(x1-x0), sx=x0<x1?1:-1, dy=-Math.abs(y1-y0), sy=y0<y1?1:-1; let e=dx+dy;
+    for(;;){ stamp(x0,y0,c); if (x0===x1&&y0===y1) break; const e2=2*e;
+      if (e2>=dy){ e+=dy; x0+=sx; } if (e2<=dx){ e+=dx; y0+=sy; } }
+  }
+  function flood(x,y,c){
+    const t = px[y*W+x]; if (t===c) return; const st=[y*W+x];
+    while (st.length){ const i=st.pop(); if (px[i]!==t) continue; px[i]=c;
+      const X=i%W, Y=(i/W)|0;
+      if (X>0) st.push(i-1); if (X<W-1) st.push(i+1); if (Y>0) st.push(i-W); if (Y<H-1) st.push(i+W); }
+  }
+  const cell = e => { const r=ed.getBoundingClientRect();
+    return [Math.min(W-1,Math.max(0,Math.floor((e.clientX-r.left)/r.width*W))),
+            Math.min(H-1,Math.max(0,Math.floor((e.clientY-r.top)/r.height*H)))]; };
+
+  let drawing=false, lx=0, ly=0;
+  ed.addEventListener("pointerdown", e => {
+    e.preventDefault(); const [x,y]=cell(e);
+    if (tool==="pick"){ setColor(px[y*W+x]); setTool("pen"); return; }
+    reserve(false);
+    snapshot();
+    if (tool==="fill"){ flood(x,y,color); renderEd(); saveDraft(); return; }
+    drawing=true; ed.setPointerCapture(e.pointerId); lx=x; ly=y;
+    stamp(x,y, tool==="eraser"?0:color); renderEd();
+  });
+  ed.addEventListener("pointermove", e => {
+    if (!drawing) return; const [x,y]=cell(e);
+    if (x!==lx||y!==ly){ line(lx,ly,x,y, tool==="eraser"?0:color); lx=x; ly=y; renderEd(); }
+  });
+  const end = () => { if (drawing){ drawing=false; saveDraft(); } };
+  ed.addEventListener("pointerup", end); ed.addEventListener("pointercancel", end);
+  ed.addEventListener("contextmenu", e=>e.preventDefault());
+
+  function setTool(t){ tool=t; document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("on", b.dataset.tool===t)); }
+  document.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => setTool(b.dataset.tool));
+  $("undo").onclick = undo; $("redo").onclick = redo;
+  let clearArmed=false;
+  $("clear").onclick = () => {
+    if (!clearArmed){ clearArmed=true; toast("Clique encore sur « vider » pour tout effacer."); setTimeout(()=>clearArmed=false,2500); return; }
+    clearArmed=false; snapshot(); px.fill(0); renderEd(); saveDraft();
+  };
+
+  const palEl = $("pal");
+  PAL.forEach((h,i) => { const b=document.createElement("button"); b.className="sw"; b.style.background=h;
+    b.title = i===0 ? "blanc (fond)" : h; b.setAttribute("aria-label", i===0 ? "blanc, couleur du fond" : "couleur "+h);
+    b.onclick=()=>{ setColor(i); if(tool==="eraser"||tool==="pick") setTool("pen"); }; palEl.appendChild(b); });
+  function setColor(i){ color=i; [...palEl.children].forEach((b,j)=>b.classList.toggle("on", j===i));
+    $("curSw").style.background=PAL[i]; $("curName").textContent = i===0 ? "blanc (fond)" : PAL[i]; }
+  setColor(1);
+
+  document.querySelectorAll("#sizes button").forEach(b => b.onclick = () => { size=+b.dataset.s; document.querySelectorAll("#sizes button").forEach(x=>x.classList.toggle("on", x===b)); });
+  $("onion").onchange = e => { showOnion=e.target.checked; renderEd(); };
+  $("grid").onchange = e => { showGrid=e.target.checked; renderEd(); };
+  $("guide").onchange = e => { showGuide=e.target.checked; renderEd(); };
+  $("sig").oninput = e => store.set("mosaic-sig", e.target.value);
+
+  document.addEventListener("keydown", e => {
+    if (e.target.tagName==="INPUT") return;
+    const k=e.key.toLowerCase();
+    if ((e.ctrlKey||e.metaKey) && k==="z"){ e.preventDefault(); e.shiftKey?redo():undo(); return; }
+    if ((e.ctrlKey||e.metaKey) && k==="y"){ e.preventDefault(); redo(); return; }
+    if ($("modal").classList.contains("open")){ if (k==="escape") close(); return; }
+    if (k==="b") setTool("pen"); else if (k==="e") setTool("eraser"); else if (k==="g") setTool("fill"); else if (k==="i") setTool("pick");
+    else if (k==="o"){ $("onion").click(); }
+    else if (k==="m"){ $("guide").click(); }
+    else if (k==="#"){ $("grid").click(); }
+  });
+
+  /* ---------- SÉRIE + MODE LIBRE ---------- */
+  const isEmpty = p => !p.some(v=>v!==0);
+  const myFrames = () => isEmpty(px) ? batch.slice() : [...batch, px.slice()];
+  function renderBatch(){
+    const el = $("batch"); el.innerHTML = "";
+    batch.forEach((b,i) => {
+      const d = document.createElement("div"); d.className = "thumb";
+      const n = Object.assign(document.createElement("span"),{textContent:i+1});
+      const x = Object.assign(document.createElement("button"),{textContent:"×",title:"Retirer ce pas"});
+      x.setAttribute("aria-label","Retirer le pas "+(i+1));
+      x.onclick = () => { batch.splice(i,1); saveBatch(); renderBatch(); renderEd(); reserve(true); };
+      d.append(thumbCanvas(b), n, x); el.appendChild(d);
+    });
+    el.style.display = batch.length ? "grid" : "none";
+    $("batchCount").textContent = batch.length ? "· "+batch.length+" pas en attente" : "";
+    $("nextBtn").disabled = batch.length >= CONF.maxSeries-1;
+    const series = batch.length + 1, free = series >= 3;
+    $("freeNote").classList.toggle("hidden", !free);
+    if (free) $("freeNote").textContent = "✦ Mode libre débloqué. Tes pas du milieu peuvent danser, sauter, tomber… Seule règle : ton dernier pas reprend la pose du guide, pour que la marche continue après toi.";
+    $("seriesNote").classList.toggle("hidden", free);
+    const n = Math.max(1, myFrames().length);
+    $("payBtn").textContent = n > 1 ? `Ajouter mes ${n} pas · ${euros(n)}` : `Ajouter mon pas · ${euros(1)}`;
+    updateNums();
+  }
+  $("nextBtn").onclick = () => {
+    if (isEmpty(px)){ toast("Dessine d'abord ce pas avant de passer au suivant."); return; }
+    if (batch.length >= CONF.maxSeries-1){ toast(`${CONF.maxSeries} pas maximum par série.`); return; }
+    batch.push(px.slice()); saveBatch(); snapshot(); px.fill(0); saveDraft();
+    renderBatch(); renderEd(); reserve(true);
+    toast(batch.length+1 === 3 ? "Mode libre débloqué ! Le calque montre maintenant ton propre pas." : `Pas ${batch.length} mis de côté. Le calque montre maintenant ton propre pas.`);
+  };
+
+  /* ---------- VOTES ---------- */
+  $("heart").onclick = async () => {
+    if (!frames.length) return;
+    setPlaying(false);
+    const f = frames[idx];
+    const was = myVotes.has(f.id);
+    if (was) myVotes.delete(f.id); else myVotes.add(f.id);
+    state.votes[f.id] = Math.max(0, (state.votes[f.id]||0) + (was ? -1 : 1));
+    drawLoop();
+    try { const r = await api("/api/vote", { clientId, frameId: f.id }); state.votes[f.id] = r.count; if (r.on) myVotes.add(f.id); else myVotes.delete(f.id); }
+    catch(e){ toast(e.message); if (was) myVotes.add(f.id); else myVotes.delete(f.id); }
+    drawLoop(); renderTop();
+  };
+  function renderTop(){
+    const el = $("top"); el.innerHTML = "";
+    const ranked = frames.map((f,i)=>({f,i,v:state.votes[f.id]||0})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v||a.i-b.i).slice(0,12);
+    if (!ranked.length){ el.append(Object.assign(document.createElement("p"),{className:"note",textContent:"Pas encore de coup de cœur. Mets la marche en pause et clique sur ♡ sous l'animation."})); return; }
+    ranked.forEach((x,r) => {
+      const b = document.createElement("button"); b.className = "card-f";
+      const info = document.createElement("div");
+      info.append(Object.assign(document.createElement("span"),{className:"rk",textContent:`#${r+1} `}), `pas ${x.i+1} · ♥ ${x.v}`, document.createElement("br"),
+        Object.assign(document.createElement("b"),{textContent:x.f.name||"anonyme"}));
+      b.append(thumbCanvas(x.f.px), info);
+      b.onclick = () => { setPlaying(false); idx = x.i; drawLoop(); window.scrollTo({top:0,behavior:"smooth"}); };
+      el.appendChild(b);
+    });
+  }
+
+  /* ---------- CRÉDITS ---------- */
+  function renderCredits(){
+    const el = $("creditList"); el.innerHTML = "";
+    if (!frames.length){ el.append(Object.assign(document.createElement("li"),{textContent:"Personne pour l'instant."})); return; }
+    let i = 0;
+    while (i < frames.length){
+      const f = frames[i]; let j = i;
+      while (j+1 < frames.length && frames[j+1].sub===f.sub) j++;
+      const li = document.createElement("li");
+      li.append(i===j ? `n°${i+1} · ` : `n°${i+1}–${j+1} · `, Object.assign(document.createElement("b"),{textContent:f.name||"anonyme"}), ` · ${fmtDate(f.t)}`);
+      el.appendChild(li); i = j+1;
+    }
+  }
+
+  /* ---------- PAIEMENT ---------- */
+  const prev = $("prev"), pctx = prev.getContext("2d"); let prevTimer=null, tsToken = "", tsWidget = null;
+  function loadTurnstile(){
+    if (!CONF.turnstileSiteKey) return Promise.resolve(null);
+    if (window.turnstile) return Promise.resolve(window.turnstile);
+    return new Promise(resolve => {
+      const s = document.createElement("script");
+      s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; s.async = true;
+      s.onload = () => resolve(window.turnstile || null); s.onerror = () => resolve(null);
+      document.head.appendChild(s);
+    });
+  }
+  const showErr = m => { $("mErr").textContent = m; $("mErr").classList.toggle("hidden", !m); };
+  $("payBtn").onclick = async () => {
+    const mine = myFrames();
+    if (!mine.length){ toast("Ta frame est vide : dessine ton pas d'abord."); return; }
+    if (CONF.payment === "off"){ toast("Les contributions ne sont pas encore ouvertes. Reviens très vite !"); return; }
+    const a = baseSlot(), z = a + mine.length - 1;
+    $("mTitle").textContent = mine.length > 1 ? "Tes pas dans la marche" : "Ton pas dans la marche";
+    $("mNum").textContent = mine.length > 1 ? `Frames n°${a} à ${z}` : `Frame n°${a}`;
+    $("mPrice").textContent = euros(mine.length);
+    $("mSig").textContent = $("sig").value.trim() || "anonyme";
+    $("confirm").textContent = CONF.payment === "mock" ? "Simuler le paiement" : `Payer ${euros(mine.length)}`;
+    const seq = [...frames.slice(-3).map(f=>f.img), ...mine.map(toImage)]; let k=0;
+    clearInterval(prevTimer); pctx.putImageData(seq[0],0,0);
+    prevTimer = setInterval(()=>{ k=(k+1)%seq.length; pctx.putImageData(seq[k],0,0); }, 1000/fps);
+    const free = mine.length >= 3;
+    $("lastWrap").classList.toggle("hidden", !free);
+    if (free){
+      const g = GUIDE[(z-1)%8], d = toImage(mine[mine.length-1]);
+      for (let i=0;i<N;i++) if (g[i]){ d.data[i*4]=0; d.data[i*4+1]=152; d.data[i*4+2]=220; }
+      $("lastCheck").getContext("2d").putImageData(d,0,0);
+      $("lastLbl").textContent = `Ton dernier pas reprend-il la pose ${(z-1)%8+1}/8 (en bleu) ?`;
+    }
+    showErr("");
+    $("modal").classList.add("open"); $("email").focus();
+    reserve(false);
+    const ts = await loadTurnstile();
+    if (ts && tsWidget === null) tsWidget = ts.render("#ts", { sitekey: CONF.turnstileSiteKey, theme: "dark", callback: t => { tsToken = t; }, "expired-callback": () => { tsToken = ""; } });
+  };
+  const close = () => { $("modal").classList.remove("open"); clearInterval(prevTimer); };
+  $("cancel").onclick = close;
+  $("modal").addEventListener("click", e => { if (e.target.id==="modal") close(); });
+
+  function onPublished(n, slot){
+    snapshot(); px.fill(0); batch = []; saveBatch(); store.set("mosaic-draft", enc(px)); renderBatch(); renderEd();
+    store.del("mosaic-pending");
+    setPlaying(true); if (slot) idx = Math.max(0, slot - 1);
+    toast(n > 1 ? `Merci ! Tes ${n} pas sont dans la marche.` + (CONF.nft ? " Tes NFT arrivent par e-mail." : "")
+                : "Merci ! Ton pas est dans la marche." + (CONF.nft ? " Ton NFT arrive par e-mail." : ""), 6000);
+    refresh(true);
+  }
+
+  $("confirm").onclick = async () => {
+    const em = $("email").value.trim();
+    if (CONF.nft && !em){ showErr("Indique ton e-mail pour recevoir ton NFT."); $("email").focus(); return; }
+    if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ showErr("Cet e-mail ne semble pas valide."); $("email").focus(); return; }
+    if (CONF.turnstileSiteKey && !tsToken){ showErr("Attends la vérification anti-robots juste au-dessus, puis réessaie."); return; }
+    showErr("");
+    const btn=$("confirm"), label = btn.textContent; btn.disabled=true; btn.textContent="Un instant…";
+    const mine = myFrames(), slot = baseSlot();
+    try {
+      const r = await api("/api/checkout", { clientId, frames: mine.map(enc), name: $("sig").value.trim().slice(0,24), email: em, turnstileToken: tsToken });
+      if (r.url){ store.set("mosaic-pending", r.submissionId); window.location.href = r.url; return; }
+      close(); onPublished(mine.length, slot);
+    } catch(e){
+      showErr(e.message);
+      if (window.turnstile && tsWidget !== null){ window.turnstile.reset(tsWidget); tsToken = ""; }
+    } finally { btn.disabled=false; btn.textContent=label; }
+  };
+  $("email").addEventListener("input", () => showErr(""));
+
+  /* retour de Stripe */
+  async function handleReturn(){
+    const q = new URLSearchParams(location.search);
+    const paid = q.get("paid"), cancelled = q.get("annule");
+    if (paid || cancelled) history.replaceState(null, "", location.pathname + location.hash);
+    if (cancelled){ toast("Paiement annulé : ton dessin t'attend toujours."); return; }
+    if (!paid || !/^[a-f0-9]{24}$/.test(paid)) return;
+    const n = Math.max(1, myFrames().length);
+    toast("Paiement reçu, tes pas entrent dans la marche…", 8000);
+    for (let i=0;i<20;i++){
+      try { const s = await api("/api/submission/"+paid); if (s.status === "paid"){ onPublished(n); return; } if (s.status === "expired"){ toast("Ce paiement a expiré. Ton dessin est toujours là."); return; } } catch(e){}
+      await new Promise(r=>setTimeout(r,1500));
+    }
+    toast("Paiement bien reçu ; tes pas apparaîtront dans la marche d'ici quelques minutes.", 8000);
+  }
+
+  /* ---------- SYNCHRO AVEC LE SERVEUR ---------- */
+  function setFrames(list){
+    frames = list;
+    $("empty").style.display = frames.length ? "none" : "flex";
+    if (!frames.length) $("status").textContent = online ? "Aucun pas pour l'instant." : "Chargement de la marche…";
+    drawLoop(); updateNums(); if (edReady) renderEd();
+    renderTop(); renderCredits();
+  }
+  async function loadFrames(){
+    const r = await api("/api/frames");
+    const list = [];
+    for (const f of r.frames || []){ const p = dec(f.px); if (!p) continue;
+      list.push({ id:f.id, px:p, img:toImage(p), name: typeof f.name==="string" ? f.name.slice(0,24) : "", t:+f.t||0, sub:f.sub }); }
+    framesVersion = r.version; setFrames(list);
+  }
+  let refreshing = false;
+  async function refresh(force){
+    if (refreshing) return; refreshing = true;
+    try {
+      const s = await api("/api/state?clientId="+clientId);
+      clockSkew = (s.now || Date.now()) - Date.now();
+      state = s; myVotes = new Set(s.myVotes || []);
+      online = true; loaded = true;
+      if (force || s.version !== framesVersion) await loadFrames(); else { drawLoop(); renderTop(); }
+      renderResv(); updateNums();
+    } catch(e){
+      online = false; loaded = true; renderResv();
+      if (!frames.length) $("status").textContent = "La marche ne répond pas pour l'instant…";
+    } finally { refreshing = false; }
+  }
+  setInterval(() => { if (!document.hidden) refresh(false); }, 4000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(false); });
+
+  /* ---------- COOKIES / GOOGLE TAG MANAGER ---------- */
+  function loadGtm(id){
+    window.dataLayer = window.dataLayer || []; window.dataLayer.push({ "gtm.start": Date.now(), event: "gtm.js" });
+    const s = document.createElement("script"); s.async = true; s.src = "https://www.googletagmanager.com/gtm.js?id=" + encodeURIComponent(id);
+    document.head.appendChild(s);
+  }
+  function setupConsent(){
+    if (!CONF.gtmId) return;
+    $("cookieLink").classList.remove("hidden");
+    const c = store.get("mosaic-consent");
+    if (c === "yes") loadGtm(CONF.gtmId); else if (c !== "no") $("consent").classList.remove("hidden");
+    $("consentYes").onclick = () => { store.set("mosaic-consent","yes"); $("consent").classList.add("hidden"); loadGtm(CONF.gtmId); };
+    $("consentNo").onclick = () => { store.set("mosaic-consent","no"); $("consent").classList.add("hidden"); };
+    $("cookieBtn").onclick = e => { e.preventDefault(); $("consent").classList.remove("hidden"); };
+  }
+
+  /* ---------- DÉMARRAGE ---------- */
+  edReady = true;
+  renderBatch(); setFrames([]); renderResv();
+  (async () => {
+    try { CONF = Object.assign(CONF, await api("/api/config")); } catch(e){}
+    document.querySelectorAll(".unitPrice").forEach(el => el.textContent = euros(1));
+    $("emailField").classList.toggle("hidden", !CONF.nft);
+    $("mockNote").classList.toggle("hidden", CONF.payment !== "mock");
+    $("stripeNote").classList.toggle("hidden", CONF.payment !== "stripe");
+    if (CONF.payment === "off") $("payNote").textContent = "Les contributions ouvrent bientôt : tu peux déjà dessiner, ton dessin est gardé dans ce navigateur.";
+    renderBatch(); setupConsent();
+    await refresh(true);
+    handleReturn();
+  })();
+})();
+</script>
 </body>
 </html>
