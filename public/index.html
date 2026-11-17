@@ -214,7 +214,7 @@
       <div class="canvasWrap"><canvas id="ed" width="540" height="960"></canvas></div>
       <div class="legend">
         <span><i style="background:rgba(234,50,60,.45)"></i>frame précédente (calque)</span>
-        <span><i style="background:rgba(0,152,220,.5)"></i>guide de marche</span>
+        <span><i style="background:rgba(0,152,220,.5)"></i>guide : le robot qui marche</span>
         <span>grille 54 × 96 pixels · export 1080 × 1920</span>
       </div>
     </div>
@@ -365,7 +365,7 @@
   function drawLoop(){
     if (!frames.length){
       const g = GUIDE[idx % 8], d = new ImageData(W,H);
-      for (let i=0;i<N;i++){ const v = g[i] ? 170 : 255; d.data[i*4]=v; d.data[i*4+1]=v; d.data[i*4+2]=v; d.data[i*4+3]=255; }
+      for (let i=0;i<N;i++){ const v = g[i]===1 ? 150 : g[i]===2 ? 228 : 255; d.data[i*4]=v; d.data[i*4+1]=v; d.data[i*4+2]=v; d.data[i*4+3]=255; }
       lctx.putImageData(d,0,0); return; }
     idx = ((idx % frames.length) + frames.length) % frames.length;
     const f = frames[idx];
@@ -455,9 +455,9 @@
       }
     }
     if (showGuide){
-      const g = GUIDE[(baseSlot() + batch.length - 1) % 8], a = .45, b = [0,152,220];
-      for (let i=0;i<N;i++) if (g[i] && px[i]===0)
-        for (let c=0;c<3;c++) d.data[i*4+c] = Math.round(d.data[i*4+c]*(1-a) + b[c]*a);
+      const g = GUIDE[(baseSlot() + batch.length - 1) % 8], b = [0,152,220];
+      for (let i=0;i<N;i++) if (g[i] && px[i]===0){ const a = g[i]===1 ? .5 : .14;
+        for (let c=0;c<3;c++) d.data[i*4+c] = Math.round(d.data[i*4+c]*(1-a) + b[c]*a); }
     }
     octx.putImageData(d,0,0);
     ectx.imageSmoothingEnabled = false;
@@ -655,7 +655,7 @@
     $("lastWrap").classList.toggle("hidden", !free);
     if (free){
       const g = GUIDE[(z-1)%8], d = toImage(mine[mine.length-1]);
-      for (let i=0;i<N;i++) if (g[i]){ d.data[i*4]=0; d.data[i*4+1]=152; d.data[i*4+2]=220; }
+      for (let i=0;i<N;i++) if (g[i]===1){ d.data[i*4]=0; d.data[i*4+1]=152; d.data[i*4+2]=220; }
       $("lastCheck").getContext("2d").putImageData(d,0,0);
       $("lastLbl").textContent = `Ton dernier pas reprend-il la pose ${(z-1)%8+1}/8 (en bleu) ?`;
     }

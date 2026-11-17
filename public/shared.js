@@ -35,34 +35,70 @@
   }
   const isBlank = p => { for (let i = 0; i < p.length; i++) if (p[i] !== 0) return false; return true; };
 
-  // Guide : bonhomme bâton, cycle de marche en 8 poses
+  // Guide : robot en pixels, cycle de marche en 8 poses.
+  // Valeur par pixel : 0 = vide, 1 = contour / détail, 2 = remplissage.
   const GUIDE = (() => {
     const deg = Math.PI / 180, poses = [];
+    const limb = (x, y, a, L) => [x + L * Math.sin(a), y + L * Math.cos(a)];
     for (let k = 0; k < 8; k++) {
-      const m = new Uint8Array(N), t = 2 * Math.PI * k / 8;
-      const plot = (x, y) => { if (x >= 0 && y >= 0 && x < W && y < H) m[y * W + x] = 1; };
-      const seg = (x0, y0, x1, y1) => {
-        x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
-        const dx = Math.abs(x1 - x0), sx = x0 < x1 ? 1 : -1, dy = -Math.abs(y1 - y0), sy = y0 < y1 ? 1 : -1; let e = dx + dy;
-        for (;;) { plot(x0, y0); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
-      };
-      const limb = (x, y, a, L) => [x + L * Math.sin(a), y + L * Math.cos(a)];
-      const hx = 26, hy = 52 + Math.round(-Math.cos(2 * t) * 2);
-      for (const p of [t, t + Math.PI]) {
+      const t = 2 * Math.PI * k / 8;
+      const out = new Uint8Array(N);
+      // hauteur du bassin calculée pour que le pied le plus bas touche le sol (y = 85)
+      const ankleDy = p => { const th = 26 * Math.sin(p) * deg, flex = (4 + 48 * Math.pow(Math.max(0, Math.cos(p)), 1.5)) * deg; return 13 * Math.cos(th) + 13 * Math.cos(th - flex); };
+      const hx = 26, hy = Math.round(85 - 3 - Math.max(ankleDy(t), ankleDy(t + Math.PI)));
+      // un calque = une pièce du robot ; on les empile de l'arrière vers l'avant
+      function layer(draw) {
+        const f = new Uint8Array(N), det = new Uint8Array(N);
+        const fill = (x, y) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < W && y < H) f[y * W + x] = 1; };
+        const mark = (x, y) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < W && y < H) det[y * W + x] = 1; };
+        const rect = (x0, y0, x1, y1, fn = fill) => { for (let y = Math.round(y0); y <= Math.round(y1); y++) for (let x = Math.round(x0); x <= Math.round(x1); x++) fn(x, y); };
+        const frame = (x0, y0, x1, y1) => { for (let x = x0; x <= x1; x++) { mark(x, y0); mark(x, y1); } for (let y = y0; y <= y1; y++) { mark(x0, y); mark(x1, y); } };
+        const bar = (x0, y0, x1, y1, r) => {          // membre épais (segment carré)
+          const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
+          for (let i = 0; i <= n; i++) rect(x0 + (x1 - x0) * i / n - r, y0 + (y1 - y0) * i / n - r, x0 + (x1 - x0) * i / n + r, y0 + (y1 - y0) * i / n + r);
+        };
+        draw({ fill, mark, rect, frame, bar });
+        for (let i = 0; i < N; i++) {
+          if (!f[i] && !det[i]) continue;
+          const x = i % W, y = (i / W) | 0;
+          const edge = !f[i] || x === 0 || y === 0 || x === W - 1 || y === H - 1 || !f[i - 1] || !f[i + 1] || !f[i - W] || !f[i + W];
+          out[i] = edge || det[i] ? 1 : 2;
+        }
+      }
+      const leg = p => layer(({ rect, bar, mark }) => {
         const th = 26 * Math.sin(p) * deg, flex = (4 + 48 * Math.pow(Math.max(0, Math.cos(p)), 1.5)) * deg;
-        const [kx, ky] = limb(hx, hy, th, 16), [ax, ay] = limb(kx, ky, th - flex, 16);
-        seg(hx, hy, kx, ky); seg(kx, ky, ax, ay); seg(ax, ay, ax + 3, ay);
-      }
-      const sx = hx + 1, sy = hy - 20;
-      seg(hx, hy, sx, sy);
-      for (let a = 0; a < 360; a += 5) plot(Math.round(sx + 1 + 5 * Math.cos(a * deg)), Math.round(sy - 6 + 5 * Math.sin(a * deg)));
-      for (const p of [t, t + Math.PI]) {
+        const [kx, ky] = limb(hx, hy, th, 13), [ax, ay] = limb(kx, ky, th - flex, 13);
+        bar(hx, hy, kx, ky, 2); bar(kx, ky, ax, ay, 2);
+        rect(ax - 3, ay - 1, ax + 6, ay + 3);                      // pied
+        rect(kx - 1, ky - 1, kx + 1, ky + 1, mark);                 // genou
+      });
+      const arm = p => layer(({ rect, bar, mark }) => {
         const a = -38 * Math.sin(p) * deg;
-        const [ex, ey] = limb(sx, sy + 2, a, 12), [wx, wy] = limb(ex, ey, a + 30 * deg, 10);
-        seg(sx, sy + 2, ex, ey); seg(ex, ey, wx, wy);
-      }
-      seg(6, 86, 48, 86);
-      poses.push(m);
+        const sx = hx, sy = hy - 21;
+        const [ex, ey] = limb(sx, sy, a, 10), [wx, wy] = limb(ex, ey, a + 30 * deg, 9);
+        rect(sx - 2, sy - 2, sx + 2, sy + 2);                      // épaule
+        mark(sx, sy);
+        bar(sx, sy, ex, ey, 1.5); bar(ex, ey, wx, wy, 1.5);
+        rect(wx - 2, wy - 1, wx + 2, wy + 3);                      // main
+        mark(ex, ey);                                                // coude
+      });
+      const body = () => layer(({ rect, frame, mark }) => {
+        rect(hx - 6, hy - 3, hx + 6, hy + 3);                      // bassin
+        rect(hx - 9, hy - 24, hx + 9, hy - 3);                     // buste
+        frame(hx - 5, hy - 19, hx + 5, hy - 10);                   // panneau
+        mark(hx - 2, hy - 15); mark(hx + 2, hy - 15);               // voyants
+        for (let x = hx - 9; x <= hx + 9; x++) mark(x, hy - 3);     // ceinture
+        rect(hx - 2, hy - 27, hx + 2, hy - 24);                    // cou
+        rect(hx - 7, hy - 40, hx + 8, hy - 28);                    // tête
+        rect(hx - 9, hy - 36, hx - 8, hy - 32);                    // boulon
+        frame(hx - 1, hy - 37, hx + 8, hy - 32);                   // visière
+        mark(hx + 5, hy - 35); mark(hx + 6, hy - 35); mark(hx + 5, hy - 34); mark(hx + 6, hy - 34); // œil
+        rect(hx, hy - 45, hx, hy - 41, mark);                      // antenne
+        rect(hx - 1, hy - 47, hx + 1, hy - 46);
+      });
+      arm(t + Math.PI); leg(t + Math.PI); body(); leg(t); arm(t);
+      for (let x = 6; x <= 48; x++) out[86 * W + x] = 1;            // sol
+      poses.push(out);
     }
     return poses;
   })();
