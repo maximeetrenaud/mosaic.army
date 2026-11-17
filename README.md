@@ -4,7 +4,7 @@ Une œuvre d'art interactive qui ne sera jamais finie : un personnage marche, et
 
 ## Ce que fait le site
 
-- **Header plein écran** : la marche tourne en boucle, avec pause, pas à pas et vitesse de 1 à 30 images/seconde.
+- **Header plein écran** : la marche tourne en boucle, à 8 images/seconde, avec pause et pas à pas.
 - **Éditeur pixel art** : grille 54 × 96 (export 1080 × 1920), palette de 64 couleurs, crayon, gomme, pot de peinture, pipette, annuler/rétablir.
 - **Guide de marche** : un bonhomme bâton en 8 poses, plus le pas précédent en calque.
 - **Réservation** : ton numéro est bloqué 20 minutes pendant que tu dessines (prolongeable), puis pendant le paiement.

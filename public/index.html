@@ -178,8 +178,6 @@
       <button class="chip" id="playBtn">❚❚ pause</button>
       <button class="chip" id="nextF" title="Pas suivant" aria-label="Pas suivant">▶</button>
       <button class="chip heart" id="heart" title="Coup de cœur pour ce pas">♡ <span id="heartN">0</span></button>
-      <label>vitesse <input type="range" id="fps" min="1" max="30" value="8"></label>
-      <b id="fpsVal">8 i/s</b>
     </div>
   </div>
 </header>
@@ -362,7 +360,8 @@
 
   /* ---------- LECTEUR ---------- */
   const loop = $("loop"), lctx = loop.getContext("2d");
-  let playing = true, fps = 8, idx = 0, acc = 0, last = performance.now();
+  const fps = 8;                 // vitesse fixe de la marche : 8 images/seconde
+  let playing = true, idx = 0, acc = 0, last = performance.now();
   function drawLoop(){
     if (!frames.length){
       const g = GUIDE[idx % 8], d = new ImageData(W,H);
@@ -389,7 +388,6 @@
   $("playBtn").onclick = () => setPlaying(!playing);
   $("prevF").onclick = () => { setPlaying(false); idx--; drawLoop(); };
   $("nextF").onclick = () => { setPlaying(false); idx++; drawLoop(); };
-  $("fps").oninput = e => { fps=+e.target.value; $("fpsVal").textContent = fps+" i/s"; };
 
   /* ---------- RÉSERVATION ---------- */
   const myResv = () => { const m = state.resv.me; return m && m.until > now() ? m : null; };
