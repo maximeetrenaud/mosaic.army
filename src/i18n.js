@@ -15,7 +15,7 @@
     "@tool.pen": "pencil", "@tool.eraser": "eraser", "@tool.line": "line", "@tool.rect": "rectangle", "@tool.fill": "fill",
     "@tool.pick": "picker", "@tool.mirror": "mirror", "@tool.undo": "undo", "@tool.redo": "redo", "@tool.clear": "clear",
     "@h.pal": "Palette · 64 colours", "@h.size": "Brush size", "@h.view": "Display", "@onion.l": "onion skin of previous steps",
-    "@onion.none": "none", "@guide.l": "guide · pose", "@grid.l": "grid", "@h.pv": "Motion preview", "@pv.n": "the 7 steps before, then yours",
+    "@onion.none": "none", "@guide.l": "guide · pose", "@grid.l": "grid", "@h.pv": "Motion preview", "@pv.n": "your steps one after another, as in the walk",
     "@h.sig": "Signature", "@h.series": "Your series", "@nextBtn": "＋ draw the next step",
     "@series.n": "Draw several steps in a row and pay for them all at once. From 3 steps on, free mode unlocks.",
     "@pay.n": "Your steps take their reserved place in the loop once paid for.",

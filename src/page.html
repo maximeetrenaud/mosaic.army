@@ -120,6 +120,10 @@
           <label class="toggle" style="margin-top:8px"><input type="checkbox" id="guide" checked> <span><span data-i18n="guide.l">guide · pose</span> <b id="poseNum" style="font-weight:500">1</b>/8</span> <span class="note">(M)</span></label>
           <label class="toggle" style="margin-top:6px"><input type="checkbox" id="grid" checked> <span data-i18n="grid.l">grille</span> <span class="note">(#)</span></label>
         </div>
+        <div class="actBox">
+          <button class="ghostbtn" id="nextBtn" data-i18n="nextBtn">＋ dessiner le pas suivant</button>
+          <button class="pay" id="payBtn">Ajouter mon pas · 2 €</button>
+        </div>
       </div>
     </div>
   </div>
@@ -131,26 +135,21 @@
           <h3 data-i18n="h.sig">Signature</h3>
           <input id="sig" maxlength="24" placeholder="ton nom ou pseudo" data-i18n-ph="sig.ph">
         </div>
+        <p class="note" id="payNote" style="margin:0" data-i18n="pay.n">Tes pas prennent la place réservée dans la boucle, après le paiement.</p>
     </div>
     <div class="bCol">
-        <div>
+        <div id="pvBox" class="hidden">
           <h3 data-i18n="h.pv">Aperçu du mouvement</h3>
           <div class="pv"><canvas id="pvCanvas" width="54" height="96"></canvas>
-            <div><button class="ghostbtn" id="pvBtn">▶ jouer</button><p class="note" style="margin:6px 0 0" data-i18n="pv.n">les 7 pas d'avant, puis les tiens</p></div></div>
+            <div><button class="ghostbtn" id="pvBtn">▶ jouer</button><p class="note" style="margin:6px 0 0" data-i18n="pv.n">tes pas à la suite, comme dans la marche</p></div></div>
         </div>
         <div>
           <h3><span data-i18n="h.series">Ta série</span> <span id="batchCount"></span></h3>
           <div class="batch" id="batch"></div>
-          <button class="ghostbtn" id="nextBtn" data-i18n="nextBtn">＋ dessiner le pas suivant</button>
           <div class="free hidden" id="freeNote"></div>
           <p class="note" id="seriesNote" style="margin:6px 0 0" data-i18n="series.n">Enchaîne plusieurs pas et paie tout en une fois. Dès 3 pas, le mode libre se débloque.</p>
         </div>
     </div>
-    <div class="bCol bPay">
-        <div class="payBox">
-          <button class="pay" id="payBtn">Ajouter mon pas · 2 €</button>
-          <p class="note" id="payNote" style="margin:8px 0 0" data-i18n="pay.n">Tes pas prennent la place réservée dans la boucle, après le paiement.</p>
-      </div>
   </div>
 </main>
 

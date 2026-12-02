@@ -251,7 +251,7 @@
   @media (min-width:901px){
     main#dessiner{width:fit-content;max-width:100%}
     main#dessiner .intro{width:0;min-width:100%;box-sizing:border-box}
-    .workspace{--edH:clamp(480px, calc(100vh - 150px), 860px);--sw:calc((var(--edH) - 300px) / 13);display:flex;justify-content:center;align-items:flex-start;gap:14px}
+    .workspace{--edH:clamp(480px, calc(100vh - 150px), 860px);--sw:calc((var(--edH) - 430px) / 11);display:flex;justify-content:center;align-items:flex-start;gap:14px}
     .tools{flex:0 0 64px;height:calc(var(--edH) + 4px);gap:4px;justify-content:space-between}
     .tool{width:64px;height:auto;flex:1 1 0;min-height:34px;max-height:56px;font-size:10px}
     .tool svg{width:18px;height:18px}
@@ -262,13 +262,13 @@
     .canvasWrap{width:calc(var(--edH) * 9 / 16 + 4px);margin:0}
     .legend{max-width:calc(var(--edH) * 9 / 16);gap:4px 12px;font-size:11px}
     .side{display:block;height:calc(var(--edH) + 4px)}
-    .sideA{width:max(118px, calc(var(--sw) * 5 + 8px));height:100%;gap:14px}
-    .pal{grid-template-columns:repeat(5,1fr);gap:2px}
+    .sideA{width:max(190px, calc(var(--sw) * 6 + 10px));height:100%;gap:14px}
+    .pal{grid-template-columns:repeat(6,1fr);gap:2px}
     .sw{border-width:1px}
     .sideA .curcol{margin-top:6px}
     .sideA > div:last-child{margin-top:auto}
     /* bande sous le dessin : réservation + signature | aperçu + série | paiement */
-    .belowEd{width:0;min-width:100%;box-sizing:border-box;display:grid;grid-template-columns:1fr 1fr 1fr;gap:22px;margin-top:22px;padding-top:20px;border-top:1px solid var(--line);align-items:start}
+    .belowEd{width:0;min-width:100%;box-sizing:border-box;display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:22px;padding-top:20px;border-top:1px solid var(--line);align-items:start}
     .bCol{display:flex;flex-direction:column;gap:14px;min-width:0}
     .bPay{align-self:stretch;justify-content:flex-end}
     .batch{grid-template-columns:repeat(6,1fr);gap:4px}
@@ -295,8 +295,11 @@
   .cgvBox a{color:var(--paper)}
   .belowEd h3{margin:0 0 8px;font-size:12px;color:var(--muted);font-weight:400;text-transform:uppercase;letter-spacing:.08em;font-family:inherit}
   /* écrans peu hauts (ordinateurs portables) : palette sur 7 colonnes pour tenir dans la hauteur du dessin */
-  @media (min-width:901px) and (max-height:820px){ .sideA{width:172px} .pal{grid-template-columns:repeat(7,1fr)} }
+  @media (min-width:901px) and (max-height:820px){ .sideA{width:200px} .pal{grid-template-columns:repeat(9,1fr)} }
   .belowEd .pay{white-space:normal;line-height:1.35}
+  .actBox{display:flex;flex-direction:column;gap:8px}
+  .actBox .pay{white-space:nowrap;font-size:12px;padding:13px 4px;overflow:hidden;text-overflow:ellipsis}
+  @media (max-width:900px){ .actBox{margin-top:4px} }
 
 </style>
 </head>
@@ -407,6 +410,10 @@
           <label class="toggle" style="margin-top:8px"><input type="checkbox" id="guide" checked> <span><span data-i18n="guide.l">guide · pose</span> <b id="poseNum" style="font-weight:500">1</b>/8</span> <span class="note">(M)</span></label>
           <label class="toggle" style="margin-top:6px"><input type="checkbox" id="grid" checked> <span data-i18n="grid.l">grille</span> <span class="note">(#)</span></label>
         </div>
+        <div class="actBox">
+          <button class="ghostbtn" id="nextBtn" data-i18n="nextBtn">＋ dessiner le pas suivant</button>
+          <button class="pay" id="payBtn">Ajouter mon pas · 2 €</button>
+        </div>
       </div>
     </div>
   </div>
@@ -418,26 +425,21 @@
           <h3 data-i18n="h.sig">Signature</h3>
           <input id="sig" maxlength="24" placeholder="ton nom ou pseudo" data-i18n-ph="sig.ph">
         </div>
+        <p class="note" id="payNote" style="margin:0" data-i18n="pay.n">Tes pas prennent la place réservée dans la boucle, après le paiement.</p>
     </div>
     <div class="bCol">
-        <div>
+        <div id="pvBox" class="hidden">
           <h3 data-i18n="h.pv">Aperçu du mouvement</h3>
           <div class="pv"><canvas id="pvCanvas" width="54" height="96"></canvas>
-            <div><button class="ghostbtn" id="pvBtn">▶ jouer</button><p class="note" style="margin:6px 0 0" data-i18n="pv.n">les 7 pas d'avant, puis les tiens</p></div></div>
+            <div><button class="ghostbtn" id="pvBtn">▶ jouer</button><p class="note" style="margin:6px 0 0" data-i18n="pv.n">tes pas à la suite, comme dans la marche</p></div></div>
         </div>
         <div>
           <h3><span data-i18n="h.series">Ta série</span> <span id="batchCount"></span></h3>
           <div class="batch" id="batch"></div>
-          <button class="ghostbtn" id="nextBtn" data-i18n="nextBtn">＋ dessiner le pas suivant</button>
           <div class="free hidden" id="freeNote"></div>
           <p class="note" id="seriesNote" style="margin:6px 0 0" data-i18n="series.n">Enchaîne plusieurs pas et paie tout en une fois. Dès 3 pas, le mode libre se débloque.</p>
         </div>
     </div>
-    <div class="bCol bPay">
-        <div class="payBox">
-          <button class="pay" id="payBtn">Ajouter mon pas · 2 €</button>
-          <p class="note" id="payNote" style="margin:8px 0 0" data-i18n="pay.n">Tes pas prennent la place réservée dans la boucle, après le paiement.</p>
-      </div>
   </div>
 </main>
 
@@ -606,7 +608,7 @@
     "@tool.pen": "pencil", "@tool.eraser": "eraser", "@tool.line": "line", "@tool.rect": "rectangle", "@tool.fill": "fill",
     "@tool.pick": "picker", "@tool.mirror": "mirror", "@tool.undo": "undo", "@tool.redo": "redo", "@tool.clear": "clear",
     "@h.pal": "Palette · 64 colours", "@h.size": "Brush size", "@h.view": "Display", "@onion.l": "onion skin of previous steps",
-    "@onion.none": "none", "@guide.l": "guide · pose", "@grid.l": "grid", "@h.pv": "Motion preview", "@pv.n": "the 7 steps before, then yours",
+    "@onion.none": "none", "@guide.l": "guide · pose", "@grid.l": "grid", "@h.pv": "Motion preview", "@pv.n": "your steps one after another, as in the walk",
     "@h.sig": "Signature", "@h.series": "Your series", "@nextBtn": "＋ draw the next step",
     "@series.n": "Draw several steps in a row and pay for them all at once. From 3 steps on, free mode unlocks.",
     "@pay.n": "Your steps take their reserved place in the loop once paid for.",
@@ -1457,7 +1459,7 @@
     const pctx = $("pvCanvas").getContext("2d");
     if (pvTimer){ clearInterval(pvTimer); pvTimer = null; $("pvBtn").textContent = t("▶ jouer"); renderPvStill(); return; }
     const mine = [...batch, px.slice()], first = editSlot() - batch.length;
-    $("pvBtn").disabled = true; const seq = await contextSeq(first, 7, mine); $("pvBtn").disabled = false; let k = 0;
+    const seq = mine.filter(p => !isEmpty(p)).map(pxImage); if (seq.length < 2) return; let k = 0;   // seulement tes propres pas : eux sont sûrs
     pctx.putImageData(seq[0],0,0);
     pvTimer = setInterval(() => { k=(k+1)%seq.length; pctx.putImageData(seq[k],0,0); }, 1000/FPS);
     $("pvBtn").textContent = t("■ arrêter");
@@ -1481,6 +1483,10 @@
     $("seriesNote").classList.toggle("hidden", free);
     const n = Math.max(1, myFrames().length);
     $("payBtn").textContent = n > 1 ? t("Ajouter mes {n} pas · {p}", { n, p: euros(n) }) : t("Ajouter mon pas · {p}", { p: euros(1) });
+    // l'aperçu du mouvement n'apparaît qu'à partir de 2 pas
+    const showPv = myFrames().length >= 2;
+    $("pvBox").classList.toggle("hidden", !showPv);
+    if (!showPv && pvTimer){ clearInterval(pvTimer); pvTimer = null; $("pvBtn").textContent = t("▶ jouer"); }
     if (!pvTimer) renderPvStill();
   }
   $("nextBtn").onclick = async () => {

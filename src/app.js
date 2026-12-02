@@ -444,7 +444,7 @@
     const pctx = $("pvCanvas").getContext("2d");
     if (pvTimer){ clearInterval(pvTimer); pvTimer = null; $("pvBtn").textContent = t("▶ jouer"); renderPvStill(); return; }
     const mine = [...batch, px.slice()], first = editSlot() - batch.length;
-    $("pvBtn").disabled = true; const seq = await contextSeq(first, 7, mine); $("pvBtn").disabled = false; let k = 0;
+    const seq = mine.filter(p => !isEmpty(p)).map(pxImage); if (seq.length < 2) return; let k = 0;   // seulement tes propres pas : eux sont sûrs
     pctx.putImageData(seq[0],0,0);
     pvTimer = setInterval(() => { k=(k+1)%seq.length; pctx.putImageData(seq[k],0,0); }, 1000/FPS);
     $("pvBtn").textContent = t("■ arrêter");
@@ -468,6 +468,10 @@
     $("seriesNote").classList.toggle("hidden", free);
     const n = Math.max(1, myFrames().length);
     $("payBtn").textContent = n > 1 ? t("Ajouter mes {n} pas · {p}", { n, p: euros(n) }) : t("Ajouter mon pas · {p}", { p: euros(1) });
+    // l'aperçu du mouvement n'apparaît qu'à partir de 2 pas
+    const showPv = myFrames().length >= 2;
+    $("pvBox").classList.toggle("hidden", !showPv);
+    if (!showPv && pvTimer){ clearInterval(pvTimer); pvTimer = null; $("pvBtn").textContent = t("▶ jouer"); }
     if (!pvTimer) renderPvStill();
   }
   $("nextBtn").onclick = async () => {
