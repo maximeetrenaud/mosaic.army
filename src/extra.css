@@ -207,3 +207,12 @@
     #playBtn{min-width:5.4em}
     .counters{min-height:2.9em;line-height:1.45em}
   }
+
+  /* paiement Stripe intégré, dans une fenêtre au-dessus du site */
+  .stripeCard{max-width:560px;padding:16px;background:#fff;color:#1a1a1a;border-color:var(--paper)}
+  .stripeTop{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 12px;color:#1a1a1a}
+  .stripeTop .px{font-size:16px}
+  .stripeTop .ghostbtn{color:#1a1a1a;border-color:#ccc;background:#fff;padding:8px 12px}
+  #stripeMount{min-height:320px}
+  #stripeMount .note{color:#666}
+  @media (max-width:640px){ #stripeModal{padding:0} .stripeCard{border:0;min-height:100%;max-width:none} }

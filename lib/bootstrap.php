@@ -52,6 +52,7 @@ function nft_collection(): string {
     if ($c === '' || ($sol && $c === 'default-polygon') || (!$sol && $c === 'default-solana')) return $sol ? 'default-solana' : 'default-polygon';
     return $c;
 }
+function stripe_pk(): string { $k = trim((string) cfg('stripe.publishable_key', '')); return preg_match('/^pk_(test|live)_[A-Za-z0-9]+$/', $k) ? $k : ''; }
 function legal_info(): array {
     $out = [];
     foreach (['name', 'status', 'address', 'siret', 'email', 'mediator'] as $k) { $v = trim((string) cfg("legal.$k", '')); if ($v !== '') $out[$k] = mb_substr($v, 0, 300); }

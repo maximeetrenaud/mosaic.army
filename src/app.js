@@ -512,7 +512,7 @@
     if ((e.ctrlKey||e.metaKey) && k==="y"){ e.preventDefault(); redo(); return; }
     if ($("shareModal").classList.contains("open")){ if (k==="escape") closeShare(); return; }
     if ($("pvFull").classList.contains("open")){ if (k==="escape") closeFullPv(); else if (k===" "){ e.preventDefault(); playFull(!fullTimer); } else if (k==="arrowleft") $("fullPrev").click(); else if (k==="arrowright") $("fullNext").click(); return; }
-    if (document.querySelector(".modal.open")){ if (k==="escape"){ if (keepMode) $("kKeep").click(); closePay(); closeFiche(); } return; }
+    if (document.querySelector(".modal.open")){ if (k==="escape"){ if ($("stripeModal").classList.contains("open")){ closeStripe(false); return; } if (keepMode) $("kKeep").click(); closePay(); closeFiche(); } return; }
     if (lgPage){ if (k==="escape") closeLegal(); return; }
     if (gOpen){ if (k==="arrowleft"){ e.preventDefault(); gStep(-1); } else if (k==="arrowright"){ e.preventDefault(); gStep(1); } else if (k==="escape") closeGallery(); return; }
     if (e.shiftKey && k.startsWith("arrow")){ e.preventDefault(); shift(k==="arrowleft"?-1:k==="arrowright"?1:0, k==="arrowup"?-1:k==="arrowdown"?1:0); return; }
@@ -856,10 +856,11 @@
       ? [["img", t("image")], ["10", t("vidéo 10 s")], ["20", t("vidéo 20 s")], ["30", t("vidéo 30 s")]]
       : myFrames().length > 1 ? [["img", t("image")], ["vid", t("vidéo")]] : [["img", t("image")]];
   }
-  function openShare(kind, slot, choice){
+  function openShare(kind, slot, choice, back){
     setPlaying(false); closeFullPv();
     if (kind === "mine" && !myFrames().length){ toast(t("Dessine d'abord ton pas.")); return; }
-    sh = { kind, slot, choice: choice || (kind === "walk" ? "10" : (myFrames().length > 1 ? "vid" : "img")), blob: null };
+    sh = { kind, slot, back, choice: choice || (kind === "walk" ? "10" : (myFrames().length > 1 ? "vid" : "img")), blob: null };
+    $("shClose").textContent = back ? t("← revenir à la fiche") : t("Fermer");
     $("shTitle").textContent = kind === "walk" ? t("Partager ce moment de la marche") : (myFrames().length > 1 ? t("Partager ma série") : t("Partager mon dessin"));
     $("shSub").textContent = kind === "walk" ? t("À partir du pas n°{s}. Une image de ce pas, ou une vidéo de la marche telle qu'elle défile.", { s: nf(slot) })
                                            : t("Ton dessin, même sans l'avoir publié : la marche est aussi un bac à sable.");
@@ -937,12 +938,16 @@
     catch(e){ if (e && e.name !== "AbortError") toast(e.message || String(e)); }
     if (/webm$/.test(sh.name)) toast(webmNote("webm"), 6000);
   }
-  function closeShare(){ $("shareModal").classList.remove("open"); sh = null; }
+  function closeShare(){
+    const back = sh && sh.back; $("shareModal").classList.remove("open"); sh = null;
+    // ouverte depuis une fiche : on y revient (avec son message)
+    if (back){ openFiche(back.slot); if (back.note){ $("fNote").textContent = back.note; $("fNote").classList.remove("hidden"); } }
+  }
   $("shMake").onclick = makeShare; $("shGo").onclick = sendShare; $("shClose").onclick = closeShare;
   $("shareModal").addEventListener("click", e => { if (e.target.id === "shareModal") closeShare(); });
 
   $("shareBtn").onclick = () => { if (maxSlot) openShare("walk", idx + 1); };
-  $("fVideo").onclick = () => { const s = ficheSlot; closeFiche(); openShare("walk", s); };
+  $("fVideo").onclick = () => { const s = ficheSlot, note = $("fNote").classList.contains("hidden") ? "" : $("fNote").textContent; closeFiche(); openShare("walk", s, undefined, { slot: s, note }); };
   $("pvVideoBtn").onclick = () => openShare("mine");
   $("shareMine").onclick = () => openShare("mine");
   $("fullVideo").onclick = () => openShare("mine");
@@ -1321,7 +1326,8 @@
     const mine = myFrames(), slot = me().start;
     track("begin_checkout", { ecommerce: { value: seriesCents(mine.length) / 100, currency: "EUR", items: [{ item_id: "pas", item_name: "Pas de la marche", quantity: mine.length }] } });
     try {
-      const r = await B.publish({ frames: mine.map(enc), name: $("mSigIn").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot, cgv: $("cgvOk").checked, newsletter: $("newsOk").checked });
+      const r = await B.publish({ frames: mine.map(enc), name: $("mSigIn").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot, cgv: $("cgvOk").checked, newsletter: $("newsOk").checked, embedded: !!CONF.stripePk });
+      if (r.clientSecret){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot })); closePay(); openStripe(r.clientSecret, r.submissionId); return; }
       if (r.url){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot })); window.location.href = r.url; return; }
       closePay(); state.me = { status: "none" }; renderResv();
       onPublished(mine.length, r.slot || slot, mine);
@@ -1335,12 +1341,40 @@
   // la signature saisie dans la fenêtre de paiement et celle du panneau restent identiques
   $("mSigIn").addEventListener("input", () => { showErr(""); sigName = $("mSigIn").value; store.set("mosaic-sig", sigName); });
 
+  /* ---------- paiement Stripe intégré : une fenêtre au-dessus du site, sans le quitter ---------- */
+  let stripeCheckout = null;
+  function loadStripeJs(){
+    if (window.Stripe) return Promise.resolve(window.Stripe);
+    return new Promise((ok, ko) => { const s = el("script",{src:"https://js.stripe.com/v3/",async:true}); s.onload = () => ok(window.Stripe); s.onerror = () => ko(new Error(t("Le paiement n'a pas pu se charger. Vérifie ta connexion et réessaie."))); document.head.appendChild(s); });
+  }
+  async function openStripe(clientSecret, submissionId){
+    const mount = $("stripeMount"); mount.innerHTML = ""; mount.append(el("p",{className:"note",textContent:t("Chargement du paiement…")}));
+    $("stripeModal").classList.add("open");
+    try {
+      const S = await loadStripeJs(), stripe = S(CONF.stripePk);
+      if (stripeCheckout){ try { stripeCheckout.destroy(); } catch(e){} }
+      stripeCheckout = await stripe.initEmbeddedCheckout({ fetchClientSecret: async () => clientSecret,
+        onComplete: () => { closeStripe(true); awaitPaid(submissionId); } });
+      mount.innerHTML = ""; stripeCheckout.mount("#stripeMount");
+    } catch(e){ closeStripe(true); toast(e.message || String(e), 6000); }
+  }
+  function closeStripe(done){
+    if (!$("stripeModal").classList.contains("open")) return;
+    $("stripeModal").classList.remove("open");
+    if (stripeCheckout){ try { stripeCheckout.destroy(); } catch(e){} stripeCheckout = null; }
+    if (!done){ store.del("mosaic-pending"); toast(t("Paiement annulé : ton dessin t'attend toujours.")); }
+  }
+  $("stripeClose").onclick = () => closeStripe(false);
+
   async function handleReturn(){
     const q = new URLSearchParams(location.search);
     const paid = q.get("paid"), cancelled = q.get("annule");
     if (paid || cancelled) history.replaceState(null, "", location.pathname + location.hash);
     if (cancelled){ toast(t("Paiement annulé : ton dessin t'attend toujours.")); return; }
     if (!paid || !/^[a-f0-9]{24}$/.test(paid) || !B.submissionStatus) return;
+    awaitPaid(paid);
+  }
+  async function awaitPaid(paid){
     let pend = {}; try { pend = JSON.parse(store.get("mosaic-pending") || "{}"); } catch(e){}
     const n = pend.n || Math.max(1, myFrames().length);
     toast(t("Paiement reçu, tes pas entrent dans la marche…"), 8000);

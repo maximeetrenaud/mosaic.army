@@ -63,7 +63,7 @@ try {
     /* ---------- configuration publique ---------- */
     if ($r === 'config' && method('GET')) {
         $gtm = (string) cfg('gtm_id', '');
-        send(200, ['priceCents' => price_cents(), 'priceNextCents' => price_next_cents(), 'currency' => 'eur', 'maxSeries' => max_series(), 'payment' => payment_mode(), 'window' => window_size(),
+        send(200, ['stripePk' => payment_mode() === 'stripe' ? stripe_pk() : '', 'priceCents' => price_cents(), 'priceNextCents' => price_next_cents(), 'currency' => 'eur', 'maxSeries' => max_series(), 'payment' => payment_mode(), 'window' => window_size(),
             'turnstileSiteKey' => (string) cfg('turnstile.site_key', ''), 'gtmId' => preg_match('/^GTM-[A-Z0-9]+$/', $gtm) ? $gtm : '', 'nft' => nft_on(), 'country' => visitor_country(), 'legal' => legal_info()]);
     }
 
@@ -214,19 +214,22 @@ try {
         if ($mode === 'mock') { finalize($id, 'mock'); $slot = (int) q('SELECT slot FROM ma_submissions WHERE id = ?', [$id])->fetchColumn(); send_then(200, ['ok' => true, 'submissionId' => $id, 'slot' => $slot], fn() => run_nft()); }
         try {
             $base = public_url() ?: ((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost'));
+            // paiement intégré dans une fenêtre au-dessus du site (si la clé publiable est configurée), sinon page Stripe classique
+            $embedded = !empty($b['embedded']) && stripe_pk() !== '';
             $session = stripe_checkout(array_filter([
                 'mode' => 'payment',
+                'ui_mode' => $embedded ? 'embedded' : null, 'redirect_on_completion' => $embedded ? 'never' : null,
                 // un seul paiement pour toute la série : le premier pas, puis les pas suivants à prix réduit
                 'line_items' => array_values(array_filter([
                     ['quantity' => 1, 'price_data' => ['currency' => 'eur', 'unit_amount' => price_cents(), 'product_data' => ['name' => tr('mosaic.army — ton pas dans la marche')]]],
                     count($frames) > 1 && price_next_cents() > 0 ? ['quantity' => count($frames) - 1, 'price_data' => ['currency' => 'eur', 'unit_amount' => price_next_cents(), 'product_data' => ['name' => tr('mosaic.army — pas suivant de ta série')]]] : null,
                 ])),
-                'success_url' => "$base/?paid=$id", 'cancel_url' => "$base/?annule=1#dessiner",
+                'success_url' => $embedded ? null : "$base/?paid=$id", 'cancel_url' => $embedded ? null : "$base/?annule=1#dessiner",
                 'customer_email' => $email ?: null, 'client_reference_id' => $id, 'metadata' => ['submissionId' => $id],
                 'expires_at' => intdiv($expires, 1000), 'locale' => lang() === 'en' ? 'en' : 'fr',
             ], fn($v) => $v !== null));
             q('UPDATE ma_submissions SET stripe_session = ? WHERE id = ?', [(string) ($session['id'] ?? ''), $id]);
-            send(200, ['url' => $session['url'], 'submissionId' => $id]);
+            send(200, $embedded ? ['clientSecret' => (string) ($session['client_secret'] ?? ''), 'submissionId' => $id] : ['url' => $session['url'], 'submissionId' => $id]);
         } catch (Throwable $e) {
             log_line('Création du paiement impossible : ' . $e->getMessage());
             q("UPDATE ma_submissions SET status = 'error', frames = NULL, email = NULL WHERE id = ?", [$id]);

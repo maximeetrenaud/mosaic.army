@@ -28,6 +28,7 @@ return [
     // Paiement Stripe : clés test (sk_test_…) pour essayer, puis clés live (sk_live_…)
     'stripe' => [
         'secret_key' => '',
+        'publishable_key' => '',      // pk_test_… / pk_live_… (même compte que la clé secrète) : paiement dans une fenêtre au-dessus du site
         'webhook_secret' => '',       // whsec_… (Stripe > Développeurs > Webhooks)
     ],
     // Pour essayer sans Stripe : 'mock' (paiements simulés — jamais en production)
