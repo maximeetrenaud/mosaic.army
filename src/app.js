@@ -5,11 +5,15 @@
   const B = window.MosaicBackend;
   const t = window.I18N.t;
   const FPS = 8, IDLE_MS = 5 * 60 * 1000;
-  let CONF = { priceCents: 200, maxSeries: 12, payment: "off", turnstileSiteKey: "", gtmId: "", nft: false, window: 8 };
+  let CONF = { priceCents: 200, priceNextCents: 100, maxSeries: 12, payment: "off", turnstileSiteKey: "", gtmId: "", nft: false, window: 8 };
 
   const $ = id => document.getElementById(id);
   const toast = (m, ms=3600) => { const t=$("toast"); t.textContent=m; t.classList.add("show"); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.remove("show"),ms); };
-  const euros = n => { const v = n * CONF.priceCents / 100; return new Intl.NumberFormat(I18N.locale(), { style: "currency", currency: "EUR", minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 }).format(v); };
+  // prix d'une série de n pas : le premier pas au prix plein, les suivants au prix réduit (un seul paiement pour tout)
+  const seriesCents = n => n < 1 ? 0 : CONF.priceCents + (n - 1) * (CONF.priceNextCents ?? CONF.priceCents);
+  const money = cents => { const v = cents / 100; return new Intl.NumberFormat(I18N.locale(), { style: "currency", currency: "EUR", minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 }).format(v); };
+  const nextPrice = () => money(CONF.priceNextCents ?? CONF.priceCents);
+  const euros = n => { const v = seriesCents(n) / 100; return new Intl.NumberFormat(I18N.locale(), { style: "currency", currency: "EUR", minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 }).format(v); };
   const fmtDate = ms => { try { return new Date(ms).toLocaleDateString(I18N.locale(),{day:"numeric",month:"short",year:"numeric"}); } catch(e){ return ""; } };
   const nf = n => (n || 0).toLocaleString(I18N.locale());
   const anon = () => t("anonyme");
@@ -130,7 +134,7 @@
   /* ---------- compteurs ---------- */
   function renderCounters(){
     const c = $("counters"); c.textContent = "";
-    if (!online && !liveCount){ c.append(t("une œuvre interactive qui ne sera jamais finie · un pas = {p}", { p: euros(1) })); return; }
+    if (!online && !liveCount){ c.append(t("une œuvre interactive qui ne sera jamais finie · un pas = {p}, les suivants {q}", { p: euros(1), q: nextPrice() })); return; }
     // le nombre en gras, le reste du texte traduit autour
     const part = (key, n) => { const [before, after] = t(key, { n: "\u0000" }).split("\u0000"); return [before, el("b", { textContent: nf(n) }), after]; };
     const a = state.artists || 0, d = state.drawing || 0;
@@ -550,7 +554,7 @@
     box.style.display = batch.length ? "grid" : "none";
     $("editTag").classList.toggle("hidden", editIdx === null);
     if (editIdx !== null) $("editTagTxt").textContent = t("Tu modifies le pas {n} de ta série", { n: editIdx + 1 });
-    $("nextBtn").textContent = editIdx !== null ? t("← revenir au pas en cours") : t("＋ dessiner le pas suivant");
+    $("nextBtn").textContent = editIdx !== null ? t("← revenir au pas en cours") : t("＋ dessiner le pas suivant ({p})", { p: "+" + nextPrice() });
     $("batchCount").textContent = batch.length ? (batch.length === 1 ? t("· 1 pas en attente") : t("· {n} pas en attente", { n: batch.length })) : "";
     $("nextBtn").disabled = editIdx === null && batch.length >= CONF.maxSeries-1;
     const free = batch.length + 1 >= 3;
@@ -1016,7 +1020,7 @@
     const L = CONF.legal || {}, en = I18N.lang === "en";
     return Object.assign({}, L, {
       site: location.hostname && !/claude|localhost|usercontent/.test(location.hostname) ? location.hostname.replace(/^www\./, "") : "mosaic.army",
-      price: euros(1),
+      price: euros(1), next: nextPrice(),
       status: L.status ? (en && /micro-entreprise|entrepreneur individuel/i.test(L.status) ? "sole trader (French micro-enterprise)" : L.status) : (en ? "sole trader (French micro-enterprise)" : "entrepreneur individuel (micro-entreprise)"),
       vat: L.vatExempt === false ? (en ? "VAT included" : "TVA incluse") : (en ? "VAT not applicable, article 293 B of the French Tax Code" : "TVA non applicable, article 293 B du CGI"),
     });
@@ -1284,6 +1288,7 @@
     I18N.applyStatic();
     document.querySelectorAll(".langSw button").forEach(x => x.classList.toggle("on", x.dataset.lang === I18N.lang));
     document.querySelectorAll(".unitPrice").forEach(x => x.textContent = euros(1));
+    document.querySelectorAll(".nextPrice").forEach(x => x.textContent = nextPrice());
     $("emailField").classList.toggle("hidden", !CONF.nft);
     if (CONF.nftNote) $("emailNote").textContent = t(CONF.nftNote);
     $("mockNote").classList.toggle("hidden", CONF.payment !== "mock");

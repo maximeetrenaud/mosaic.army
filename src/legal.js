@@ -21,7 +21,7 @@
 <h3>1. Ce qui est vendu</h3>
 <p>Un « pas » est une contribution numérique : l'auteur dessine une image en pixel art, qui prend place dans la boucle de marche Mosaic Army, et reçoit en échange un jeton numérique (NFT) qui représente ce pas.</p>
 <h3>2. Prix</h3>
-<p>Un pas coûte <b>{price}</b> TTC. {vat}. Le prix total d'une série est affiché avant le paiement.</p>
+<p>Le premier pas d'une série coûte <b>{price}</b> TTC, chaque pas suivant de la même série <b>{next}</b> TTC. {vat}. Une série se règle en un seul paiement, dont le total est affiché avant de payer.</p>
 <h3>3. Commande et paiement</h3>
 <p>L'auteur dessine un ou plusieurs pas, indique son e-mail, accepte les présentes conditions, puis paie en ligne par l'intermédiaire de Stripe. L'éditrice n'a jamais accès aux données bancaires. La commande est conclue dès que Stripe confirme le paiement.</p>
 <h3>4. Exécution immédiate</h3>
@@ -76,7 +76,7 @@
 <h3>1. What is sold</h3>
 <p>A “step” is a digital contribution: the author draws a pixel-art image, which takes its place in the Mosaic Army walk cycle, and receives in return a digital token (NFT) representing that step.</p>
 <h3>2. Price</h3>
-<p>One step costs <b>{price}</b>, taxes included. {vat}. The total price of a series is shown before payment.</p>
+<p>The first step of a series costs <b>{price}</b>, each following step of the same series <b>{next}</b>, taxes included. {vat}. A series is paid in a single payment, whose total is shown before paying.</p>
 <h3>3. Order and payment</h3>
 <p>The author draws one or more steps, enters an email address, accepts these terms, then pays online through Stripe. The publisher never has access to card details. The order is concluded as soon as Stripe confirms the payment.</p>
 <h3>4. Immediate performance</h3>

@@ -24,7 +24,7 @@
     "@about.h1": "A walk with a thousand hands",
     "@about.p1": "Mosaic Army is an interactive, collective artwork. A character walks, and each of its steps is drawn by a different person. Like the Surrealists' exquisite corpse, everyone draws their step following only the robot: no one knows what the steps around theirs will look like.",
     "@about.h2": "How it works",
-    "@about.ul": "<li>Every square of the walk has its pose, from 1 to 8. Draw your step in pixel art following the robot in the background: your square is held for you while you draw.</li><li>Eight people can draw at the same time. If the walk is full, you wait your turn in the queue — you can practise in the meantime.</li><li>An abandoned square shows the robot until someone takes it over: the walk never stops.</li><li>Draw several steps in a row if you like. From 3 on, take control: make the character dance, jump, fall — the only rule is that your last step returns to the guide's pose so the chain isn't broken.</li><li>Each step costs <span class=\"unitPrice\">€2</span> and becomes your NFT, sent to your email address.</li>",
+    "@about.ul": "<li>Every square of the walk has its pose, from 1 to 8. Draw your step in pixel art following the robot in the background: your square is held for you while you draw.</li><li>Eight people can draw at the same time. If the walk is full, you wait your turn in the queue — you can practise in the meantime.</li><li>An abandoned square shows the robot until someone takes it over: the walk never stops.</li><li>Draw several steps in a row if you like. From 3 on, take control: make the character dance, jump, fall — the only rule is that your last step returns to the guide's pose so the chain isn't broken.</li><li>Your first step costs <span class=\"unitPrice\">€2</span>, each following step of your series only <span class=\"nextPrice\">€1</span> — all in a single payment. Each step becomes your NFT, sent to your email address.</li>",
     "@about.h3": "Who does it belong to?",
     "@about.p3": "Every frame is an NFT owned by the person who drew it. The work therefore belongs to all its creators at once, and to none of them in particular. To own it whole, you would have to buy back every one of its steps, one by one, from each of their authors — and meanwhile, new steps would keep being added. Does owning an artwork mean holding every piece of it, or being part of it?",
     "@about.h4": "A never-ending work",
@@ -52,7 +52,8 @@
     "title:Déplacer le dessin d'un pixel": "Move the drawing by one pixel", "title:blanc (fond)": "white (background)", "title:Retirer ce pas": "Remove this step",
 
     /* ---------- textes dynamiques ---------- */
-    "une œuvre interactive qui ne sera jamais finie · un pas = {p}": "an interactive artwork that will never be finished · one step = {p}",
+    "une œuvre interactive qui ne sera jamais finie · un pas = {p}, les suivants {q}": "an interactive artwork that will never be finished · one step = {p}, the next ones {q}",
+    "＋ dessiner le pas suivant ({p})": "＋ draw the next step ({p})",
     "{n} pas · ": "{n} steps · ", "{n} artiste · ": "{n} artist · ", "{n} artistes · ": "{n} artists · ",
     "{n} dessine en ce moment": "{n} drawing right now", "{n} dessinent en ce moment": "{n} drawing right now",
     "Aucun pas pour l'instant.": "No steps yet.", "Chargement de la marche…": "Loading the walk…",

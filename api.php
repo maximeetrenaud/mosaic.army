@@ -62,7 +62,7 @@ try {
     /* ---------- configuration publique ---------- */
     if ($r === 'config' && method('GET')) {
         $gtm = (string) cfg('gtm_id', '');
-        send(200, ['priceCents' => price_cents(), 'currency' => 'eur', 'maxSeries' => max_series(), 'payment' => payment_mode(), 'window' => window_size(),
+        send(200, ['priceCents' => price_cents(), 'priceNextCents' => price_next_cents(), 'currency' => 'eur', 'maxSeries' => max_series(), 'payment' => payment_mode(), 'window' => window_size(),
             'turnstileSiteKey' => (string) cfg('turnstile.site_key', ''), 'gtmId' => preg_match('/^GTM-[A-Z0-9]+$/', $gtm) ? $gtm : '', 'nft' => nft_on(), 'country' => visitor_country(), 'legal' => legal_info()]);
     }
 
@@ -207,14 +207,18 @@ try {
         }
         $slot = $me['start'];
         q('INSERT INTO ma_submissions (id, client_id, frames, name, email, slot, created_at, status, amount, country) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [$id, $cid, json_encode($frames), clean_name($b['name'] ?? ''), $email ?: null, $slot, $now, 'awaiting_payment', count($frames) * price_cents(), visitor_country()]);
+            [$id, $cid, json_encode($frames), clean_name($b['name'] ?? ''), $email ?: null, $slot, $now, 'awaiting_payment', series_cents(count($frames)), visitor_country()]);
 
         if ($mode === 'mock') { finalize($id, 'mock'); $slot = (int) q('SELECT slot FROM ma_submissions WHERE id = ?', [$id])->fetchColumn(); send_then(200, ['ok' => true, 'submissionId' => $id, 'slot' => $slot], fn() => run_nft()); }
         try {
             $base = public_url() ?: ((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost'));
             $session = stripe_checkout(array_filter([
                 'mode' => 'payment',
-                'line_items' => [['quantity' => count($frames), 'price_data' => ['currency' => 'eur', 'unit_amount' => price_cents(), 'product_data' => ['name' => tr('Mosaic Army — un pas de la marche')]]]],
+                // un seul paiement pour toute la série : le premier pas, puis les pas suivants à prix réduit
+                'line_items' => array_values(array_filter([
+                    ['quantity' => 1, 'price_data' => ['currency' => 'eur', 'unit_amount' => price_cents(), 'product_data' => ['name' => tr('Mosaic Army — un pas de la marche')]]],
+                    count($frames) > 1 && price_next_cents() > 0 ? ['quantity' => count($frames) - 1, 'price_data' => ['currency' => 'eur', 'unit_amount' => price_next_cents(), 'product_data' => ['name' => tr('Mosaic Army — pas suivant de la série')]]] : null,
+                ])),
                 'success_url' => "$base/?paid=$id", 'cancel_url' => "$base/?annule=1#dessiner",
                 'customer_email' => $email ?: null, 'client_reference_id' => $id, 'metadata' => ['submissionId' => $id],
                 'expires_at' => intdiv($expires, 1000), 'locale' => lang() === 'en' ? 'en' : 'fr',

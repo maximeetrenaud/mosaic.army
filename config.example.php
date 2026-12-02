@@ -3,8 +3,9 @@
 return [
     // Adresse publique du site, en https (liens Stripe et images des NFT)
     'public_url' => 'https://mosaic.army',
-    // Prix d'un pas en centimes (200 = 2 €) et nombre maximum de pas par série
+    // Prix en centimes : le premier pas d'une série (200 = 2 €), puis chaque pas suivant de la même série (100 = 1 €)
     'price_cents' => 200,
+    'price_next_cents' => 100,
     'max_series' => 12,
     // Nombre de personnes qui peuvent dessiner en même temps (au-delà : file d'attente)
     'window' => 8,

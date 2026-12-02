@@ -34,7 +34,9 @@ function client_ip(): string {
     if (cfg('trust_proxy') && !empty($_SERVER['HTTP_X_FORWARDED_FOR'])) return trim(explode(',', $_SERVER['HTTP_X_FORWARDED_FOR'])[0]);
     return $_SERVER['REMOTE_ADDR'] ?? '?';
 }
-function price_cents(): int { return max(50, (int) cfg('price_cents', 200)); }
+function price_cents(): int { return max(50, (int) cfg('price_cents', 200)); }            // le premier pas d'une série
+function price_next_cents(): int { return max(0, (int) cfg('price_next_cents', 100)); }     // chaque pas suivant de la même série
+function series_cents(int $n): int { return $n < 1 ? 0 : price_cents() + ($n - 1) * price_next_cents(); }
 function max_series(): int { return min(24, max(1, (int) cfg('max_series', 12))); }
 function payment_mode(): string {
     if (cfg('payment_mode') === 'mock') return 'mock';
