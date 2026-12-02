@@ -182,7 +182,7 @@
   // case où l'on dessine maintenant (première case réservée + pas déjà mis de côté)
   function currentSlot(){
     const m = reserved();
-    if (m) return m.start + batch.length;
+    if (m) return m.start + (editIdx ?? batch.length);
     return null;
   }
   const guessSlot = () => state.nextSlot || maxSlot + 1;   // estimation quand on n'a pas encore de case : premier trou
@@ -277,7 +277,7 @@
   $("kKeep").onclick = () => { closeKeep(); touchActivity(); const m = me(); if (m.status === "reserved" && m.until > B.now()) reserve(Math.max(m.n, batch.length + 1)); };
   $("kDrop").onclick = async () => {
     closeKeep();
-    snapshot(); px.fill(0); batch = []; saveBatch(); store.set("mosaic-draft", enc(px)); renderBatch(); renderEd();
+    resetSeries(); renderBatch(); renderEd();
     if (me().status !== "none"){ await B.release(); state.me = { status: "none" }; }
     renderResv(); refreshEditor();
     toast(t("C'est noté : ta case est libérée. Tu peux recommencer quand tu veux."));
@@ -290,17 +290,21 @@
   let px = new Uint8Array(N);
   let tool = "pen", color = 1, size = 1, onion = 2, showGrid = true, showGuide = true;
   const undoS = [], redoS = [];
+  // série : `batch` = tes pas déjà mis de côté ; tu peux revenir modifier l'un d'eux (editIdx), le pas en cours attend alors dans tailPx
+  let editIdx = null, tailPx = null;
   let batch = [];
 
   { const d = dec(store.get("mosaic-draft")); if (d) px = d; $("sig").value = store.get("mosaic-sig") || ""; }
   try { const b = JSON.parse(store.get("mosaic-batch")||"[]"); if (Array.isArray(b)) batch = b.map(dec).filter(Boolean).slice(0,23); } catch(e){}
-  let saveT; const saveDraft = () => { clearTimeout(saveT); saveT = setTimeout(()=>{ store.set("mosaic-draft", enc(px)); renderBatch(); }, 300); };
+  let saveT; const saveDraft = () => { clearTimeout(saveT); saveT = setTimeout(()=>{
+    if (editIdx !== null){ batch[editIdx] = px.slice(); saveBatch(); store.set("mosaic-draft", enc(tailPx)); } else store.set("mosaic-draft", enc(px));
+    renderBatch(); }, 300); };
   const saveBatch = () => store.set("mosaic-batch", JSON.stringify(batch.map(enc)));
 
-  const editSlot = () => currentSlot() || (guessSlot() + batch.length);
+  const editSlot = () => currentSlot() || (guessSlot() + (editIdx ?? batch.length));
   // pas précédents : d'abord mes propres pas mis de côté, puis la marche, puis le robot
   // calque : uniquement tes propres pas déjà dessinés dans la série (les pas des autres peuvent encore changer)
-  function prevPx(k){ return batch.length - k >= 0 ? batch[batch.length - k] : null; }
+  function prevPx(k){ const i = (editIdx ?? batch.length) - k; return i >= 0 ? batch[i] : null; }
   function renderEd(){
     const d = pxImage(px);
     const tint = [[234,50,60,.32],[234,50,60,.18],[234,50,60,.1]];
@@ -387,7 +391,7 @@
   }
   $("zoomReset").onclick = () => { zoom = { s:1, x:0, y:0 }; applyZoom(); };
   wrap.addEventListener("pointerdown", e => {
-    if (e.target.id === "zoomReset") return;
+    if (e.target.id === "zoomReset" || e.target.closest("#editTag")) return;
     e.preventDefault();
     if (e.pointerType === "touch"){
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -462,6 +466,7 @@
     const k=e.key.toLowerCase();
     if ((e.ctrlKey||e.metaKey) && k==="z"){ e.preventDefault(); e.shiftKey?redo():undo(); return; }
     if ((e.ctrlKey||e.metaKey) && k==="y"){ e.preventDefault(); redo(); return; }
+    if ($("pvFull").classList.contains("open")){ if (k==="escape") closeFullPv(); else if (k===" "){ e.preventDefault(); playFull(!fullTimer); } else if (k==="arrowleft") $("fullPrev").click(); else if (k==="arrowright") $("fullNext").click(); return; }
     if (document.querySelector(".modal.open")){ if (k==="escape"){ if (keepMode) $("kKeep").click(); closePay(); closeFiche(); } return; }
     if (lgPage){ if (k==="escape") closeLegal(); return; }
     if (gOpen){ if (k==="arrowleft"){ e.preventDefault(); gStep(-1); } else if (k==="arrowright"){ e.preventDefault(); gStep(1); } else if (k==="escape") closeGallery(); return; }
@@ -475,7 +480,19 @@
 
   /* ---------- APERÇU DU MOUVEMENT ---------- */
   const isEmpty = p => !p.some(v=>v!==0);
-  const myFrames = () => isEmpty(px) ? batch.slice() : [...batch, px.slice()];
+  const tailOf = () => editIdx === null ? px : tailPx;
+  const seriesFrames = () => { const b = batch.slice(); if (editIdx !== null) b[editIdx] = px.slice(); return b; };
+  const myFrames = () => { const b = seriesFrames(), tl = tailOf(); return isEmpty(tl) ? b : [...b, tl.slice()]; };
+  // passer d'un pas de la série à un autre (null = le pas en cours, à la fin)
+  function editFrame(i){
+    if (i === editIdx) return;
+    if (editIdx === null) tailPx = px.slice(); else batch[editIdx] = px.slice();
+    if (i === null){ px = tailPx || new Uint8Array(N); tailPx = null; } else px = batch[i].slice();
+    editIdx = i; undoS.length = 0; redoS.length = 0;
+    saveBatch(); store.set("mosaic-draft", enc(tailOf()));
+    renderBatch(); refreshEditor(); touchActivity();
+  }
+  function resetSeries(){ snapshot(); editIdx = null; tailPx = null; px.fill(0); batch = []; saveBatch(); store.set("mosaic-draft", enc(px)); }
   async function contextSeq(firstSlot, count, extra){ // images : `count` cases avant firstSlot, puis `extra`
     await ensureRange(firstSlot - count, firstSlot - 1);
     const seq = [];
@@ -487,25 +504,54 @@
   $("pvBtn").onclick = async () => {
     const pctx = $("pvCanvas").getContext("2d");
     if (pvTimer){ clearInterval(pvTimer); pvTimer = null; $("pvBtn").textContent = t("▶ jouer"); renderPvStill(); return; }
-    const mine = [...batch, px.slice()], first = editSlot() - batch.length;
-    const seq = mine.filter(p => !isEmpty(p)).map(pxImage); if (seq.length < 2) return; let k = 0;   // seulement tes propres pas : eux sont sûrs
+    const seq = myFrames().map(pxImage); if (seq.length < 2) return; let k = 0;   // seulement tes propres pas : eux sont sûrs
     pctx.putImageData(seq[0],0,0);
     pvTimer = setInterval(() => { k=(k+1)%seq.length; pctx.putImageData(seq[k],0,0); }, 1000/FPS);
     $("pvBtn").textContent = t("■ arrêter");
   };
   function renderPvStill(){ $("pvCanvas").getContext("2d").putImageData(pxImage(px),0,0); }
 
+  /* ---------- APERÇU EN PLEIN ÉCRAN ---------- */
+  let fullTimer = null, fullK = 0, fullSeq = [];
+  function openFullPv(){
+    fullSeq = myFrames().map(pxImage); if (!fullSeq.length) return;
+    fullK = 0; $("pvFull").classList.add("open"); playFull(true);
+  }
+  function playFull(on){
+    clearInterval(fullTimer); fullTimer = null;
+    const c = $("fullCanvas").getContext("2d"), draw = () => { c.putImageData(fullSeq[fullK % fullSeq.length], 0, 0); $("fullNum").textContent = t("pas {a} / {z}", { a: fullK % fullSeq.length + 1, z: fullSeq.length }); };
+    draw();
+    if (on && fullSeq.length > 1) fullTimer = setInterval(() => { fullK++; draw(); }, 1000 / FPS);
+    $("fullPlay").textContent = fullTimer ? t("❚❚ pause") : t("▶ lecture");
+  }
+  function closeFullPv(){ clearInterval(fullTimer); fullTimer = null; $("pvFull").classList.remove("open"); }
+  $("pvFullBtn").onclick = openFullPv;
+  $("fullPlay").onclick = () => playFull(!fullTimer);
+  $("fullPrev").onclick = () => { fullK = (fullK - 1 + fullSeq.length) % fullSeq.length; playFull(false); };
+  $("fullNext").onclick = () => { fullK++; playFull(false); };
+  $("fullClose").onclick = closeFullPv;
+  $("pvFull").addEventListener("click", e => { if (e.target.id === "pvFull") closeFullPv(); });
+
   /* ---------- SÉRIE + MODE LIBRE ---------- */
   function renderBatch(){
     const box = $("batch"); box.innerHTML = "";
-    batch.forEach((b,i) => {
+    seriesFrames().forEach((b,i) => {
       const x = el("button",{textContent:"×",title:t("Retirer le pas {n}", { n: i+1 })}); x.setAttribute("aria-label",t("Retirer le pas {n}", { n: i+1 }));
-      x.onclick = () => { batch.splice(i,1); saveBatch(); renderBatch(); refreshEditor(); };
-      box.appendChild(el("div",{className:"thumb"}, canvasOf(pxImage(b)), el("span",{textContent:i+1}), x));
+      x.onclick = e => { e.stopPropagation(); if (editIdx !== null) editFrame(null); batch.splice(i,1); saveBatch(); renderBatch(); refreshEditor(); };
+      const th = el("div",{className:"thumb" + (i === editIdx ? " on" : ""), title:t("Modifier le pas {n}", { n: i+1 })}, canvasOf(pxImage(b)), el("span",{textContent:i+1}), x);
+      th.onclick = () => editFrame(i);
+      box.appendChild(th);
     });
+    if (editIdx !== null){   // vignette du pas en cours, pour y revenir
+      const tl = el("div",{className:"thumb tail", title:t("Revenir au pas en cours")}, canvasOf(pxImage(tailPx || new Uint8Array(N))), el("span",{textContent:batch.length+1}));
+      tl.onclick = () => editFrame(null); box.appendChild(tl);
+    }
     box.style.display = batch.length ? "grid" : "none";
+    $("editTag").classList.toggle("hidden", editIdx === null);
+    if (editIdx !== null) $("editTagTxt").textContent = t("Tu modifies le pas {n} de ta série", { n: editIdx + 1 });
+    $("nextBtn").textContent = editIdx !== null ? t("← revenir au pas en cours") : t("＋ dessiner le pas suivant");
     $("batchCount").textContent = batch.length ? (batch.length === 1 ? t("· 1 pas en attente") : t("· {n} pas en attente", { n: batch.length })) : "";
-    $("nextBtn").disabled = batch.length >= CONF.maxSeries-1;
+    $("nextBtn").disabled = editIdx === null && batch.length >= CONF.maxSeries-1;
     const free = batch.length + 1 >= 3;
     $("freeNote").classList.toggle("hidden", !free);
     if (free) $("freeNote").textContent = t("✦ Mode libre débloqué. Tes pas du milieu peuvent danser, sauter, tomber… Seule règle : ton dernier pas reprend la pose du robot, pour que la marche continue après toi.");
@@ -520,7 +566,9 @@
     if (!showPv && pvTimer){ clearInterval(pvTimer); pvTimer = null; $("pvBtn").textContent = t("▶ jouer"); }
     if (!pvTimer) renderPvStill();
   }
+  $("editTagBack").onclick = () => editFrame(null);
   $("nextBtn").onclick = async () => {
+    if (editIdx !== null){ editFrame(null); return; }
     if (isEmpty(px)){ toast(t("Dessine d'abord ce pas avant de passer au suivant.")); return; }
     if (batch.length >= CONF.maxSeries-1){ toast(t("{n} pas maximum par série.", { n: CONF.maxSeries })); return; }
     if (online){
@@ -1083,7 +1131,7 @@
   $("modal").addEventListener("click", e => { if (e.target.id==="modal") closePay(); });
 
   function onPublished(n, slot, mine){
-    snapshot(); px.fill(0); batch = []; saveBatch(); store.set("mosaic-draft", enc(px)); renderBatch(); refreshEditor();
+    resetSeries(); renderBatch(); refreshEditor();
     store.del("mosaic-pending");
     clearTimeout(listsTimer); listsTimer = setTimeout(refreshLists, 2500);
     if (slot){ idx = Math.max(0, slot - 1); }

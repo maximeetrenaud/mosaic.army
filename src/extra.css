@@ -153,3 +153,17 @@
   .keepRow p{margin:0;font-size:13px;line-height:1.55;color:var(--muted)}
   .keepRow p b{color:var(--paper);font-weight:500}
   .keep .btnRow .pay{font-size:13px;padding:12px 8px}
+
+  /* série : vignettes cliquables pour revenir sur un pas */
+  .batch .thumb{cursor:pointer}
+  .batch .thumb.on{outline:2px solid var(--yellow);outline-offset:1px}
+  .batch .thumb.tail{border-style:dashed;opacity:.75}
+  .batch .thumb:hover{border-color:var(--paper)}
+  .editTag{position:absolute;left:6px;top:6px;z-index:2;background:var(--yellow);color:var(--ink);font-size:12px;padding:4px 6px;display:flex;gap:8px;align-items:center;max-width:calc(100% - 12px)}
+  .editTag button{border:1px solid var(--ink);background:var(--ink);color:var(--paper);font-size:11px;padding:3px 6px}
+  /* aperçu en plein écran */
+  .pvFull{z-index:12;background:rgba(10,8,14,.94)}
+  .fullBox{display:flex;flex-direction:column;align-items:center;gap:14px;max-height:100%}
+  #fullCanvas{height:min(80vh, calc((100vw - 40px) * 16 / 9));aspect-ratio:9/16;image-rendering:pixelated;background:#fff;border:2px solid var(--paper)}
+  .fullBar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+  .fullBar .note{min-width:70px;text-align:center}

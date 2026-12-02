@@ -92,7 +92,8 @@
 
     <div class="edCol">
       <div class="canvasWrap" id="canvasWrap"><div id="zoomer"><canvas id="ed" width="540" height="960"></canvas></div>
-        <button id="zoomReset" class="hidden" data-i18n="zoom">recentrer</button></div>
+        <button id="zoomReset" class="hidden" data-i18n="zoom">recentrer</button>
+        <div id="editTag" class="editTag hidden"><span id="editTagTxt"></span> <button id="editTagBack" data-i18n="edit.back">revenir au pas en cours</button></div></div>
       <div class="legend">
         <span id="legOnion" class="hidden"><i style="background:rgba(234,50,60,.45)"></i><span data-i18n="leg.onion">tes pas précédents (calque)</span></span>
         <span><i style="background:rgba(0,152,220,.5)"></i><span data-i18n="leg.guide">guide : le robot qui marche</span></span>
@@ -141,7 +142,7 @@
         <div id="pvBox" class="hidden">
           <h3 data-i18n="h.pv">Aperçu du mouvement</h3>
           <div class="pv"><canvas id="pvCanvas" width="54" height="96"></canvas>
-            <div><button class="ghostbtn" id="pvBtn">▶ jouer</button><p class="note" style="margin:6px 0 0" data-i18n="pv.n">tes pas à la suite, comme dans la marche</p></div></div>
+            <div><button class="ghostbtn" id="pvBtn">▶ jouer</button><button class="ghostbtn" id="pvFullBtn" style="margin-top:6px" data-i18n="pv.full">⛶ plein écran</button><p class="note" style="margin:6px 0 0" data-i18n="pv.n">tes pas à la suite, comme dans la marche</p></div></div>
         </div>
         <div>
           <h3><span data-i18n="h.series">Ta série</span> <span id="batchCount"></span></h3>
@@ -281,6 +282,19 @@
 </div>
 
 <!-- fiche d'un pas / partage -->
+<div class="modal pvFull" id="pvFull" role="dialog" aria-modal="true" aria-label="Aperçu en plein écran">
+  <div class="fullBox">
+    <canvas id="fullCanvas" width="54" height="96"></canvas>
+    <div class="fullBar">
+      <button class="chip" id="fullPrev" aria-label="Pas précédent">◀</button>
+      <button class="chip" id="fullPlay">❚❚ pause</button>
+      <button class="chip" id="fullNext" aria-label="Pas suivant">▶</button>
+      <span class="note" id="fullNum"></span>
+      <button class="chip" id="fullClose" data-i18n="full.close">fermer</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal" id="keepModal" role="dialog" aria-modal="true" aria-labelledby="kTitle">
   <div class="card keep">
     <h3 class="px" id="kTitle">Tu gardes ton dessin ?</h3>
