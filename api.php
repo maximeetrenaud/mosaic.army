@@ -54,6 +54,8 @@ function admin_check(): void {
 
 try {
     $r = trim((string) ($_GET['r'] ?? ''), '/');
+    // filet de sécurité : si le serveur a appelé api.php sans passer par la réécriture (/api/state → api.php), on lit la route dans l'adresse
+    if ($r === '' && preg_match('#/api(?:\.php)?/([^?]*)#', (string) ($_SERVER['REQUEST_URI'] ?? ''), $mm)) $r = trim(rawurldecode($mm[1]), '/');
     $ip = client_ip();
     if (mt_rand(1, 50) === 1) cleanup();
 

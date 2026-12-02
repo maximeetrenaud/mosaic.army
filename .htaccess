@@ -1,5 +1,5 @@
 # Mosaic Army — règles Apache (hébergement web OVH)
-Options -Indexes
+Options -Indexes -MultiViews
 DirectoryIndex index.html
 AddDefaultCharset utf-8
 
