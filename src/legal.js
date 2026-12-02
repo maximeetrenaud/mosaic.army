@@ -6,7 +6,7 @@
   const FR = {
     mentions: { title: "Mentions légales", html: `
 <h3>Éditrice du site</h3>
-<p>{site} est édité par <b>{name}</b>, {status}.<br>Adresse : {address}<br>SIRET : {siret}<br>Contact : {email}</p>
+<p>{site} est édité par <b>{name}</b>, {status}.<br>Adresse : {address}<br>SIRET : {siret}{vatno}<br>Contact : {email}</p>
 <p>Directrice de la publication : {name}.</p>
 <h3>Hébergement</h3>
 <p>OVH SAS — 2 rue Kellermann, 59100 Roubaix, France — www.ovhcloud.com</p>
@@ -61,7 +61,7 @@
   const EN = {
     mentions: { title: "Legal notice", html: `
 <h3>Publisher</h3>
-<p>{site} is published by <b>{name}</b>, {status}.<br>Address: {address}<br>SIRET: {siret}<br>Contact: {email}</p>
+<p>{site} is published by <b>{name}</b>, {status}.<br>Address: {address}<br>SIRET: {siret}{vatno}<br>Contact: {email}</p>
 <p>Publication director: {name}.</p>
 <h3>Hosting</h3>
 <p>OVH SAS — 2 rue Kellermann, 59100 Roubaix, France — www.ovhcloud.com</p>

@@ -52,6 +52,7 @@ return [
         'siret' => '',
         'email' => '',         // adresse de contact affichée
         'mediator' => '',      // médiateur de la consommation : nom + site web (obligatoire pour vendre aux particuliers)
+        'vat_number' => '',           // n° de TVA intracommunautaire (facultatif), ex. FR12345678901
         'vat_exempt' => true,  // true = « TVA non applicable, art. 293 B du CGI » (franchise en base de TVA)
     ],
 

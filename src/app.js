@@ -1075,6 +1075,7 @@
       price: euros(1), next: nextPrice(),
       status: L.status ? (en && /micro-entreprise|entrepreneur individuel/i.test(L.status) ? "sole trader (French micro-enterprise)" : L.status) : (en ? "sole trader (French micro-enterprise)" : "entrepreneur individuel (micro-entreprise)"),
       vat: L.vatExempt === false ? (en ? "VAT included" : "TVA incluse") : (en ? "VAT not applicable, article 293 B of the French Tax Code" : "TVA non applicable, article 293 B du CGI"),
+      vatno: L.vatNumber ? (en ? " · VAT number: " : " · N° de TVA intracommunautaire : ") + L.vatNumber : "\u200b",
     });
   }
   function renderLegal(){

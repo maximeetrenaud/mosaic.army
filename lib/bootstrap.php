@@ -56,6 +56,7 @@ function legal_info(): array {
     $out = [];
     foreach (['name', 'status', 'address', 'siret', 'email', 'mediator'] as $k) { $v = trim((string) cfg("legal.$k", '')); if ($v !== '') $out[$k] = mb_substr($v, 0, 300); }
     $out['vatExempt'] = (bool) cfg('legal.vat_exempt', true);
+    $vn = trim((string) cfg('legal.vat_number', '')); if ($vn !== '') $out['vatNumber'] = mb_substr($vn, 0, 40);
     $out['chain'] = str_starts_with(nft_chain(), 'solana') ? 'Solana' : (str_starts_with(nft_chain(), 'base') ? 'Base' : 'Polygon');
     return $out;
 }
