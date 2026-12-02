@@ -46,9 +46,9 @@
     for (let k = 0; k < 8; k++) {
       const t = 2 * Math.PI * k / 8;
       const out = new Uint8Array(N);
-      // hauteur du bassin calculée pour que le pied le plus bas touche le sol (y = 85)
+      // hauteur du bassin calculée pour que le pied le plus bas touche le sol (y = 87)
       const ankleDy = p => { const th = 26 * Math.sin(p) * deg, flex = (4 + 48 * Math.pow(Math.max(0, Math.cos(p)), 1.5)) * deg; return 13 * Math.cos(th) + 13 * Math.cos(th - flex); };
-      const hx = 26, hy = Math.round(85 - 3 - Math.max(ankleDy(t), ankleDy(t + Math.PI)));
+      const hx = 26, hy = Math.round(87 - 3 - Math.max(ankleDy(t), ankleDy(t + Math.PI)));
       // un calque = une pièce du robot ; on les empile de l'arrière vers l'avant
       function layer(draw) {
         const f = new Uint8Array(N), det = new Uint8Array(N);
@@ -100,7 +100,7 @@
         rect(hx - 1, hy - 47, hx + 1, hy - 46);
       });
       arm(t + Math.PI); leg(t + Math.PI); body(); leg(t); arm(t);
-      for (let x = 6; x <= 48; x++) out[86 * W + x] = 1;            // sol
+      for (let x = 0; x < W; x++) out[88 * W + x] = 1;              // sol, sur toute la largeur
       poses.push(out);
     }
     return poses;
