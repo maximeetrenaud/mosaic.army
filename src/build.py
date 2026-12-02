@@ -31,6 +31,7 @@ EN_META = {
     '<meta property="og:title" content="mosaic.army — l\'œuvre qui ne sera jamais finie">': '<meta property="og:title" content="mosaic.army — the artwork that will never be finished">',
     '<meta property="og:description" content="mosaic.army est une œuvre d\'art interactive et collective. Un personnage marche, et chacun de ses pas est dessiné par une personne différente.">': '<meta property="og:description" content="mosaic.army is an interactive, collective artwork. A character walks, and each of its steps is drawn by a different person.">',
     '<meta property="og:image" content="https://mosaic.army/og.png">': '<meta property="og:image" content="https://mosaic.army/og-en.png">',
+    '<meta property="og:image:secure_url" content="https://mosaic.army/og.png">': '<meta property="og:image:secure_url" content="https://mosaic.army/og-en.png">',
     '<meta name="twitter:image" content="https://mosaic.army/og.png">': '<meta name="twitter:image" content="https://mosaic.army/og-en.png">',
     '<meta property="og:image:alt" content="Le robot de mosaic.army qui marche, en pixel art">': '<meta property="og:image:alt" content="The mosaic.army robot walking, in pixel art">',
     '<meta property="og:locale" content="fr_FR">': '<meta property="og:locale" content="en_GB">',
