@@ -884,7 +884,8 @@
       : sh.choice === "img" ? t("Une image verticale 1080 × 1920, au format story.")
       : t("Une vidéo verticale 1080 × 1920, au format story. Sa préparation prend environ {s} secondes.", { s: secs });
   }
-  const canShareFiles = () => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File([""], "a.mp4", { type: "video/mp4" })] })); } catch(e){ return false; } };
+  // feuille de partage : seulement sur téléphone / tablette ; sur ordinateur, on télécharge directement
+  const canShareFiles = () => { try { return !!(window.matchMedia && matchMedia("(hover: none) and (pointer: coarse)").matches && navigator.canShare && navigator.canShare({ files: [new File([""], "a.mp4", { type: "video/mp4" })] })); } catch(e){ return false; } };
   async function makeShare(){
     const S = sh; if (!S) return;
     const btn = $("shMake"), prog = $("shProg");

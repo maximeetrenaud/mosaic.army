@@ -60,7 +60,9 @@
     async report(id){ const r = await api("/api/report", { frameId: id }); if (r.hidden) setTimeout(pollState, 300); return r; },
     async saveFile(blob, filename, title, text){
       const file = new File([blob], filename, { type: blob.type });
-      if (navigator.canShare && navigator.canShare({ files: [file] })){
+      // la feuille de partage seulement sur téléphone / tablette (sur ordinateur, elle ne propose pas d'enregistrer) : ailleurs, téléchargement
+      const touch = window.matchMedia && matchMedia("(hover: none) and (pointer: coarse)").matches;
+      if (touch && navigator.canShare && navigator.canShare({ files: [file] })){
         try { await navigator.share(Object.assign({ files: [file], title }, text ? { text } : {})); return; } catch(e){ if (e.name === "AbortError") return; }
       }
       const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: filename });

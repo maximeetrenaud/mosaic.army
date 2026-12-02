@@ -362,6 +362,15 @@
   .tool .lgS{display:none}
   @media (max-width:900px){ .tool .lgL{display:none} .tool .lgS{display:inline} .tool{min-width:48px} .tool kbd{display:none} }
   @media (hover:none) and (pointer:coarse){ .tool kbd{display:none} }
+  /* téléphone : le bandeau sous l'animation garde toujours la même hauteur (sinon la zone blanche « respire » d'un pas à l'autre) */
+  @media (max-width:640px){
+    .hud{flex-wrap:nowrap;flex-direction:column;align-items:stretch;gap:8px}
+    .hud #status{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.4em;line-height:1.4em}
+    .hud .ctrl{flex-wrap:nowrap;justify-content:space-between;gap:4px}
+    .hud .ctrl .chip{padding-left:8px;padding-right:8px;white-space:nowrap}
+    #playBtn{min-width:5.4em}
+    .counters{min-height:2.9em;line-height:1.45em}
+  }
 
 </style>
 </head>
@@ -1182,7 +1191,9 @@
     async report(id){ const r = await api("/api/report", { frameId: id }); if (r.hidden) setTimeout(pollState, 300); return r; },
     async saveFile(blob, filename, title, text){
       const file = new File([blob], filename, { type: blob.type });
-      if (navigator.canShare && navigator.canShare({ files: [file] })){
+      // la feuille de partage seulement sur téléphone / tablette (sur ordinateur, elle ne propose pas d'enregistrer) : ailleurs, téléchargement
+      const touch = window.matchMedia && matchMedia("(hover: none) and (pointer: coarse)").matches;
+      if (touch && navigator.canShare && navigator.canShare({ files: [file] })){
         try { await navigator.share(Object.assign({ files: [file], title }, text ? { text } : {})); return; } catch(e){ if (e.name === "AbortError") return; }
       }
       const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: filename });
@@ -2083,7 +2094,8 @@
       : sh.choice === "img" ? t("Une image verticale 1080 × 1920, au format story.")
       : t("Une vidéo verticale 1080 × 1920, au format story. Sa préparation prend environ {s} secondes.", { s: secs });
   }
-  const canShareFiles = () => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File([""], "a.mp4", { type: "video/mp4" })] })); } catch(e){ return false; } };
+  // feuille de partage : seulement sur téléphone / tablette ; sur ordinateur, on télécharge directement
+  const canShareFiles = () => { try { return !!(window.matchMedia && matchMedia("(hover: none) and (pointer: coarse)").matches && navigator.canShare && navigator.canShare({ files: [new File([""], "a.mp4", { type: "video/mp4" })] })); } catch(e){ return false; } };
   async function makeShare(){
     const S = sh; if (!S) return;
     const btn = $("shMake"), prog = $("shProg");
