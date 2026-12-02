@@ -854,47 +854,53 @@
   function shChoices(){
     return sh.kind === "walk"
       ? [["img", t("image")], ["10", t("vidéo 10 s")], ["20", t("vidéo 20 s")], ["30", t("vidéo 30 s")]]
-      : [["img", t("image")], ["vid", t("vidéo")]];
+      : myFrames().length > 1 ? [["img", t("image")], ["vid", t("vidéo")]] : [["img", t("image")]];
   }
-  function openShare(kind, slot){
+  function openShare(kind, slot, choice){
     setPlaying(false); closeFullPv();
     if (kind === "mine" && !myFrames().length){ toast(t("Dessine d'abord ton pas.")); return; }
-    sh = { kind, slot, choice: kind === "walk" ? "10" : (myFrames().length > 1 ? "vid" : "img"), blob: null };
-    $("shTitle").textContent = kind === "walk" ? t("Partager ce moment de la marche") : t("Partager ma série");
+    sh = { kind, slot, choice: choice || (kind === "walk" ? "10" : (myFrames().length > 1 ? "vid" : "img")), blob: null };
+    $("shTitle").textContent = kind === "walk" ? t("Partager ce moment de la marche") : (myFrames().length > 1 ? t("Partager ma série") : t("Partager mon dessin"));
     $("shSub").textContent = kind === "walk" ? t("À partir du pas n°{s}. Une image de ce pas, ou une vidéo de la marche telle qu'elle défile.", { s: nf(slot) })
                                            : t("Ton dessin, même sans l'avoir publié : la marche est aussi un bac à sable.");
     renderShare(); $("shareModal").classList.add("open");
   }
   function renderShare(){
     const box = $("shChoices"); box.innerHTML = "";
-    for (const [k, label] of shChoices()){
+    const choices = shChoices(); box.classList.toggle("hidden", choices.length < 2);
+    for (const [k, label] of choices){
       const b = el("button",{textContent:label, className: k === sh.choice ? "on" : ""});
-      b.disabled = sh.kind === "mine" && k === "vid" && myFrames().length < 2;
-      b.onclick = () => { sh.choice = k; sh.blob = null; renderShare(); };
+      b.onclick = () => { if (sh.busy) return; sh.choice = k; sh.blob = null; renderShare(); };
       box.append(b);
     }
     const img = sh.kind === "walk" ? slotImage(sh.slot) : pxImage(!isEmpty(px) ? px : myFrames().slice(-1)[0]);
     $("shCanvas").getContext("2d").putImageData(img, 0, 0);
-    $("shMake").textContent = sh.choice === "img" ? t("Créer l'image") : t("Créer la vidéo");
+    const secs = sh.choice === "img" ? 0 : sh.kind === "walk" ? +sh.choice : Math.max(2, Math.ceil(myFrames().length / FPS * 3));
+    if (!sh.busy) $("shMake").textContent = sh.choice === "img" ? t("⤓ Enregistrer l'image") : t("⤓ Enregistrer la vidéo");
+    // sur téléphone, la feuille de partage demande un nouveau geste une fois le fichier prêt
     $("shMake").classList.toggle("hidden", !!sh.blob); $("shGo").classList.toggle("hidden", !sh.blob);
-    $("shGo").textContent = canShareFiles() ? t("Partager (Instagram, TikTok, Facebook…)") : t("Enregistrer le fichier");
-    $("shHint").textContent = sh.blob ? (canShareFiles() ? t("Choisis l'application dans la liste qui s'ouvre.") : t("Pour Instagram ou TikTok : envoie le fichier sur ton téléphone, puis publie-le depuis l'application. Facebook accepte aussi le lien du site."))
-                                      : (sh.choice === "img" ? t("Une image 1080 × 1920, au format story.") : t("Vertical 1080 × 1920, à 8 images par seconde. La création prend le temps de la vidéo."));
+    $("shGo").textContent = sh.choice === "img" ? t("⤓ Enregistrer l'image") : t("⤓ Enregistrer la vidéo");
+    $("shHint").textContent = sh.blob ? t("Dans la liste qui s'ouvre, choisis « Enregistrer » pour la garder dans tes photos, ou directement Instagram, TikTok…")
+      : sh.choice === "img" ? t("Une image verticale 1080 × 1920, au format story.")
+      : t("Une vidéo verticale 1080 × 1920, au format story. Sa préparation prend environ {s} secondes.", { s: secs });
   }
   const canShareFiles = () => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File([""], "a.mp4", { type: "video/mp4" })] })); } catch(e){ return false; } };
   async function makeShare(){
+    const S = sh; if (!S) return;
     const btn = $("shMake"), prog = $("shProg");
+    if (S.busy) return; S.busy = true;
     btn.disabled = true; prog.classList.remove("hidden"); prog.firstChild.style.width = "0";
+    if (S.choice !== "img") btn.textContent = t("Préparation de la vidéo…");
     try {
       try { await document.fonts.load("40px Silkscreen"); } catch(e){}
-      if (sh.kind === "walk"){
-        const s0 = sh.slot;
-        if (sh.choice === "img"){
+      if (S.kind === "walk"){
+        const s0 = S.slot;
+        if (S.choice === "img"){
           await ensureRange(s0, s0);
           const f = frameAt(s0), cap = f ? t("pas n°{s} · par {name}", { s: s0, name: f.name || anon() }) : t("pas n°{s}", { s: s0 });
-          sh.blob = await new Promise(r => bigFrame(slotImage(s0), cap).toBlob(r, "image/png")); sh.name = `mosaic.army-pas-${s0}.png`;
+          S.blob = await new Promise(r => bigFrame(slotImage(s0), cap).toBlob(r, "image/png")); S.name = `mosaic.army-pas-${s0}.png`;
         } else {
-          const count = (+sh.choice) * FPS, slots = [];
+          const count = (+S.choice) * FPS, slots = [];
           for (let k = 0; k < count; k++) slots.push(((s0 - 1 + k) % maxSlot) + 1);
           btn.textContent = t("Chargement des pas…");
           const end = s0 + Math.min(count, maxSlot) - 1;
@@ -902,21 +908,25 @@
           btn.textContent = t("Création de la vidéo…");
           const last = slots[slots.length - 1];
           const { blob, ext } = await recordVideo(slots.map(slotImage), t("pas {a} à {b}", { a: nf(s0), b: nf(last) }), r => prog.firstChild.style.width = Math.round(100 * r) + "%", 1);
-          sh.blob = blob; sh.name = `mosaic.army-${s0}-${last}.${ext}`;
+          S.blob = blob; S.name = `mosaic.army-${s0}-${last}.${ext}`;
         }
       } else {
         const frames = myFrames();
-        if (sh.choice === "img"){
-          sh.blob = await new Promise(r => bigFrame(pxImage(!isEmpty(px) ? px : frames.slice(-1)[0]), "").toBlob(r, "image/png"));
-          sh.name = "mosaic.army-mon-pas.png";
+        if (S.choice === "img"){
+          S.blob = await new Promise(r => bigFrame(pxImage(!isEmpty(px) ? px : frames.slice(-1)[0]), "").toBlob(r, "image/png"));
+          S.name = "mosaic.army-mon-pas.png";
         } else {
           btn.textContent = t("Création de la vidéo…");
           const { blob, ext } = await recordVideo(frames.map(pxImage), "", r => prog.firstChild.style.width = Math.round(100 * r) + "%");
-          sh.blob = blob; sh.name = `mosaic.army-ma-serie.${ext}`;
+          S.blob = blob; S.name = `mosaic.army-ma-serie.${ext}`;
         }
       }
     } catch(e){ toast(t("La vidéo n'a pas pu être créée : {e}", { e: e.message || e })); }
-    finally { btn.disabled = false; prog.classList.add("hidden"); if ($("shareModal").classList.contains("open")) renderShare(); }
+    finally { S.busy = false; btn.disabled = false; prog.classList.add("hidden"); }
+    if (sh !== S || !$("shareModal").classList.contains("open")) return;
+    // ordinateur : le fichier part tout de suite dans les téléchargements ; téléphone : un bouton ouvre la feuille de partage
+    if (S.blob && !canShareFiles()){ await sendShare(); toast(t("C'est enregistré dans tes téléchargements."), 4000); S.blob = null; }
+    renderShare();
   }
   async function sendShare(){
     if (!sh || !sh.blob) return;
@@ -928,9 +938,7 @@
   function closeShare(){ $("shareModal").classList.remove("open"); sh = null; }
   $("shMake").onclick = makeShare; $("shGo").onclick = sendShare; $("shClose").onclick = closeShare;
   $("shareModal").addEventListener("click", e => { if (e.target.id === "shareModal") closeShare(); });
-  const shareLink = () => sh && sh.kind === "walk" ? B.permalink(sh.slot) : siteUrl();
-  $("shFb").onclick = () => window.open("https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(shareLink()), "_blank", "noopener,width=640,height=560");
-  $("shCopy").onclick = async () => { const u = shareLink(); try { await navigator.clipboard.writeText(u); toast(t("Lien copié : {u}", { u })); } catch(e){ $("shHint").textContent = u; } };
+
   $("shareBtn").onclick = () => { if (maxSlot) openShare("walk", idx + 1); };
   $("fVideo").onclick = () => { const s = ficheSlot; closeFiche(); openShare("walk", s); };
   $("pvVideoBtn").onclick = () => openShare("mine");
@@ -1102,7 +1110,7 @@
   const fr = $("frise"), fctx = fr.getContext("2d");
   const dpr = () => Math.min(2, window.devicePixelRatio || 1);
   const FR_LABEL = 30, FR_SPEED = 0.7;                       // hauteur de la légende (px css) · vitesse (pas par seconde)
-  let frPos = 0, frVisible = false, frHover = 0, frAuto = true, frPausedUntil = 0, frLast = performance.now(), frUserPaused = false;
+  let frSel = 0, frPos = 0, frVisible = false, frHover = 0, frAuto = true, frPausedUntil = 0, frLast = performance.now(), frUserPaused = false;
   const frTiles = () => (maxSlot || 8) + 1;                   // les pas (ou 8 robots si la marche est vide) + « ton pas ici »
   function frGeom(){
     const r = fr.getBoundingClientRect(), d = dpr(), w = Math.round(r.width * d), h = Math.round(r.height * d);
@@ -1141,6 +1149,7 @@
       if (frHover === slot && live){ fctx.fillStyle = "rgba(255,255,255,.12)"; fctx.fillRect(x, 0, xw, th); }
       fctx.fillStyle = "rgba(20,17,26,.12)"; fctx.fillRect(x, 0, Math.max(1, d), th * .82);   // fine séparation entre deux pas
       if (live && slot === idx + 1){ fctx.strokeStyle = "#ffc825"; fctx.lineWidth = 3 * d; fctx.strokeRect(x + 1.5 * d, 1.5 * d, xw - 3 * d, th - 3 * d); }
+      if (live && slot === frSel){ fctx.strokeStyle = "#ea323c"; fctx.lineWidth = 4 * d; fctx.strokeRect(x + 2 * d, 2 * d, xw - 4 * d, th - 4 * d); }
       // légende sous le dessin : numéro et auteur
       const f = live ? frameAt(slot) : null;
       fctx.textAlign = "left"; fctx.save(); fctx.beginPath(); fctx.rect(x, th, xw - 4 * d, FR_LABEL * d); fctx.clip();
@@ -1159,6 +1168,7 @@
       info.textContent = f ? t("pas n°{s} · par {name} — clique pour ouvrir sa fiche", { s: nf(frHover), name: f.name || anon() })
                            : f === null ? t("pas n°{s} · en attente d'un dessin", { s: nf(frHover) }) : t("pas n°{s}", { s: nf(frHover) }); }
     else info.textContent = t("{n} pas · fais glisser pour remonter le temps", { n: nf(maxSlot) });
+    if (!frSel || frameAt(frSel) !== undefined) frSelInfo();
   }
   function frGoto(pos, smooth){
     const g = frGeom(), target = Math.min(frMax(g), Math.max(0, pos));
@@ -1171,7 +1181,7 @@
   function frTick(now){
     const dt = Math.min(0.1, (now - frLast) / 1000); frLast = now;
     if (frVisible && !document.hidden){
-      if (frAuto && !frUserPaused && !frDrag && !frHover && now > frPausedUntil){
+      if (frAuto && !frUserPaused && !frSel && !frDrag && !frHover && now > frPausedUntil){
         const g = frGeom();
         if (frPos >= frMax(g) - 0.01){ frPausedUntil = now + 3500; frPos = 0; }   // au bout : petite pause, puis on repart du début
         else frPos += FR_SPEED * dt;
@@ -1200,8 +1210,24 @@
     const tap = frDrag.moved < 6; frDrag = null;
     if (tap && e.type === "pointerup"){ const i = frTileAt(e.clientX); if (i < 0) return;
       if (frIsGhost(i)) $("dessiner").scrollIntoView({ behavior: "smooth", block: "start" });
-      else if (maxSlot) openFiche(i + 1); }
+      else if (maxSlot) frSelect(frSel === i + 1 ? 0 : i + 1); }
   };
+  function frSelect(slot){
+    frSel = slot; $("frBtns").classList.toggle("hidden", !slot); frSelInfo(); drawFrise();
+  }
+  function frSelInfo(){
+    const tx = $("frSelTxt"); tx.textContent = "";
+    if (!maxSlot) return;
+    if (!frSel){ tx.append(t("Clique sur un pas pour l'enregistrer en image, ou en vidéo de 10, 20 ou 30 secondes à partir de lui.")); return; }
+    const f = frameAt(frSel);
+    tx.append(el("b",{textContent: t("Pas n°{s}", { s: nf(frSel) })}), f ? " · " + t("par {name}", { name: f.name || anon() }) + (f.c ? " " + flag(f.c) : "") : f === null ? " · " + t("en attente d'un dessin") : "");
+  }
+  $("frBtns").addEventListener("click", e => {
+    const b = e.target.closest("[data-frx]"); if (!b || !frSel) return;
+    const k = b.dataset.frx;
+    if (k === "fiche"){ openFiche(frSel); return; }
+    openShare("walk", frSel, k); makeShare();
+  });
   fr.addEventListener("pointerup", frEnd); fr.addEventListener("pointercancel", frEnd);
   fr.addEventListener("pointerleave", () => { if (frHover){ frHover = 0; drawFrise(); } });
   fr.addEventListener("wheel", e => { const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0; if (!dx) return;

@@ -168,10 +168,20 @@
 
 <section class="block" id="mosaique">
   <h2 class="px" data-i18n="mv.h">La marche entière</h2>
-  <p class="note" data-i18n="mv.p">Tous les pas, les uns à la suite des autres, du tout premier au dernier. Fais glisser la frise pour remonter le temps, clique sur un pas pour voir qui l'a dessiné. Le pas encadré en jaune est celui qui joue en haut de la page.</p>
+  <p class="note" data-i18n="mv.p">Tous les pas, les uns à la suite des autres, du tout premier au dernier. Fais glisser la frise pour remonter le temps, clique sur un pas pour l'enregistrer en image ou en vidéo. Le pas encadré en jaune est celui qui joue en haut de la page.</p>
   <div class="mvTools"><button class="chip" id="frStart"><span data-i18n="fr.start">⇤ le début</span></button><button class="chip" id="frPrev" aria-label="Reculer" data-i18n-title="fr.prev" title="Reculer">◀</button><button class="chip" id="frPlay" aria-label="Pause"><span>❚❚</span></button><button class="chip" id="frNext" aria-label="Avancer" data-i18n-title="fr.next" title="Avancer">▶</button><button class="chip" id="mvNow"><span data-i18n="mv.now">aller au pas en cours</span></button><button class="chip" id="frEnd"><span data-i18n="fr.end">les derniers ⇥</span></button></div>
   <canvas id="frise" class="frise" aria-label="Frise de toute la marche"></canvas>
   <input type="range" id="frRange" class="frRange" min="1" max="1" value="1" aria-label="Position dans la frise">
+  <div class="frAct" id="frAct">
+    <span id="frSelTxt" class="frSelTxt"></span>
+    <span class="frBtns hidden" id="frBtns">
+      <button class="chip" data-frx="img"><span data-i18n="fr.img">⤓ image</span></button>
+      <button class="chip" data-frx="10">⤓ 10 s</button>
+      <button class="chip" data-frx="20">⤓ 20 s</button>
+      <button class="chip" data-frx="30">⤓ 30 s</button>
+      <button class="chip" data-frx="fiche"><span data-i18n="fr.fiche">voir la fiche</span></button>
+    </span>
+  </div>
   <p class="note" id="mvInfo" style="margin-top:8px"></p>
 </section>
 
@@ -314,8 +324,6 @@
       </div>
     </div>
     <div class="btnRow">
-      <button class="ghostbtn" id="shFb">Facebook</button>
-      <button class="ghostbtn" id="shCopy" data-i18n="f.copy">copier le lien</button>
       <button class="ghostbtn" id="shClose" data-i18n="f.close">Fermer</button>
     </div>
   </div>
