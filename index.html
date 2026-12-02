@@ -247,10 +247,11 @@
   .countries .n{color:var(--muted);white-space:nowrap;min-width:92px;text-align:right}
   @media (max-width:560px){ .countries li{grid-template-columns:22px 28px 1fr auto} .countries .bar{display:none} }
 
-  /* ---------- éditeur : outils et réglages collés au dessin, alignés sur sa hauteur ---------- */
+  /* ---------- éditeur : outils | dessin | palette en hauteur, tous à la hauteur du dessin ; le reste dans une bande en dessous ---------- */
   @media (min-width:901px){
     main#dessiner{width:fit-content;max-width:100%}
-    .workspace{--edH:clamp(440px, calc(100vh - 150px), 860px);display:flex;justify-content:center;align-items:flex-start;gap:14px}
+    main#dessiner .intro{width:0;min-width:100%;box-sizing:border-box}
+    .workspace{--edH:clamp(480px, calc(100vh - 150px), 860px);--sw:calc((var(--edH) - 300px) / 13);display:flex;justify-content:center;align-items:flex-start;gap:14px}
     .tools{flex:0 0 64px;height:calc(var(--edH) + 4px);gap:4px;justify-content:space-between}
     .tool{width:64px;height:auto;flex:1 1 0;min-height:34px;max-height:56px;font-size:10px}
     .tool svg{width:18px;height:18px}
@@ -260,21 +261,21 @@
     .edCol{flex:0 0 auto}
     .canvasWrap{width:calc(var(--edH) * 9 / 16 + 4px);margin:0}
     .legend{max-width:calc(var(--edH) * 9 / 16);gap:4px 12px;font-size:11px}
-    .side{display:flex;flex-direction:row;gap:16px;min-height:calc(var(--edH) + 4px);align-items:stretch}
-    .sideA,.sideB{width:236px;display:flex;flex-direction:column;gap:16px}
-    .sideB .payBox{margin-top:auto}
-    .pal{grid-template-columns:repeat(13,1fr);gap:2px}
+    .side{display:block;height:calc(var(--edH) + 4px)}
+    .sideA{width:max(118px, calc(var(--sw) * 5 + 8px));height:100%;gap:14px}
+    .pal{grid-template-columns:repeat(5,1fr);gap:2px}
     .sw{border-width:1px}
+    .sideA .curcol{margin-top:6px}
+    .sideA > div:last-child{margin-top:auto}
+    /* bande sous le dessin : réservation + signature | aperçu + série | paiement */
+    .belowEd{width:0;min-width:100%;box-sizing:border-box;display:grid;grid-template-columns:1fr 1fr 1fr;gap:22px;margin-top:22px;padding-top:20px;border-top:1px solid var(--line);align-items:start}
+    .bCol{display:flex;flex-direction:column;gap:14px;min-width:0}
+    .bPay{align-self:stretch;justify-content:flex-end}
     .batch{grid-template-columns:repeat(6,1fr);gap:4px}
     .pv{align-items:center}
-    #pvCanvas{width:64px}
+    #pvCanvas{width:56px}
   }
-  /* écrans moyens : les réglages passent sur une seule colonne */
-  @media (min-width:901px) and (max-width:1120px){
-    .side{flex-direction:column;gap:16px;width:250px}
-    .sideA,.sideB{width:auto}
-    .sideB .payBox{margin-top:0}
-  }
+  @media (max-width:900px){ .belowEd{display:flex;flex-direction:column;gap:16px;margin-top:16px} .bCol{display:flex;flex-direction:column;gap:16px} }
   .sideA,.sideB{display:flex;flex-direction:column;gap:16px}
   @media (max-width:900px){ .pal{grid-template-columns:repeat(13,1fr)} .sw{border-width:1px} .side{gap:16px} }
 
@@ -292,6 +293,10 @@
   .cgvBox{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:12px;line-height:1.5;color:var(--muted);cursor:pointer}
   .cgvBox input{margin-top:2px;accent-color:var(--red);flex:0 0 auto}
   .cgvBox a{color:var(--paper)}
+  .belowEd h3{margin:0 0 8px;font-size:12px;color:var(--muted);font-weight:400;text-transform:uppercase;letter-spacing:.08em;font-family:inherit}
+  /* écrans peu hauts (ordinateurs portables) : palette sur 7 colonnes pour tenir dans la hauteur du dessin */
+  @media (min-width:901px) and (max-height:820px){ .sideA{width:172px} .pal{grid-template-columns:repeat(7,1fr)} }
+  .belowEd .pay{white-space:normal;line-height:1.35}
 
 </style>
 </head>
@@ -403,16 +408,22 @@
           <label class="toggle" style="margin-top:6px"><input type="checkbox" id="grid" checked> <span data-i18n="grid.l">grille</span> <span class="note">(#)</span></label>
         </div>
       </div>
-      <div class="sideB">
+    </div>
+  </div>
+
+  <div class="belowEd">
+    <div class="bCol">
         <div class="resv" id="resv"></div>
+        <div class="field">
+          <h3 data-i18n="h.sig">Signature</h3>
+          <input id="sig" maxlength="24" placeholder="ton nom ou pseudo" data-i18n-ph="sig.ph">
+        </div>
+    </div>
+    <div class="bCol">
         <div>
           <h3 data-i18n="h.pv">Aperçu du mouvement</h3>
           <div class="pv"><canvas id="pvCanvas" width="54" height="96"></canvas>
             <div><button class="ghostbtn" id="pvBtn">▶ jouer</button><p class="note" style="margin:6px 0 0" data-i18n="pv.n">les 7 pas d'avant, puis les tiens</p></div></div>
-        </div>
-        <div class="field">
-          <h3 data-i18n="h.sig">Signature</h3>
-          <input id="sig" maxlength="24" placeholder="ton nom ou pseudo" data-i18n-ph="sig.ph">
         </div>
         <div>
           <h3><span data-i18n="h.series">Ta série</span> <span id="batchCount"></span></h3>
@@ -421,12 +432,12 @@
           <div class="free hidden" id="freeNote"></div>
           <p class="note" id="seriesNote" style="margin:6px 0 0" data-i18n="series.n">Enchaîne plusieurs pas et paie tout en une fois. Dès 3 pas, le mode libre se débloque.</p>
         </div>
+    </div>
+    <div class="bCol bPay">
         <div class="payBox">
           <button class="pay" id="payBtn">Ajouter mon pas · 2 €</button>
           <p class="note" id="payNote" style="margin:8px 0 0" data-i18n="pay.n">Tes pas prennent la place réservée dans la boucle, après le paiement.</p>
-        </div>
       </div>
-    </div>
   </div>
 </main>
 
