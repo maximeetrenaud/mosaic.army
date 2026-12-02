@@ -1,6 +1,6 @@
 # Mosaic Army
 
-Une œuvre d'art interactive qui ne sera jamais finie : un robot marche, et chacun de ses pas est dessiné en pixel art par une personne différente. Chaque pas coûte 1 € et devient le NFT de son auteur, envoyé par e-mail.
+Une œuvre d'art interactive qui ne sera jamais finie : un robot marche, et chacun de ses pas est dessiné en pixel art par une personne différente. Chaque pas coûte 2 € et devient le NFT de son auteur, envoyé par e-mail.
 
 Cette version est faite pour un **hébergement web classique OVH** (offre Perso ou Pro) : PHP + MySQL, aucun serveur à gérer.
 

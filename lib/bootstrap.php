@@ -34,7 +34,7 @@ function client_ip(): string {
     if (cfg('trust_proxy') && !empty($_SERVER['HTTP_X_FORWARDED_FOR'])) return trim(explode(',', $_SERVER['HTTP_X_FORWARDED_FOR'])[0]);
     return $_SERVER['REMOTE_ADDR'] ?? '?';
 }
-function price_cents(): int { return max(50, (int) cfg('price_cents', 100)); }
+function price_cents(): int { return max(50, (int) cfg('price_cents', 200)); }
 function max_series(): int { return min(24, max(1, (int) cfg('max_series', 12))); }
 function payment_mode(): string {
     if (cfg('payment_mode') === 'mock') return 'mock';

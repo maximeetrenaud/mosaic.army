@@ -266,7 +266,7 @@
         <div data-i18n="empty.s">Dessine le premier pas</div>
       </div>
     </div>
-    <a class="cta" href="#dessiner">Contribute<i></i></a>
+    <a class="cta" href="#dessiner"><span data-i18n="cta">Contribuer</span><i></i></a>
   </div>
   <div class="hud">
     <div id="status" title="Ouvrir la fiche de ce pas" data-i18n-title="status.title">Chargement de la marche…</div>
@@ -373,7 +373,7 @@
         <p class="note" id="seriesNote" style="margin:6px 0 0" data-i18n="series.n">Enchaîne plusieurs pas et paie tout en une fois. Dès 3 pas, le mode libre se débloque.</p>
       </div>
       <div>
-        <button class="pay" id="payBtn">Ajouter mon pas · 1 €</button>
+        <button class="pay" id="payBtn">Ajouter mon pas · 2 €</button>
         <p class="note" id="payNote" style="margin:8px 0 0" data-i18n="pay.n">Tes pas prennent la place réservée dans la boucle, après le paiement.</p>
       </div>
     </div>
@@ -415,7 +415,7 @@
         <li>Huit personnes peuvent dessiner en même temps. Si la marche est pleine, tu attends ton tour dans la file — tu peux t'entraîner en attendant.</li>
         <li>Une case abandonnée montre le robot jusqu'à ce que quelqu'un la reprenne : la marche ne s'arrête jamais.</li>
         <li>Enchaîne plusieurs pas si tu veux. À partir de 3, prends le contrôle : fais danser, sauter, tomber le personnage — seule règle, ton dernier pas revient à la pose du guide pour ne pas briser la chaîne.</li>
-        <li>Chaque pas coûte <span class="unitPrice">1 €</span> et devient ton NFT, envoyé à ton adresse e-mail.</li>
+        <li>Chaque pas coûte <span class="unitPrice">2 €</span> et devient ton NFT, envoyé à ton adresse e-mail.</li>
       </ul>
       <h3 class="px" data-i18n="about.h3">À qui appartient-elle ?</h3>
       <p data-i18n="about.p3">Chaque frame est un NFT, qui appartient à la personne qui l'a dessinée. L'œuvre appartient donc à tous ses créateurs à la fois, et à aucun en particulier. Pour la posséder en entier, il faudrait racheter chacun de ses pas, un par un, à chacun de ses auteurs — et pendant ce temps, d'autres pas viendraient s'ajouter. Posséder une œuvre, est-ce en détenir chaque morceau, ou en faire partie ?</p>
@@ -480,7 +480,7 @@
       <canvas id="prev" width="54" height="96"></canvas>
       <div id="lastWrap" class="hidden"><canvas id="lastCheck" width="54" height="96"></canvas><div class="lastLbl" id="lastLbl"></div></div>
     </div>
-    <div class="price"><span><span id="mNum">Frame n°1</span> · <span data-i18n="m.signed">signée</span> <b id="mSig">anonyme</b></span><span class="px" id="mPrice">1 €</span></div>
+    <div class="price"><span><span id="mNum">Frame n°1</span> · <span data-i18n="m.signed">signée</span> <b id="mSig">anonyme</b></span><span class="px" id="mPrice">2 €</span></div>
     <div class="field" id="emailField"><input id="email" type="email" placeholder="ton e-mail, pour recevoir ton NFT" data-i18n-ph="email.ph" autocomplete="email" aria-describedby="emailNote">
       <p class="note" id="emailNote" style="margin:6px 0 0" data-i18n="email.n">Ton NFT est envoyé à cette adresse (via Crossmint). Elle ne sert qu'à ça et n'est jamais affichée.</p></div>
     <div id="ts" style="margin-top:12px"></div>
@@ -521,7 +521,7 @@
   const EN = {
     /* ---------- textes fixes ---------- */
     "@empty.t": "The walk hasn't started yet",
-    "@empty.s": "Draw the first step",
+    "@empty.s": "Draw the first step", "@cta": "Contribute",
     "@start": "start", "@recent": "latest steps",
     "@intro.h": "Draw the next frame",
     "@intro.p": "You only see the steps before yours, faintly. Follow the robot, carry the movement on, and the walk moves forward one step — forever.",
@@ -541,7 +541,7 @@
     "@about.h1": "A walk with a thousand hands",
     "@about.p1": "Mosaic Army is an interactive, collective artwork. A character walks, and each of its steps is drawn by a different person. Like the Surrealists' exquisite corpse, everyone only sees the steps that come before their own: no one knows the whole work when they add to it.",
     "@about.h2": "How it works",
-    "@about.ul": "<li>Every square of the walk has its pose, from 1 to 8. Draw your step in pixel art following the robot in the background: your square is held for you while you draw.</li><li>Eight people can draw at the same time. If the walk is full, you wait your turn in the queue — you can practise in the meantime.</li><li>An abandoned square shows the robot until someone takes it over: the walk never stops.</li><li>Draw several steps in a row if you like. From 3 on, take control: make the character dance, jump, fall — the only rule is that your last step returns to the guide's pose so the chain isn't broken.</li><li>Each step costs <span class=\"unitPrice\">€1</span> and becomes your NFT, sent to your email address.</li>",
+    "@about.ul": "<li>Every square of the walk has its pose, from 1 to 8. Draw your step in pixel art following the robot in the background: your square is held for you while you draw.</li><li>Eight people can draw at the same time. If the walk is full, you wait your turn in the queue — you can practise in the meantime.</li><li>An abandoned square shows the robot until someone takes it over: the walk never stops.</li><li>Draw several steps in a row if you like. From 3 on, take control: make the character dance, jump, fall — the only rule is that your last step returns to the guide's pose so the chain isn't broken.</li><li>Each step costs <span class=\"unitPrice\">€2</span> and becomes your NFT, sent to your email address.</li>",
     "@about.h3": "Who does it belong to?",
     "@about.p3": "Every frame is an NFT owned by the person who drew it. The work therefore belongs to all its creators at once, and to none of them in particular. To own it whole, you would have to buy back every one of its steps, one by one, from each of their authors — and meanwhile, new steps would keep being added. Does owning an artwork mean holding every piece of it, or being part of it?",
     "@about.h4": "A never-ending work",
@@ -810,7 +810,7 @@
   const B = window.MosaicBackend;
   const t = window.I18N.t;
   const FPS = 8, IDLE_MS = 5 * 60 * 1000;
-  let CONF = { priceCents: 100, maxSeries: 12, payment: "off", turnstileSiteKey: "", gtmId: "", nft: false, window: 8 };
+  let CONF = { priceCents: 200, maxSeries: 12, payment: "off", turnstileSiteKey: "", gtmId: "", nft: false, window: 8 };
 
   const $ = id => document.getElementById(id);
   const toast = (m, ms=3600) => { const t=$("toast"); t.textContent=m; t.classList.add("show"); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.remove("show"),ms); };

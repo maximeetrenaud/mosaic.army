@@ -5,7 +5,7 @@
   const B = window.MosaicBackend;
   const t = window.I18N.t;
   const FPS = 8, IDLE_MS = 5 * 60 * 1000;
-  let CONF = { priceCents: 100, maxSeries: 12, payment: "off", turnstileSiteKey: "", gtmId: "", nft: false, window: 8 };
+  let CONF = { priceCents: 200, maxSeries: 12, payment: "off", turnstileSiteKey: "", gtmId: "", nft: false, window: 8 };
 
   const $ = id => document.getElementById(id);
   const toast = (m, ms=3600) => { const t=$("toast"); t.textContent=m; t.classList.add("show"); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.remove("show"),ms); };

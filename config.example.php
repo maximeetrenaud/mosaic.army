@@ -3,8 +3,8 @@
 return [
     // Adresse publique du site, en https (liens Stripe et images des NFT)
     'public_url' => 'https://mosaic.army',
-    // Prix d'un pas en centimes (100 = 1 €) et nombre maximum de pas par série
-    'price_cents' => 100,
+    // Prix d'un pas en centimes (200 = 2 €) et nombre maximum de pas par série
+    'price_cents' => 200,
     'max_series' => 12,
     // Nombre de personnes qui peuvent dessiner en même temps (au-delà : file d'attente)
     'window' => 8,
@@ -40,7 +40,7 @@ return [
         'api_key' => '',
         'env' => 'staging',           // 'staging' = test (NFT sans valeur) ; 'production' = vrais NFT
         'chain' => 'polygon-amoy',    // staging : polygon-amoy ; production : polygon, base ou zora
-        'collection_id' => 'default', // identifiant de ta collection Crossmint en production
+        'collection_id' => 'default-polygon', // collection Crossmint : 'default-polygon' (créée d'office) ou l'identifiant de ta propre collection
     ],
 
     // Statistiques Google Tag Manager (chargées seulement si le visiteur accepte les cookies)

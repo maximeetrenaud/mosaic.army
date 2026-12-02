@@ -27,8 +27,8 @@ function stripe_verify(string $raw, ?string $header, string $secret, int $tolera
 function crossmint_mint(string $email, array $metadata): array {
     $base = cfg('crossmint.base_url') ?: (cfg('crossmint.env') === 'production' ? 'https://www.crossmint.com' : 'https://staging.crossmint.com');
     $chain = cfg('crossmint.chain') ?: (cfg('crossmint.env') === 'production' ? 'polygon' : 'polygon-amoy');
-    $url = rtrim($base, '/') . '/api/2022-06-09/collections/' . rawurlencode((string) cfg('crossmint.collection_id', 'default')) . '/nfts';
-    [$code, $body] = http_post($url, json_encode(['recipient' => "email:$email:$chain", 'metadata' => $metadata], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+    $url = rtrim($base, '/') . '/api/2022-06-09/collections/' . rawurlencode((string) (cfg('crossmint.collection_id') ?: 'default-polygon')) . '/nfts';
+    [$code, $body] = http_post($url, json_encode(['recipient' => "email:$email:$chain", 'metadata' => $metadata, 'sendNotification' => true], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
         ['x-api-key: ' . cfg('crossmint.api_key'), 'Content-Type: application/json']);
     if ($code < 200 || $code >= 300) throw new RuntimeException('Crossmint ' . $code . ' : ' . substr((string) ($body['message'] ?? $body['error'] ?? json_encode($body)), 0, 200));
     return $body;

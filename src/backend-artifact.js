@@ -126,7 +126,7 @@
       const [d, user] = await Promise.all([claude.use("db"), claude.use("user")]);
       db = d;
       if (user){ try { uid = await user.id(); const owner = await user.isOwner(); if (owner) this.admin = adminApi; adminApi.isOwner = owner; } catch(e){} }
-      const conf = { priceCents: 100, maxSeries: 12, payment: db ? "mock" : "off", nft: true, window: WINDOW,
+      const conf = { priceCents: 200, maxSeries: 12, payment: db ? "mock" : "off", nft: true, window: WINDOW,
         nftNote: "Prototype : ton e-mail n'est pas enregistré et aucun NFT n'est créé.",
         mockText: "<b>Prototype —</b> sur le vrai site, cette étape comprend la vérification anti-robots, le paiement sécurisé (Stripe) et l'envoi de ton NFT par e-mail (Crossmint). Ici, rien n'est encaissé." };
       if (!db){ H.onState({ me: { status: "none" } }); return conf; }
