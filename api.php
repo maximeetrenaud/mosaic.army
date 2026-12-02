@@ -309,7 +309,7 @@ try {
         $stats['webhook'] = $wh; $stats['awaitingNow'] = (int) q("SELECT COUNT(*) FROM ma_submissions WHERE status = 'awaiting_payment'")->fetchColumn();
         $stats['nftStuck'] = $nftStuck; $stats['nftFailed'] = $nftStuck ? (int) q("SELECT COUNT(*) FROM ma_frames WHERE status <> 'removed' AND nft_status = 'failed'")->fetchColumn() : 0; $stats['nftError'] = $nftErr;
         send_then(200, ['frames' => $frames, 'page' => $page, 'more' => $more, 'stats' => $stats,
-            'config' => ['payment' => payment_mode(), 'nft' => nft_on() ? (cfg('crossmint.env', 'staging') . ' · ' . (cfg('crossmint.chain') ?: (cfg('crossmint.env') === 'production' ? 'polygon' : 'polygon-amoy'))) : 'désactivé',
+            'config' => ['payment' => payment_mode(), 'nft' => nft_on() ? (cfg('crossmint.env', 'staging') . ' · ' . nft_chain() . ' · ' . nft_collection()) : 'désactivé',
                 'publicUrl' => public_url() ?: '(non défini)', 'window' => window_size(), 'reportHide' => report_hide(), 'resetAllowed' => reset_allowed()]], fn() => reconcile_stripe(10));
     }
     // remise à zéro de la marche (phase de test uniquement : refusée dès que Stripe ou Crossmint sont en réel)

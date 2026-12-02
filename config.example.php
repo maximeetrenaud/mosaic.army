@@ -40,8 +40,8 @@ return [
     'crossmint' => [
         'api_key' => '',
         'env' => 'staging',           // 'staging' = test (NFT sans valeur) ; 'production' = vrais NFT
-        'chain' => 'polygon-amoy',    // staging : polygon-amoy ; production : polygon, base ou zora
-        'collection_id' => 'default-polygon', // collection Crossmint : 'default-polygon' (créée d'office) ou l'identifiant de ta propre collection
+        'chain' => 'solana',          // 'solana' (≈ 0,02 $ par NFT, test et production) ou 'polygon' (≈ 0,10 $)
+        'collection_id' => '',        // vide = collection créée d'office ; ou l'identifiant de ta propre collection « mosaic.army »
     ],
 
     // Pages légales (mentions légales, CGV, confidentialité) : ces informations sont affichées publiquement sur le site

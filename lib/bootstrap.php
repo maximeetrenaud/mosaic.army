@@ -44,10 +44,19 @@ function payment_mode(): string {
 }
 // phase de test : clé Stripe de test (ou paiement simulé) et Crossmint hors production
 // informations publiques de l'éditrice pour les pages légales (rubrique « legal » de config.php)
+/** Blockchain des NFT : Solana par défaut (environ 0,02 $ par NFT chez Crossmint, contre 0,10 $ sur Polygon). */
+function nft_chain(): string { return (string) (cfg('crossmint.chain') ?: 'solana'); }
+function nft_collection(): string {
+    $c = (string) (cfg('crossmint.collection_id') ?: '');
+    $sol = str_starts_with(nft_chain(), 'solana');
+    if ($c === '' || ($sol && $c === 'default-polygon') || (!$sol && $c === 'default-solana')) return $sol ? 'default-solana' : 'default-polygon';
+    return $c;
+}
 function legal_info(): array {
     $out = [];
     foreach (['name', 'status', 'address', 'siret', 'email', 'mediator'] as $k) { $v = trim((string) cfg("legal.$k", '')); if ($v !== '') $out[$k] = mb_substr($v, 0, 300); }
     $out['vatExempt'] = (bool) cfg('legal.vat_exempt', true);
+    $out['chain'] = str_starts_with(nft_chain(), 'solana') ? 'Solana' : (str_starts_with(nft_chain(), 'base') ? 'Base' : 'Polygon');
     return $out;
 }
 function reset_allowed(): bool {

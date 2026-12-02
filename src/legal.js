@@ -31,7 +31,7 @@
 <h3>6. Règles de contenu</h3>
 <p>Sont interdits : les contenus illégaux, haineux, violents, pornographiques, qui portent atteinte aux droits d'autrui (personnages, marques, œuvres protégées) ou à la vie privée. L'éditrice peut retirer de la marche un pas qui enfreint ces règles, sans remboursement ; la case est alors rendue au robot.</p>
 <h3>7. Le NFT</h3>
-<p>Le NFT est un certificat numérique enregistré sur la blockchain Polygon. Il ne constitue ni un investissement ni un produit financier : aucune valeur ni revente n'est garantie. Il donne la propriété du jeton, pas la propriété de l'œuvre mosaic.army entière. La gestion du portefeuille associé à l'e-mail relève de Crossmint et de ses propres conditions.</p>
+<p>Le NFT est un certificat numérique enregistré sur la blockchain {chain}. Il ne constitue ni un investissement ni un produit financier : aucune valeur ni revente n'est garantie. Il donne la propriété du jeton, pas la propriété de l'œuvre mosaic.army entière. La gestion du portefeuille associé à l'e-mail relève de Crossmint et de ses propres conditions.</p>
 <h3>8. Une œuvre sans fin</h3>
 <p>mosaic.army est conçue pour durer aussi longtemps que possible, mais l'éditrice ne peut pas garantir la disponibilité permanente du site. Le NFT, lui, reste sur la blockchain indépendamment du site.</p>
 <h3>9. Réclamations et médiation</h3>
@@ -86,7 +86,7 @@
 <h3>6. Content rules</h3>
 <p>Prohibited: illegal, hateful, violent or pornographic content, and content that infringes the rights of others (characters, brands, protected works) or their privacy. The publisher may remove a step that breaks these rules from the walk, without refund; the square then goes back to the robot.</p>
 <h3>7. The NFT</h3>
-<p>The NFT is a digital certificate recorded on the Polygon blockchain. It is neither an investment nor a financial product: no value or resale is guaranteed. It grants ownership of the token, not ownership of the whole mosaic.army artwork. The wallet linked to the email is managed by Crossmint under its own terms.</p>
+<p>The NFT is a digital certificate recorded on the {chain} blockchain. It is neither an investment nor a financial product: no value or resale is guaranteed. It grants ownership of the token, not ownership of the whole mosaic.army artwork. The wallet linked to the email is managed by Crossmint under its own terms.</p>
 <h3>8. A never-ending work</h3>
 <p>mosaic.army is designed to last as long as possible, but the publisher cannot guarantee that the website will always be available. The NFT remains on the blockchain independently of the website.</p>
 <h3>9. Complaints and mediation</h3>
@@ -121,7 +121,7 @@
     get(page, lang, info){
       const set = (lang === "en" ? EN : FR)[page]; if (!set) return null;
       const html = set.html.replace(/\{(\w+)\}/g, (_, k) => {
-        const v = info && info[k];
+        const v = (info && info[k]) || (k === "chain" ? "Solana" : "");
         return v ? esc(v) : `<mark class="todo">${MISSING[lang === "en" ? "en" : "fr"]}</mark>`;
       });
       return { title: set.title, html };
