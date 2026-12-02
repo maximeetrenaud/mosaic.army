@@ -50,8 +50,8 @@
     myVotes: async () => (await api("/api/votes?clientId=" + clientId)).mine,
     async reserve(n, relocate){ const me = await api("/api/reserve", { n, relocate: !!relocate }); return me; },
     async release(){ try { await api("/api/release", {}); } catch(e){} },
-    async publish({ frames, name, email, turnstileToken, cgv }){
-      const r = await api("/api/checkout", { frames, name, email, turnstileToken, cgv: !!cgv });
+    async publish({ frames, name, email, turnstileToken, cgv, newsletter }){
+      const r = await api("/api/checkout", { frames, name, email, turnstileToken, cgv: !!cgv, newsletter: !!newsletter });
       if (!r.url) setTimeout(pollState, 300);
       return r;
     },

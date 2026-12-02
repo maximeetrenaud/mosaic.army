@@ -602,7 +602,8 @@
     <div class="field"><input id="mSigIn" maxlength="24" placeholder="ta signature : nom ou pseudo (obligatoire)" data-i18n-ph="msig.ph" autocomplete="nickname" aria-label="Ta signature, obligatoire">
       <p class="note" style="margin:6px 0 0" data-i18n="msig.n">Elle apparaît avec ton pas, dans les crédits et sur ton NFT.</p></div>
     <div class="field" id="emailField" style="margin-top:10px"><input id="email" type="email" placeholder="ton e-mail, pour recevoir ton NFT" data-i18n-ph="email.ph" autocomplete="email" aria-describedby="emailNote">
-      <p class="note" id="emailNote" style="margin:6px 0 0" data-i18n="email.n">Ton NFT est envoyé à cette adresse (via Crossmint). Elle ne sert qu'à ça et n'est jamais affichée.</p></div>
+      <p class="note" id="emailNote" style="margin:6px 0 0" data-i18n="email.n">Ton NFT est envoyé à cette adresse (via Crossmint). Elle n'est jamais affichée.</p></div>
+    <label class="cgvBox" id="newsBox"><input type="checkbox" id="newsOk"> <span data-i18n="news.ok">Je veux bien recevoir de temps en temps des nouvelles de mosaic.army par e-mail (désinscription à tout moment).</span></label>
     <label class="cgvBox"><input type="checkbox" id="cgvOk"> <span data-i18n="cgv.ok">J'accepte les <a href="/cgv" data-legal="cgv">conditions générales de vente</a> et je demande que mon pas et mon NFT me soient fournis tout de suite : je renonce donc à mon droit de rétractation.</span></label>
     <div id="ts" style="margin-top:12px"></div>
     <p class="err hidden" id="mErr" role="alert"></p>
@@ -719,7 +720,8 @@
     "@consent.p": "mosaic.army uses Google Tag Manager to count its visits. Do you accept these audience measurement cookies?",
     "@consent.no": "Decline", "@consent.yes": "Accept",
     "@m.signed": "signed",
-    "@email.n": "Your NFT is sent to this address (via Crossmint). It's used for nothing else and never displayed.",
+    "@email.n": "Your NFT is sent to this address (via Crossmint). It's never displayed.",
+    "@news.ok": "I'd like to receive occasional news from mosaic.army by email (unsubscribe at any time).",
     "@mock.n": "<b>Test mode —</b> payment is simulated, nothing is charged.",
     "@stripe.n": "Secure payment by Stripe. You'll come straight back here afterwards.",
     "@m.back": "Back to drawing", "@f.go": "see it in the walk", "@f.copy": "copy link", "@f.close": "Close",
@@ -986,7 +988,7 @@
 <h3>Ce que le site enregistre</h3>
 <ul>
 <li><b>Ta signature</b> (facultative) : affichée publiquement avec ton pas, dans les crédits et sur le NFT.</li>
-<li><b>Ton e-mail</b> : sert uniquement à t'envoyer ton NFT. Il est transmis à Crossmint pour cela et n'est jamais affiché.</li>
+<li><b>Ton e-mail</b> : sert à t'envoyer ton NFT (il est transmis à Crossmint pour cela) et à te contacter au sujet de ta commande. Il n'est jamais affiché ni vendu. Si tu as coché la case prévue, il sert aussi à t'envoyer de temps en temps des nouvelles de mosaic.army : chaque e-mail permet de se désinscrire, et tu peux retirer ton accord à tout moment en écrivant à {email}.</li>
 <li><b>Ton pays</b>, déduit de ton adresse IP au moment du paiement : affiché avec ton pas et dans le classement des pays. Ton adresse IP elle-même n'est pas publiée.</li>
 <li><b>Ton adresse IP</b> : utilisée brièvement pour la sécurité (réservation des cases, limites anti-abus), puis effacée.</li>
 <li><b>Le paiement</b> est traité par Stripe : le site ne voit jamais ta carte.</li>
@@ -1041,7 +1043,7 @@
 <h3>What the website records</h3>
 <ul>
 <li><b>Your signature</b> (optional): shown publicly with your step, in the credits and on the NFT.</li>
-<li><b>Your email</b>: used only to send you your NFT. It is passed to Crossmint for this purpose and never displayed.</li>
+<li><b>Your email</b>: used to send you your NFT (it is passed to Crossmint for this purpose) and to contact you about your order. It is never displayed or sold. If you ticked the box, it is also used to send you occasional news from mosaic.army: every email lets you unsubscribe, and you can withdraw your consent at any time by writing to {email}.</li>
 <li><b>Your country</b>, derived from your IP address at payment: shown with your step and in the country ranking. Your IP address itself is never published.</li>
 <li><b>Your IP address</b>: used briefly for security (square reservations, anti-abuse limits), then deleted.</li>
 <li><b>Payment</b> is handled by Stripe: the website never sees your card.</li>
@@ -1125,8 +1127,8 @@
     myVotes: async () => (await api("/api/votes?clientId=" + clientId)).mine,
     async reserve(n, relocate){ const me = await api("/api/reserve", { n, relocate: !!relocate }); return me; },
     async release(){ try { await api("/api/release", {}); } catch(e){} },
-    async publish({ frames, name, email, turnstileToken, cgv }){
-      const r = await api("/api/checkout", { frames, name, email, turnstileToken, cgv: !!cgv });
+    async publish({ frames, name, email, turnstileToken, cgv, newsletter }){
+      const r = await api("/api/checkout", { frames, name, email, turnstileToken, cgv: !!cgv, newsletter: !!newsletter });
       if (!r.url) setTimeout(pollState, 300);
       return r;
     },
@@ -2407,7 +2409,7 @@
     const btn=$("confirm"), label = btn.textContent; btn.disabled=true; btn.textContent=t("Un instant…");
     const mine = myFrames(), slot = me().start;
     try {
-      const r = await B.publish({ frames: mine.map(enc), name: $("mSigIn").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot, cgv: $("cgvOk").checked });
+      const r = await B.publish({ frames: mine.map(enc), name: $("mSigIn").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot, cgv: $("cgvOk").checked, newsletter: $("newsOk").checked });
       if (r.url){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot })); window.location.href = r.url; return; }
       closePay(); state.me = { status: "none" }; renderResv();
       onPublished(mine.length, r.slot || slot, mine);
@@ -2456,7 +2458,7 @@
     document.querySelectorAll(".langSw button").forEach(x => x.classList.toggle("on", x.dataset.lang === I18N.lang));
     document.querySelectorAll(".unitPrice").forEach(x => x.textContent = euros(1));
     document.querySelectorAll(".nextPrice").forEach(x => x.textContent = nextPrice());
-    $("emailField").classList.toggle("hidden", !CONF.nft);
+    $("emailField").classList.toggle("hidden", !CONF.nft); $("newsBox").classList.toggle("hidden", !CONF.nft);
     if (CONF.nftNote) $("emailNote").textContent = t(CONF.nftNote);
     $("mockNote").classList.toggle("hidden", CONF.payment !== "mock");
     if (CONF.mockText) $("mockNote").innerHTML = t(CONF.mockText);

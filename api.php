@@ -207,8 +207,8 @@ try {
             send(409, ['error' => $me['status'] === 'queued' ? "Tu es dans la file d'attente : tu pourras publier dès qu'une case se libère." : "Les cases qui suivent la tienne ont été prises : retire un pas de ta série ou publie-la en plusieurs fois.", 'me' => $me]);
         }
         $slot = $me['start'];
-        q('INSERT INTO ma_submissions (id, client_id, frames, name, email, slot, created_at, status, amount, country) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [$id, $cid, json_encode($frames), clean_name($b['name'] ?? ''), $email ?: null, $slot, $now, 'awaiting_payment', series_cents(count($frames)), visitor_country()]);
+        q('INSERT INTO ma_submissions (id, client_id, frames, name, email, slot, created_at, status, amount, country, newsletter) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$id, $cid, json_encode($frames), clean_name($b['name'] ?? ''), $email ?: null, $slot, $now, 'awaiting_payment', series_cents(count($frames)), visitor_country(), ($email !== '' && !empty($b['newsletter'])) ? 1 : 0]);
 
         if ($mode === 'mock') { finalize($id, 'mock'); $slot = (int) q('SELECT slot FROM ma_submissions WHERE id = ?', [$id])->fetchColumn(); send_then(200, ['ok' => true, 'submissionId' => $id, 'slot' => $slot], fn() => run_nft()); }
         try {
@@ -313,6 +313,25 @@ try {
                 'publicUrl' => public_url() ?: '(non défini)', 'window' => window_size(), 'reportHide' => report_hide(), 'resetAllowed' => reset_allowed()]], fn() => reconcile_stripe(10));
     }
     // remise à zéro de la marche (phase de test uniquement : refusée dès que Stripe ou Crossmint sont en réel)
+    if ($r === 'admin/emails' && method('GET')) {   // carnet d'adresses des auteurs (paiements validés), au format tableur
+        admin_check();
+        $rows = q("SELECT LOWER(email) AS email, name, country, amount, paid_at, newsletter, (SELECT COUNT(*) FROM ma_frames f WHERE f.submission_id = s.id) AS n
+                   FROM ma_submissions s WHERE status IN ('paid','paid_orphan') AND email IS NOT NULL AND email <> '' ORDER BY paid_at")->fetchAll();
+        $by = [];
+        foreach ($rows as $x) {
+            $e = $x['email'];
+            if (!isset($by[$e])) $by[$e] = ['name' => $x['name'], 'country' => $x['country'], 'n' => 0, 'cents' => 0, 'first' => (int) $x['paid_at'], 'last' => 0, 'news' => 0];
+            $o = &$by[$e]; $o['n'] += (int) $x['n']; $o['cents'] += (int) $x['amount']; $o['last'] = (int) $x['paid_at']; $o['name'] = $x['name'] ?: $o['name'];
+            if ((int) $x['newsletter']) $o['news'] = 1; unset($o);
+        }
+        date_default_timezone_set('Europe/Paris');
+        $d = fn(int $ms) => $ms ? date('Y-m-d H:i', intdiv($ms, 1000)) : '';
+        $cell = function ($v) { $v = (string) $v; if ($v !== '' && strpbrk($v[0], '=+-@') !== false) $v = "'" . $v; return '"' . str_replace('"', '""', $v) . '"'; };
+        $out = "\xEF\xBB\xBF" . implode(';', ['e-mail', 'signature', 'pays', 'pas', 'total (€)', 'premier achat', 'dernier achat', 'accepte les nouvelles']) . "\r\n";
+        foreach ($by as $e => $o) $out .= implode(';', array_map($cell, [$e, $o['name'], $o['country'], $o['n'], number_format($o['cents'] / 100, 2, ',', ''), $d($o['first']), $d($o['last']), $o['news'] ? 'oui' : 'non'])) . "\r\n";
+        header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="mosaic-army-emails-' . date('Y-m-d') . '.csv"'); header('Cache-Control: no-store');
+        echo $out; exit;
+    }
     if ($r === 'admin/reset' && method('POST')) {
         admin_check();
         if (!reset_allowed()) send(403, ['error' => 'Remise à zéro impossible : le site est en mode réel (clé Stripe live ou Crossmint en production).']);

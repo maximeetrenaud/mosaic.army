@@ -111,7 +111,7 @@ function db(): PDO {
 function migrate(PDO $pdo, string $driver): void {
     $schema = null;
     try { $schema = (int) $pdo->query("SELECT v FROM ma_meta WHERE k = 'schema'")->fetchColumn(); } catch (Throwable $e) { /* première installation */ }
-    if ($schema === 5) return;
+    if ($schema === 6) return;
     if ($schema === 3) {   // passage à la lecture en flux
         $pdo->exec('ALTER TABLE ma_frames ADD COLUMN avg INT NOT NULL DEFAULT -1');
         $pdo->exec('CREATE TABLE IF NOT EXISTS ma_chunks (k INT PRIMARY KEY, rev BIGINT NOT NULL)' . ($driver === 'mysql' ? ' ENGINE=InnoDB' : ''));
@@ -124,6 +124,11 @@ function migrate(PDO $pdo, string $driver): void {
         $pdo->exec("ALTER TABLE ma_submissions ADD COLUMN country VARCHAR(2) NOT NULL DEFAULT ''");
         try { $pdo->exec('CREATE INDEX ma_frames_status_country ON ma_frames (status, country)'); } catch (Throwable $e) {}
         $pdo->exec("UPDATE ma_meta SET v = 5 WHERE k = 'schema'");
+        $schema = 5;
+    }
+    if ($schema === 5) {   // accord pour recevoir les nouvelles de mosaic.army
+        $pdo->exec("ALTER TABLE ma_submissions ADD COLUMN newsletter INT NOT NULL DEFAULT 0");
+        $pdo->exec("UPDATE ma_meta SET v = 6 WHERE k = 'schema'");
         return;
     }
     if ($schema !== null && $schema > 0) throw new RuntimeException("La base contient une ancienne version d'essai de mosaic.army (schéma $schema) : supprime ses tables ma_* puis recharge la page.");
@@ -134,7 +139,7 @@ function migrate(PDO $pdo, string $driver): void {
     $pdo->exec("CREATE TABLE IF NOT EXISTS ma_chunks (k INT PRIMARY KEY, rev BIGINT NOT NULL)$suffix");
     $pdo->exec("CREATE TABLE IF NOT EXISTS ma_submissions (id VARCHAR(24) PRIMARY KEY, client_id VARCHAR(40) NOT NULL, frames MEDIUMTEXT NULL, name VARCHAR(100) NOT NULL DEFAULT '',
         email VARCHAR(200) NULL, slot INT NOT NULL, created_at BIGINT NOT NULL, status VARCHAR(20) NOT NULL, amount INT NOT NULL, stripe_session VARCHAR(120) NULL,
-        paid_at BIGINT NULL, via VARCHAR(10) NULL, country VARCHAR(2) NOT NULL DEFAULT '')$suffix");
+        paid_at BIGINT NULL, via VARCHAR(10) NULL, country VARCHAR(2) NOT NULL DEFAULT '', newsletter INT NOT NULL DEFAULT 0)$suffix");
     $pdo->exec("CREATE TABLE IF NOT EXISTS ma_votes (frame_id VARCHAR(12) NOT NULL, voter VARCHAR(24) NOT NULL, PRIMARY KEY (frame_id, voter))$suffix");
     $pdo->exec("CREATE TABLE IF NOT EXISTS ma_reports (frame_id VARCHAR(12) NOT NULL, reporter VARCHAR(24) NOT NULL, t BIGINT NOT NULL, PRIMARY KEY (frame_id, reporter))$suffix");
     $pdo->exec("CREATE TABLE IF NOT EXISTS ma_resv (client_id VARCHAR(40) PRIMARY KEY, start_slot INT NOT NULL, n INT NOT NULL, at BIGINT NOT NULL, until_ms BIGINT NOT NULL,
@@ -145,7 +150,7 @@ function migrate(PDO $pdo, string $driver): void {
               'CREATE INDEX ma_frames_sub ON ma_frames (submission_id)', 'CREATE INDEX ma_frames_status_country ON ma_frames (status, country)', 'CREATE INDEX ma_votes_voter ON ma_votes (voter)'] as $sql) {
         try { $pdo->exec($sql); } catch (Throwable $e) { /* index déjà présent */ }
     }
-    foreach (['epoch' => 1, 'seq' => 0, 'nft_lock' => 0, 'slot_lock' => 0, 'rev' => 1, 'contig' => 0, 'schema' => 5] as $k => $v) {
+    foreach (['epoch' => 1, 'seq' => 0, 'nft_lock' => 0, 'slot_lock' => 0, 'rev' => 1, 'contig' => 0, 'schema' => 6] as $k => $v) {
         $st = $pdo->prepare('SELECT COUNT(*) FROM ma_meta WHERE k = ?'); $st->execute([$k]);
         if (!(int) $st->fetchColumn()) $pdo->prepare('INSERT INTO ma_meta (k, v) VALUES (?, ?)')->execute([$k, $v]);
     }

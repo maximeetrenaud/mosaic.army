@@ -44,7 +44,7 @@
 <h3>Ce que le site enregistre</h3>
 <ul>
 <li><b>Ta signature</b> (facultative) : affichée publiquement avec ton pas, dans les crédits et sur le NFT.</li>
-<li><b>Ton e-mail</b> : sert uniquement à t'envoyer ton NFT. Il est transmis à Crossmint pour cela et n'est jamais affiché.</li>
+<li><b>Ton e-mail</b> : sert à t'envoyer ton NFT (il est transmis à Crossmint pour cela) et à te contacter au sujet de ta commande. Il n'est jamais affiché ni vendu. Si tu as coché la case prévue, il sert aussi à t'envoyer de temps en temps des nouvelles de mosaic.army : chaque e-mail permet de se désinscrire, et tu peux retirer ton accord à tout moment en écrivant à {email}.</li>
 <li><b>Ton pays</b>, déduit de ton adresse IP au moment du paiement : affiché avec ton pas et dans le classement des pays. Ton adresse IP elle-même n'est pas publiée.</li>
 <li><b>Ton adresse IP</b> : utilisée brièvement pour la sécurité (réservation des cases, limites anti-abus), puis effacée.</li>
 <li><b>Le paiement</b> est traité par Stripe : le site ne voit jamais ta carte.</li>
@@ -99,7 +99,7 @@
 <h3>What the website records</h3>
 <ul>
 <li><b>Your signature</b> (optional): shown publicly with your step, in the credits and on the NFT.</li>
-<li><b>Your email</b>: used only to send you your NFT. It is passed to Crossmint for this purpose and never displayed.</li>
+<li><b>Your email</b>: used to send you your NFT (it is passed to Crossmint for this purpose) and to contact you about your order. It is never displayed or sold. If you ticked the box, it is also used to send you occasional news from mosaic.army: every email lets you unsubscribe, and you can withdraw your consent at any time by writing to {email}.</li>
 <li><b>Your country</b>, derived from your IP address at payment: shown with your step and in the country ranking. Your IP address itself is never published.</li>
 <li><b>Your IP address</b>: used briefly for security (square reservations, anti-abuse limits), then deleted.</li>
 <li><b>Payment</b> is handled by Stripe: the website never sees your card.</li>
