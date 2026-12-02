@@ -418,7 +418,18 @@
     else if (tool==="rect") rect(x,y,x,y,color);
     renderEd();
   });
+  // curseur : le carré de pixels que le pinceau va toucher (taille 1 = 1 pixel, 2 = 2 × 2, 3 = 3 × 3)
+  const brushCur = $("brushCur");
+  function moveBrushCur(e){
+    if (e.pointerType === "touch" || (e.target && e.target.closest && e.target.closest("#editTag, #zoomReset"))){ brushCur.classList.add("hidden"); return; }
+    const [x, y] = cell(e), s = (tool === "fill" || tool === "pick") ? 1 : size, o = Math.floor((s - 1) / 2);
+    const x0 = Math.max(0, x - o), y0 = Math.max(0, y - o), x1 = Math.min(W, x - o + s), y1 = Math.min(H, y - o + s);
+    Object.assign(brushCur.style, { left: x0 / W * 100 + "%", top: y0 / H * 100 + "%", width: (x1 - x0) / W * 100 + "%", height: (y1 - y0) / H * 100 + "%" });
+    brushCur.classList.remove("hidden");
+  }
+  wrap.addEventListener("pointerleave", () => brushCur.classList.add("hidden"));
   wrap.addEventListener("pointermove", e => {
+    moveBrushCur(e);
     if (e.pointerType === "touch" && touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch && touches.size === 2){
       const [a, b] = [...touches.values()], r = wrap.getBoundingClientRect();
