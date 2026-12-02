@@ -7,9 +7,10 @@ AddDefaultCharset utf-8
   RewriteEngine On
   # transmettre l'en-tête Authorization à PHP (admin)
   RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
-  # https obligatoire (décommente une fois le certificat SSL actif)
-  # RewriteCond %{HTTPS} off
-  # RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+  # https obligatoire sur le vrai domaine (méthode recommandée par OVH : le port 80 = http)
+  RewriteCond %{SERVER_PORT} ^80$
+  RewriteCond %{HTTP_HOST} mosaic\.army$ [NC]
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
   # fichiers privés : jamais servis
   RewriteRule ^(config\.php|config\.example\.php|cron\.php|dev-router\.php|README\.md|lib/|data/|src/|\.git|\.ovhconfig) - [F,L]
   # API et images des pas
