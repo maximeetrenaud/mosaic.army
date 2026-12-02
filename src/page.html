@@ -260,7 +260,7 @@
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
   <div class="card">
     <h3 class="px" id="mTitle">Tes pas dans la marche</h3>
-    <p data-i18n="m.p">Aperçu : les pas d'avant, puis les tiens.</p>
+    <p data-i18n="m.p">Aperçu : tes pas en mouvement.</p>
     <div class="prevRow">
       <canvas id="prev" width="54" height="96"></canvas>
       <div id="lastWrap" class="hidden"><canvas id="lastCheck" width="54" height="96"></canvas><div class="lastLbl" id="lastLbl"></div></div>
@@ -281,6 +281,17 @@
 </div>
 
 <!-- fiche d'un pas / partage -->
+<div class="modal" id="keepModal" role="dialog" aria-modal="true" aria-labelledby="kTitle">
+  <div class="card keep">
+    <h3 class="px" id="kTitle">Tu gardes ton dessin ?</h3>
+    <div class="keepRow"><canvas id="kCanvas" width="54" height="96"></canvas><p id="kText"></p></div>
+    <div class="btnRow">
+      <button class="ghostbtn" id="kDrop">Je laisse tomber</button>
+      <button class="pay" id="kKeep">Je continue</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal" id="ficheModal" role="dialog" aria-modal="true" aria-labelledby="fTitle">
   <div class="card fiche">
     <h3 class="px" id="fTitle">Pas n°1</h3>

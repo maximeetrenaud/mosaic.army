@@ -231,7 +231,58 @@
       if (state.drawing) box.append(el("div",{textContent: t(plural(state.drawing) ? "{n} personnes dessinent en ce moment." : "{n} personne dessine en ce moment.", { n: state.drawing }),style:"margin-top:6px"}));
     }
   }
-  setInterval(renderResv, 1000);
+  setInterval(() => { renderResv(); checkKeep(); }, 1000);
+
+  /* ---------- « TU GARDES TON DESSIN ? » ----------
+     Quand ta case va expirer faute d'activité, quand elle a expiré, ou quand tu reviens avec un dessin commencé,
+     une fenêtre te demande clairement si tu continues ou si tu libères la case. */
+  let keepAsked = "", keepMode = "";
+  const hasDrawing = () => batch.length > 0 || !isEmpty(px);
+  function askKeep(mode){
+    keepMode = mode;
+    const m = me(), n = myFrames().length, a = m.start, z = a + Math.max(1, n) - 1;
+    const left = m.until ? Math.max(0, m.until - B.now()) : 0, mmss = `${Math.floor(left/60000)}:${String(Math.floor(left/1000)%60).padStart(2,"0")}`;
+    const txt = $("kText"); txt.textContent = "";
+    if (mode === "soon"){
+      $("kTitle").textContent = t("Tu es toujours là ?");
+      txt.append(t(z > a ? "Tes cases n°{a} à {z} sont gardées encore " : "Ta case n°{a} est gardée encore ", { a, z }), el("b",{id:"kLeft",textContent:mmss}), t(". Tu continues ton dessin, ou tu libères la case pour quelqu'un d'autre ?"));
+    } else if (mode === "expired"){
+      $("kTitle").textContent = t("Ta case a expiré");
+      txt.append(t("Tu n'as pas dessiné depuis un moment, ta case a été libérée. Ton dessin est gardé : si tu continues, une nouvelle case t'est réservée."));
+    } else {
+      $("kTitle").textContent = t("Tu reprends ton dessin ?");
+      txt.append(n > 1 ? t("Tu as une série de {n} pas en cours.", { n }) : t("Tu as un dessin en cours."), " ", t("Tu le reprends, ou tu recommences à zéro ?"));
+    }
+    $("kKeep").textContent = mode === "resume" ? t("Je le reprends") : t("Je continue");
+    $("kDrop").textContent = mode === "resume" ? t("Je recommence") : t("Je laisse tomber");
+    $("kCanvas").getContext("2d").putImageData(pxImage(!isEmpty(px) ? px : batch[batch.length - 1]), 0, 0);
+    $("keepModal").classList.add("open"); $("kKeep").focus();
+  }
+  function closeKeep(){ $("keepModal").classList.remove("open"); keepMode = ""; }
+  function checkKeep(){
+    if (!online || document.hidden || !hasDrawing() || $("modal").classList.contains("open") || store.get("mosaic-pending")) return;
+    const m = me();
+    if (keepMode === "soon"){   // compte à rebours dans la fenêtre ; si le temps est écoulé, on passe à « expiré »
+      if (m.status === "reserved" && m.until > B.now()){ const left = m.until - B.now(), k = $("kLeft"); if (k) k.textContent = `${Math.floor(left/60000)}:${String(Math.floor(left/1000)%60).padStart(2,"0")}`; }
+      else { keepAsked = "expired:" + (m.until || 0); askKeep("expired"); }
+      return;
+    }
+    if (keepMode) return;
+    if (m.status === "reserved" && m.until > B.now() && Date.now() - lastActivity > 60000 && m.until - B.now() < 75000){
+      const key = "soon:" + m.until; if (keepAsked !== key){ keepAsked = key; askKeep("soon"); }
+    } else if (m.status === "reserved" && m.until <= B.now()){
+      const key = "expired:" + m.until; if (keepAsked !== key){ keepAsked = key; askKeep("expired"); }
+    }
+  }
+  $("kKeep").onclick = () => { closeKeep(); touchActivity(); const m = me(); if (m.status === "reserved" && m.until > B.now()) reserve(Math.max(m.n, batch.length + 1)); };
+  $("kDrop").onclick = async () => {
+    closeKeep();
+    snapshot(); px.fill(0); batch = []; saveBatch(); store.set("mosaic-draft", enc(px)); renderBatch(); renderEd();
+    if (me().status !== "none"){ await B.release(); state.me = { status: "none" }; }
+    renderResv(); refreshEditor();
+    toast(t("C'est noté : ta case est libérée. Tu peux recommencer quand tu veux."));
+  };
+  $("keepModal").addEventListener("click", e => { if (e.target.id === "keepModal") $("kKeep").click(); });
 
   /* ---------- ÉDITEUR ---------- */
   const ed = $("ed"), ectx = ed.getContext("2d");
@@ -411,7 +462,7 @@
     const k=e.key.toLowerCase();
     if ((e.ctrlKey||e.metaKey) && k==="z"){ e.preventDefault(); e.shiftKey?redo():undo(); return; }
     if ((e.ctrlKey||e.metaKey) && k==="y"){ e.preventDefault(); redo(); return; }
-    if (document.querySelector(".modal.open")){ if (k==="escape"){ closePay(); closeFiche(); } return; }
+    if (document.querySelector(".modal.open")){ if (k==="escape"){ if (keepMode) $("kKeep").click(); closePay(); closeFiche(); } return; }
     if (lgPage){ if (k==="escape") closeLegal(); return; }
     if (gOpen){ if (k==="arrowleft"){ e.preventDefault(); gStep(-1); } else if (k==="arrowright"){ e.preventDefault(); gStep(1); } else if (k==="escape") closeGallery(); return; }
     if (e.shiftKey && k.startsWith("arrow")){ e.preventDefault(); shift(k==="arrowleft"?-1:k==="arrowright"?1:0, k==="arrowup"?-1:k==="arrowdown"?1:0); return; }
@@ -1011,7 +1062,7 @@
     $("mPrice").textContent = euros(mine.length);
     $("mSig").textContent = $("sig").value.trim() || anon();
     $("confirm").textContent = CONF.payment === "mock" ? t("Simuler le paiement") : t("Payer {p}", { p: euros(mine.length) });
-    const seq = await contextSeq(a, 3, mine); let k=0;
+    const seq = mine.map(pxImage); let k=0;   // seulement tes pas : ceux des autres peuvent encore changer
     clearInterval(prevTimer); pctx.putImageData(seq[0],0,0);
     prevTimer = setInterval(()=>{ k=(k+1)%seq.length; pctx.putImageData(seq[k],0,0); }, 1000/FPS);
     const free = mine.length >= 3;
@@ -1121,5 +1172,6 @@
     if (!I18N.remembered() && CONF.country) I18N.set(I18N.detect(CONF.country));
     setupConsent(); applyLang();
     handleReturn(); handleRoute();
+    if (hasDrawing() && !store.get("mosaic-pending") && !/[?&](paid|annule)=/.test(location.search) && me().status !== "reserved") setTimeout(() => { if (!keepMode && !$("modal").classList.contains("open")) askKeep("resume"); }, 600);
   })();
 })();
