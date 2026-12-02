@@ -347,6 +347,9 @@
 #ts.flash{animation:tsFlash 1.2s ease 2}
 @keyframes tsFlash{0%,100%{outline:2px solid transparent;outline-offset:4px}50%{outline:2px solid #e8c547;outline-offset:4px}}
 
+  .tool .lgS{display:none}
+  @media (max-width:900px){ .tool .lgL{display:none} .tool .lgS{display:inline} .tool{min-width:48px} }
+
 </style>
 </head>
 <body>
@@ -404,7 +407,9 @@
       <button class="tool" data-tool="line" title="Ligne droite (L)">
         <svg viewBox="0 0 10 10"><path fill="currentColor" d="M8 1h1v1H8zM7 2h1v1H7zM6 3h1v1H6zM5 4h1v1H5zM4 5h1v1H4zM3 6h1v1H3zM2 7h1v1H2zM1 8h1v1H1z"/></svg><span data-i18n="tool.line">ligne</span><kbd>L</kbd></button>
       <button class="tool" data-tool="rect" title="Rectangle (R)">
-        <svg viewBox="0 0 10 10"><path fill="currentColor" d="M1 2h8v1H1zM1 7h8v1H1zM1 3h1v4H1zM8 3h1v4H8z"/></svg><span data-i18n="tool.rect">rectangle</span><kbd>R</kbd></button>
+        <svg viewBox="0 0 10 10"><path fill="currentColor" d="M1 2h8v1H1zM1 7h8v1H1zM1 3h1v4H1zM8 3h1v4H8z"/></svg><span class="lgL" data-i18n="tool.rect">rectangle</span><span class="lgS" data-i18n="tool.rectS">rect.</span><kbd>R</kbd></button>
+      <button class="tool" data-tool="ellipse" title="Cercle (C) · Maj : cercle parfait">
+        <svg viewBox="0 0 10 10"><path fill="currentColor" d="M3 1h4v1H3zM2 2h1v1H2zM7 2h1v1H7zM1 3h1v4H1zM8 3h1v4H8zM2 7h1v1H2zM7 7h1v1H7zM3 8h4v1H3z"/></svg><span data-i18n="tool.ellipse">cercle</span><kbd>C</kbd></button>
       <button class="tool" data-tool="fill" title="Pot de peinture (G)">
         <svg viewBox="0 0 10 10"><path fill="currentColor" d="M4 1h1v1h1v1h1v1h1v1H7v1H6v1H5v1H4V7H3V6H2V5H1V4h1V3h1V2h1zM8 6h1v2H8z"/></svg><span data-i18n="tool.fill">remplir</span><kbd>G</kbd></button>
       <button class="tool" data-tool="pick" title="Pipette (I)">
@@ -703,7 +708,7 @@
     "@num": "your frame will be #",
     "@leg.onion": "your previous steps (onion skin)", "@leg.guide": "guide: the walking robot",
     "@zoom": "reset zoom",
-    "@tool.pen": "pencil", "@tool.eraser": "eraser", "@tool.line": "line", "@tool.rect": "rectangle", "@tool.fill": "fill",
+    "@tool.pen": "pencil", "@tool.eraser": "eraser", "@tool.line": "line", "@tool.rect": "rectangle", "@tool.rectS": "rect.", "@tool.ellipse": "circle", "@tool.fill": "fill",
     "@tool.pick": "picker", "@tool.mirror": "mirror", "@tool.undo": "undo", "@tool.redo": "redo", "@tool.clear": "clear",
     "@h.pal": "Palette · 64 colours", "@h.size": "Brush size", "@h.view": "Display", "@onion.l": "onion skin of your previous steps",
     "@onion.none": "none", "@guide.l": "guide · pose", "@grid.l": "grid", "@h.pv": "Motion preview", "@pv.n": "your steps one after another, as in the walk",
@@ -1537,6 +1542,27 @@
     for(;;){ stamp(x0,y0,c); if (x0===x1&&y0===y1) break; const e2=2*e; if (e2>=dy){ e+=dy; x0+=sx; } if (e2<=dx){ e+=dx; y0+=sy; } }
   }
   function rect(x0,y0,x1,y1,c){ line(x0,y0,x1,y0,c); line(x1,y0,x1,y1,c); line(x1,y1,x0,y1,c); line(x0,y1,x0,y0,c); }
+  // cercle / ellipse inscrit dans le rectangle (x0,y0)-(x1,y1), tracé pixel par pixel (algorithme de Bresenham pour l'ellipse)
+  function ellipse(x0,y0,x1,y1,c){
+    let a = Math.abs(x1-x0), b = Math.abs(y1-y0), b1 = b & 1;
+    let dx = 4*(1-a)*b*b, dy = 4*(b1+1)*a*a, err = dx + dy + b1*a*a, e2;
+    if (x0 > x1){ x0 = x1; x1 += a; } if (y0 > y1) y0 = y1;
+    y0 += (b+1) >> 1; y1 = y0 - b1;
+    const A8 = 8*a*a, B8 = 8*b*b;
+    do {
+      stamp(x1,y0,c); stamp(x0,y0,c); stamp(x0,y1,c); stamp(x1,y1,c);
+      e2 = 2*err;
+      if (e2 <= dy){ y0++; y1--; err += dy += A8; }
+      if (e2 >= dx || 2*err > dy){ x0++; x1--; err += dx += B8; }
+    } while (x0 <= x1);
+    while (y0 - y1 <= b){ stamp(x0-1,y0,c); stamp(x1+1,y0++,c); stamp(x0-1,y1,c); stamp(x1+1,y1--,c); }
+  }
+  // avec Maj : cercle parfait (la boîte devient carrée)
+  function shapeEnd(x, y, e){
+    if (!e || !e.shiftKey) return [x, y];
+    const d = Math.max(Math.abs(x - sx0), Math.abs(y - sy0));
+    return [sx0 + (x < sx0 ? -d : d), sy0 + (y < sy0 ? -d : d)];
+  }
   function flood(x,y,c){
     const t = px[y*W+x]; if (t===c) return; const st=[y*W+x];
     while (st.length){ const i=st.pop(); if (px[i]!==t) continue; px[i]=c; const X=i%W, Y=(i/W)|0;
@@ -1586,6 +1612,7 @@
     if (tool==="pen"||tool==="eraser") stamp(x,y, tool==="eraser"?0:color);
     else if (tool==="line") line(x,y,x,y,color);
     else if (tool==="rect") rect(x,y,x,y,color);
+    else if (tool==="ellipse") ellipse(x,y,x,y,color);
     renderEd();
   });
   // curseur : le carré de pixels que le pinceau va toucher (taille 1 = 1 pixel, 2 = 2 × 2, 3 = 3 × 3)
@@ -1612,7 +1639,8 @@
     const [x,y]=cell(e);
     if (tool==="pen"||tool==="eraser"){ if (x!==lx||y!==ly){ line(lx,ly,x,y, tool==="eraser"?0:color); lx=x; ly=y; renderEd(); } }
     else if (tool==="line"){ px = base.slice(); line(sx0,sy0,x,y,color); renderEd(); }
-    else if (tool==="rect"){ px = base.slice(); rect(sx0,sy0,x,y,color); renderEd(); }
+    else if (tool==="rect"){ px = base.slice(); const [ex, ey] = shapeEnd(x, y, e); rect(sx0,sy0,ex,ey,color); renderEd(); }
+    else if (tool==="ellipse"){ px = base.slice(); const [ex, ey] = shapeEnd(x, y, e); ellipse(sx0,sy0,ex,ey,color); renderEd(); }
   });
   const end = e => {
     if (e && e.pointerType === "touch"){ touches.delete(e.pointerId); if (touches.size < 2) pinch = null; }
@@ -1658,7 +1686,7 @@
     if (gOpen){ if (k==="arrowleft"){ e.preventDefault(); gStep(-1); } else if (k==="arrowright"){ e.preventDefault(); gStep(1); } else if (k==="escape") closeGallery(); return; }
     if (e.shiftKey && k.startsWith("arrow")){ e.preventDefault(); shift(k==="arrowleft"?-1:k==="arrowright"?1:0, k==="arrowup"?-1:k==="arrowdown"?1:0); return; }
     if (k==="b") setTool("pen"); else if (k==="e") setTool("eraser"); else if (k==="g") setTool("fill"); else if (k==="i") setTool("pick");
-    else if (k==="l") setTool("line"); else if (k==="r") setTool("rect"); else if (k==="x") mirror();
+    else if (k==="l") setTool("line"); else if (k==="r") setTool("rect"); else if (k==="c" && !e.ctrlKey && !e.metaKey) setTool("ellipse"); else if (k==="x") mirror();
     else if (k==="o") setOnion((onion+1)%4);
     else if (k==="m") $("guide").click();
     else if (k==="#") $("grid").click();

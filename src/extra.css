@@ -191,3 +191,6 @@
 
 #ts.flash{animation:tsFlash 1.2s ease 2}
 @keyframes tsFlash{0%,100%{outline:2px solid transparent;outline-offset:4px}50%{outline:2px solid #e8c547;outline-offset:4px}}
+
+  .tool .lgS{display:none}
+  @media (max-width:900px){ .tool .lgL{display:none} .tool .lgS{display:inline} .tool{min-width:48px} }

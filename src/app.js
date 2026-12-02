@@ -372,6 +372,27 @@
     for(;;){ stamp(x0,y0,c); if (x0===x1&&y0===y1) break; const e2=2*e; if (e2>=dy){ e+=dy; x0+=sx; } if (e2<=dx){ e+=dx; y0+=sy; } }
   }
   function rect(x0,y0,x1,y1,c){ line(x0,y0,x1,y0,c); line(x1,y0,x1,y1,c); line(x1,y1,x0,y1,c); line(x0,y1,x0,y0,c); }
+  // cercle / ellipse inscrit dans le rectangle (x0,y0)-(x1,y1), tracé pixel par pixel (algorithme de Bresenham pour l'ellipse)
+  function ellipse(x0,y0,x1,y1,c){
+    let a = Math.abs(x1-x0), b = Math.abs(y1-y0), b1 = b & 1;
+    let dx = 4*(1-a)*b*b, dy = 4*(b1+1)*a*a, err = dx + dy + b1*a*a, e2;
+    if (x0 > x1){ x0 = x1; x1 += a; } if (y0 > y1) y0 = y1;
+    y0 += (b+1) >> 1; y1 = y0 - b1;
+    const A8 = 8*a*a, B8 = 8*b*b;
+    do {
+      stamp(x1,y0,c); stamp(x0,y0,c); stamp(x0,y1,c); stamp(x1,y1,c);
+      e2 = 2*err;
+      if (e2 <= dy){ y0++; y1--; err += dy += A8; }
+      if (e2 >= dx || 2*err > dy){ x0++; x1--; err += dx += B8; }
+    } while (x0 <= x1);
+    while (y0 - y1 <= b){ stamp(x0-1,y0,c); stamp(x1+1,y0++,c); stamp(x0-1,y1,c); stamp(x1+1,y1--,c); }
+  }
+  // avec Maj : cercle parfait (la boîte devient carrée)
+  function shapeEnd(x, y, e){
+    if (!e || !e.shiftKey) return [x, y];
+    const d = Math.max(Math.abs(x - sx0), Math.abs(y - sy0));
+    return [sx0 + (x < sx0 ? -d : d), sy0 + (y < sy0 ? -d : d)];
+  }
   function flood(x,y,c){
     const t = px[y*W+x]; if (t===c) return; const st=[y*W+x];
     while (st.length){ const i=st.pop(); if (px[i]!==t) continue; px[i]=c; const X=i%W, Y=(i/W)|0;
@@ -421,6 +442,7 @@
     if (tool==="pen"||tool==="eraser") stamp(x,y, tool==="eraser"?0:color);
     else if (tool==="line") line(x,y,x,y,color);
     else if (tool==="rect") rect(x,y,x,y,color);
+    else if (tool==="ellipse") ellipse(x,y,x,y,color);
     renderEd();
   });
   // curseur : le carré de pixels que le pinceau va toucher (taille 1 = 1 pixel, 2 = 2 × 2, 3 = 3 × 3)
@@ -447,7 +469,8 @@
     const [x,y]=cell(e);
     if (tool==="pen"||tool==="eraser"){ if (x!==lx||y!==ly){ line(lx,ly,x,y, tool==="eraser"?0:color); lx=x; ly=y; renderEd(); } }
     else if (tool==="line"){ px = base.slice(); line(sx0,sy0,x,y,color); renderEd(); }
-    else if (tool==="rect"){ px = base.slice(); rect(sx0,sy0,x,y,color); renderEd(); }
+    else if (tool==="rect"){ px = base.slice(); const [ex, ey] = shapeEnd(x, y, e); rect(sx0,sy0,ex,ey,color); renderEd(); }
+    else if (tool==="ellipse"){ px = base.slice(); const [ex, ey] = shapeEnd(x, y, e); ellipse(sx0,sy0,ex,ey,color); renderEd(); }
   });
   const end = e => {
     if (e && e.pointerType === "touch"){ touches.delete(e.pointerId); if (touches.size < 2) pinch = null; }
@@ -493,7 +516,7 @@
     if (gOpen){ if (k==="arrowleft"){ e.preventDefault(); gStep(-1); } else if (k==="arrowright"){ e.preventDefault(); gStep(1); } else if (k==="escape") closeGallery(); return; }
     if (e.shiftKey && k.startsWith("arrow")){ e.preventDefault(); shift(k==="arrowleft"?-1:k==="arrowright"?1:0, k==="arrowup"?-1:k==="arrowdown"?1:0); return; }
     if (k==="b") setTool("pen"); else if (k==="e") setTool("eraser"); else if (k==="g") setTool("fill"); else if (k==="i") setTool("pick");
-    else if (k==="l") setTool("line"); else if (k==="r") setTool("rect"); else if (k==="x") mirror();
+    else if (k==="l") setTool("line"); else if (k==="r") setTool("rect"); else if (k==="c" && !e.ctrlKey && !e.metaKey) setTool("ellipse"); else if (k==="x") mirror();
     else if (k==="o") setOnion((onion+1)%4);
     else if (k==="m") $("guide").click();
     else if (k==="#") $("grid").click();
