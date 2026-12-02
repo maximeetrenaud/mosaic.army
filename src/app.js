@@ -584,6 +584,10 @@
     // le calque n'a de sens qu'à partir du 2e pas de ta série
     $("onionRow").classList.toggle("hidden", !batch.length); $("legOnion").classList.toggle("hidden", !batch.length);
     $("pvBox").classList.toggle("hidden", !showPv);
+    // partager son dessin (image, ou vidéo dès 2 pas) reste possible sans payer
+    const nm = myFrames().length;
+    $("shareMine").classList.toggle("hidden", !nm);
+    $("shareMine").textContent = nm > 1 ? t("⤴ partager ma série") : t("⤴ partager mon dessin");
     if (!showPv && pvTimer){ clearInterval(pvTimer); pvTimer = null; $("pvBtn").textContent = t("▶ jouer"); }
     if (!pvTimer) renderPvStill();
   }
@@ -908,6 +912,7 @@
   $("shareBtn").onclick = () => { if (maxSlot) openShare("walk", idx + 1); };
   $("fVideo").onclick = () => { const s = ficheSlot; closeFiche(); openShare("walk", s); };
   $("pvVideoBtn").onclick = () => openShare("mine");
+  $("shareMine").onclick = () => openShare("mine");
   $("fullVideo").onclick = () => openShare("mine");
 
   /* ---------- PAYS : qui fait marcher la marche ---------- */

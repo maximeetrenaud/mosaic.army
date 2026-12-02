@@ -461,6 +461,7 @@
         <div class="actBox">
           <button class="ghostbtn" id="nextBtn" data-i18n="nextBtn">＋ dessiner le pas suivant</button>
           <button class="pay" id="payBtn">+ mon pas · 2 €</button>
+          <button class="ghostbtn hidden" id="shareMine">⤴ partager mon dessin</button>
         </div>
       </div>
     </div>
@@ -880,6 +881,7 @@
     "Simuler le paiement": "Simulate payment", "Payer {p}": "Pay {p}", "Un instant…": "One moment…",
     "Ton dernier pas reprend-il la pose {p}/8 (en bleu) ?": "Does your last step return to pose {p}/8 (in blue)?",
     "Merci ! Tes {n} pas sont dans la marche.": "Thank you! Your {n} steps are in the walk.", "Merci ! Ton pas est dans la marche.": "Thank you! Your step is in the walk.",
+    "⤴ partager ma série": "⤴ share my series", "⤴ partager mon dessin": "⤴ share my drawing",
     "Merci ! Tes pas n°{a} à {z} sont dans la marche.": "Thank you! Your steps #{a} to #{z} are in the walk.",
     "Tes pas n°{a} à {z} sont dans la marche ! Crée la vidéo de ta série pour la partager en story.": "Your steps #{a} to #{z} are in the walk! Create the video of your series to share it in your story.",
     " Tes NFT arrivent par e-mail.": " Your NFTs are on their way by email.", " Ton NFT arrive par e-mail.": " Your NFT is on its way by email.",
@@ -1749,6 +1751,10 @@
     // le calque n'a de sens qu'à partir du 2e pas de ta série
     $("onionRow").classList.toggle("hidden", !batch.length); $("legOnion").classList.toggle("hidden", !batch.length);
     $("pvBox").classList.toggle("hidden", !showPv);
+    // partager son dessin (image, ou vidéo dès 2 pas) reste possible sans payer
+    const nm = myFrames().length;
+    $("shareMine").classList.toggle("hidden", !nm);
+    $("shareMine").textContent = nm > 1 ? t("⤴ partager ma série") : t("⤴ partager mon dessin");
     if (!showPv && pvTimer){ clearInterval(pvTimer); pvTimer = null; $("pvBtn").textContent = t("▶ jouer"); }
     if (!pvTimer) renderPvStill();
   }
@@ -2073,6 +2079,7 @@
   $("shareBtn").onclick = () => { if (maxSlot) openShare("walk", idx + 1); };
   $("fVideo").onclick = () => { const s = ficheSlot; closeFiche(); openShare("walk", s); };
   $("pvVideoBtn").onclick = () => openShare("mine");
+  $("shareMine").onclick = () => openShare("mine");
   $("fullVideo").onclick = () => openShare("mine");
 
   /* ---------- PAYS : qui fait marcher la marche ---------- */

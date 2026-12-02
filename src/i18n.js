@@ -188,6 +188,7 @@
     "Simuler le paiement": "Simulate payment", "Payer {p}": "Pay {p}", "Un instant…": "One moment…",
     "Ton dernier pas reprend-il la pose {p}/8 (en bleu) ?": "Does your last step return to pose {p}/8 (in blue)?",
     "Merci ! Tes {n} pas sont dans la marche.": "Thank you! Your {n} steps are in the walk.", "Merci ! Ton pas est dans la marche.": "Thank you! Your step is in the walk.",
+    "⤴ partager ma série": "⤴ share my series", "⤴ partager mon dessin": "⤴ share my drawing",
     "Merci ! Tes pas n°{a} à {z} sont dans la marche.": "Thank you! Your steps #{a} to #{z} are in the walk.",
     "Tes pas n°{a} à {z} sont dans la marche ! Crée la vidéo de ta série pour la partager en story.": "Your steps #{a} to #{z} are in the walk! Create the video of your series to share it in your story.",
     " Tes NFT arrivent par e-mail.": " Your NFTs are on their way by email.", " Ton NFT arrive par e-mail.": " Your NFT is on its way by email.",
