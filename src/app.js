@@ -1156,12 +1156,11 @@
       sctx.putImageData(img, 0, 0); fctx.drawImage(scratch, x, 0, xw, th);
       if (frHover === slot && live){ fctx.fillStyle = "rgba(255,255,255,.12)"; fctx.fillRect(x, 0, xw, th); }
       fctx.fillStyle = "rgba(20,17,26,.12)"; fctx.fillRect(x, 0, Math.max(1, d), th * .82);   // fine séparation entre deux pas
-      if (live && slot === idx + 1){ fctx.strokeStyle = "#ffc825"; fctx.lineWidth = 3 * d; fctx.strokeRect(x + 1.5 * d, 1.5 * d, xw - 3 * d, th - 3 * d); }
       if (live && slot === frSel){ fctx.strokeStyle = "#ea323c"; fctx.lineWidth = 4 * d; fctx.strokeRect(x + 2 * d, 2 * d, xw - 4 * d, th - 4 * d); }
       // légende sous le dessin : numéro et auteur
       const f = live ? frameAt(slot) : null;
       fctx.textAlign = "left"; fctx.save(); fctx.beginPath(); fctx.rect(x, th, xw - 4 * d, FR_LABEL * d); fctx.clip();
-      fctx.fillStyle = live && slot === idx + 1 ? "#ffc825" : "#a59cae";
+      fctx.fillStyle = live && slot === frSel ? "#ea323c" : "#a59cae";
       fctx.fillText(live ? "n°" + nf(slot) : "", x + 5 * d, th + 9 * d);
       fctx.fillStyle = "#f4efe6"; fctx.fillText(f ? (f.name || anon()) + (f.c ? " " + flag(f.c) : "") : "", x + 5 * d, th + 22 * d);
       fctx.restore();
@@ -1244,7 +1243,14 @@
   $("frPrev").onclick = () => frPage(-1); $("frNext").onclick = () => frPage(1);
   $("frStart").onclick = () => frGoto(0, true);
   $("frEnd").onclick = () => frGoto(1e9, true);
-  $("mvNow").onclick = () => { if (!maxSlot) return; const g = frGeom(); frGoto(idx - g.per / 2 + 0.5, true); };
+  // aller directement à un pas en tapant son numéro : la frise s'y place et le sélectionne
+  $("frGo").addEventListener("submit", e => {
+    e.preventDefault();
+    const n = parseInt($("frGoIn").value.replace(/\D/g, ""), 10);
+    if (!n || !maxSlot) return;
+    if (n > maxSlot){ toast(t("Il n'y a pas encore de pas n°{s} : la marche en compte {n}.", { s: nf(n), n: nf(maxSlot) })); return; }
+    const g = frGeom(); frSelect(n); frGoto(n - 1 - g.per / 2 + 0.5, true); $("frGoIn").blur();
+  });
   $("frPlay").onclick = () => { frUserPaused = !frUserPaused; frPausedUntil = 0; $("frPlay").firstChild.textContent = frUserPaused ? "▶︎" : "❚❚"; $("frPlay").setAttribute("aria-label", frUserPaused ? "Lecture" : "Pause"); };
   $("frRange").addEventListener("input", e => frGoto(+e.target.value - 1, false));
   frReady = true;

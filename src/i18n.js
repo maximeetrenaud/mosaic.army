@@ -154,6 +154,7 @@
     "La frise se remplira pas à pas. Le prochain dessin, ce peut être le tien.": "The frieze will fill up step by step. The next drawing could be yours.",
     "{n} pas · fais glisser pour remonter le temps": "{n} steps · drag to travel back in time",
     "ton pas ici": "your step here", "dessiner →": "draw →",
+    "@fr.go.l": "go to step #", "@fr.go": "go", "Il n'y a pas encore de pas n°{s} : la marche en compte {n}.": "There's no step #{s} yet: the walk has {n}.",
     "@fr.img": "⤓ image", "@fr.fiche": "see its page",
     "Clique sur un pas pour l'enregistrer en image, ou en vidéo de 10, 20 ou 30 secondes à partir de lui.": "Click a step to save it as an image, or as a 10, 20 or 30-second video starting from it.",
     "en attente d'un dessin": "waiting for a drawing",
@@ -166,7 +167,7 @@
     "pas n°{s} · en attente d'un dessin": "step #{s} · waiting for a drawing", "pas n°{s}": "step #{s}",
 
     "@mv.h": "The whole walk",
-    "@mv.p": "Every step, one after another, from the very first to the latest. Drag the frieze to travel back in time, click a step to save it as an image or a video. The step framed in yellow is the one playing at the top of the page.",
+    "@mv.p": "Every step, one after another, from the very first to the latest. Drag the frieze to travel back in time, click a step to save it as an image or a video.",
     "@mv.now": "go to the current step",
     "@cred.go": "search", "@cred.clear": "show all", "@cred.more": "show more",
     "ph:un nom ou un numéro de pas": "a name or a step number",
