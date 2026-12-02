@@ -1156,11 +1156,11 @@
       sctx.putImageData(img, 0, 0); fctx.drawImage(scratch, x, 0, xw, th);
       if (frHover === slot && live){ fctx.fillStyle = "rgba(255,255,255,.12)"; fctx.fillRect(x, 0, xw, th); }
       fctx.fillStyle = "rgba(20,17,26,.12)"; fctx.fillRect(x, 0, Math.max(1, d), th * .82);   // fine séparation entre deux pas
-      if (live && slot === frSel){ fctx.strokeStyle = "#ea323c"; fctx.lineWidth = 4 * d; fctx.strokeRect(x + 2 * d, 2 * d, xw - 4 * d, th - 4 * d); }
+      if (live && slot === frSel){ fctx.strokeStyle = "#ffc825"; fctx.lineWidth = 4 * d; fctx.strokeRect(x + 2 * d, 2 * d, xw - 4 * d, th - 4 * d); }
       // légende sous le dessin : numéro et auteur
       const f = live ? frameAt(slot) : null;
       fctx.textAlign = "left"; fctx.save(); fctx.beginPath(); fctx.rect(x, th, xw - 4 * d, FR_LABEL * d); fctx.clip();
-      fctx.fillStyle = live && slot === frSel ? "#ea323c" : "#a59cae";
+      fctx.fillStyle = live && slot === frSel ? "#ffc825" : "#a59cae";
       fctx.fillText(live ? "n°" + nf(slot) : "", x + 5 * d, th + 9 * d);
       fctx.fillStyle = "#f4efe6"; fctx.fillText(f ? (f.name || anon()) + (f.c ? " " + flag(f.c) : "") : "", x + 5 * d, th + 22 * d);
       fctx.restore();
