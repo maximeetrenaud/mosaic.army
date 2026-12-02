@@ -111,6 +111,10 @@
   .admin-row .del{border:1px solid var(--red);color:var(--red);background:transparent;padding:6px 10px}
   .admin-row .del.armed{background:var(--red);color:var(--paper)}
   footer{border-top:1px solid var(--line);padding:18px 20px;color:var(--muted);font-size:12px;text-align:center}
+  .social{display:flex;justify-content:center;gap:18px;margin:0 0 12px}
+  .social a{display:inline-flex;align-items:center;gap:7px;color:var(--paper);text-decoration:none;font-size:13px}
+  .social a:hover{color:var(--yellow)}
+  .social svg{width:16px;height:16px;image-rendering:pixelated;shape-rendering:crispEdges}
 
   /* ---------- MODALE ---------- */
   .modal{position:fixed;inset:0;background:rgba(10,8,14,.82);display:none;align-items:center;justify-content:center;padding:20px;z-index:10;overflow:auto}

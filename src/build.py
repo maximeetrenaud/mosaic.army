@@ -13,10 +13,14 @@ shared = (SITE / "shared.js").read_text()
 app = (SRC / "app.js").read_text()
 i18n = (SRC / "i18n.js").read_text() + "\n" + (SRC / "legal.js").read_text()
 
-def build(head, scripts):
-    return page.replace("{{CSS}}", css).replace("{{HEAD_SCRIPTS}}", head).replace("{{SCRIPTS}}", scripts)
+import base64
+FAV = (SITE / "favicon.svg").read_text()
+ICONS_SITE = '<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">\n<link rel="apple-touch-icon" href="/apple-touch-icon.png">'
+ICONS_PROTO = '<link rel="icon" href="data:image/svg+xml;base64,' + base64.b64encode(FAV.encode()).decode() + '">'
+def build(head, scripts, icons=ICONS_SITE):
+    return page.replace("{{CSS}}", css).replace("{{ICONS}}", icons).replace("{{HEAD_SCRIPTS}}", head).replace("{{SCRIPTS}}", scripts)
 
-proto = build("", f"<script>\n{shared}\n</script>\n<script>\n{i18n}\n</script>\n<script>\n{(SRC / 'backend-artifact.js').read_text()}\n</script>\n<script>\n{app}\n</script>")
+proto = build("", icons=ICONS_PROTO, scripts=f"<script>\n{shared}\n</script>\n<script>\n{i18n}\n</script>\n<script>\n{(SRC / 'backend-artifact.js').read_text()}\n</script>\n<script>\n{app}\n</script>")
 PROTO.write_text(proto)
 site = build('<script src="/shared.js"></script>', f"<script>\n{i18n}\n</script>\n<script>\n{(SRC / 'backend-php.js').read_text()}\n</script>\n<script>\n{app}\n</script>")
 (SITE / "index.html").write_text(site)
