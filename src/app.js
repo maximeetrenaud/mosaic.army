@@ -303,7 +303,9 @@
   let editIdx = null, tailPx = null;
   let batch = [];
 
-  { const d = dec(store.get("mosaic-draft")); if (d) px = d; $("sig").value = store.get("mosaic-sig") || ""; }
+  { const d = dec(store.get("mosaic-draft")); if (d) px = d; }
+  // la signature se demande au moment du paiement ; on la garde pour la prochaine fois
+  let sigName = store.get("mosaic-sig") || "";
   try { const b = JSON.parse(store.get("mosaic-batch")||"[]"); if (Array.isArray(b)) batch = b.map(dec).filter(Boolean).slice(0,23); } catch(e){}
   let saveT; const saveDraft = () => { clearTimeout(saveT); saveT = setTimeout(()=>{
     if (editIdx !== null){ batch[editIdx] = px.slice(); saveBatch(); store.set("mosaic-draft", enc(tailPx)); } else store.set("mosaic-draft", enc(px));
@@ -502,7 +504,6 @@
   document.querySelectorAll("#onionSel button").forEach(b => b.onclick = () => setOnion(+b.dataset.o));
   $("grid").onchange = e => { showGrid=e.target.checked; renderEd(); };
   $("guide").onchange = e => { showGuide=e.target.checked; renderEd(); };
-  $("sig").oninput = e => store.set("mosaic-sig", e.target.value);
 
   document.addEventListener("keydown", e => {
     if (e.target.tagName==="INPUT") return;
@@ -887,7 +888,6 @@
     btn.disabled = true; prog.classList.remove("hidden"); prog.firstChild.style.width = "0";
     try {
       try { await document.fonts.load("40px Silkscreen"); } catch(e){}
-      const name = $("sig").value.trim() || anon();
       if (sh.kind === "walk"){
         const s0 = sh.slot;
         if (sh.choice === "img"){
@@ -908,11 +908,11 @@
       } else {
         const frames = myFrames();
         if (sh.choice === "img"){
-          sh.blob = await new Promise(r => bigFrame(pxImage(!isEmpty(px) ? px : frames.slice(-1)[0]), t("par {name}", { name })).toBlob(r, "image/png"));
+          sh.blob = await new Promise(r => bigFrame(pxImage(!isEmpty(px) ? px : frames.slice(-1)[0]), "").toBlob(r, "image/png"));
           sh.name = "mosaic.army-mon-pas.png";
         } else {
           btn.textContent = t("Création de la vidéo…");
-          const { blob, ext } = await recordVideo(frames.map(pxImage), t("par {name}", { name }), r => prog.firstChild.style.width = Math.round(100 * r) + "%");
+          const { blob, ext } = await recordVideo(frames.map(pxImage), "", r => prog.firstChild.style.width = Math.round(100 * r) + "%");
           sh.blob = blob; sh.name = `mosaic.army-ma-serie.${ext}`;
         }
       }
@@ -1238,7 +1238,7 @@
     $("mTitle").textContent = mine.length > 1 ? t("Tes pas dans la marche") : t("Ton pas dans la marche");
     $("mNum").textContent = mine.length > 1 ? t("Cases n°{a} à {z}", { a, z }) : t("Case n°{a}", { a });
     $("mPrice").textContent = euros(mine.length);
-    $("mSigIn").value = $("sig").value.trim();
+    $("mSigIn").value = sigName.trim();
     $("confirm").textContent = CONF.payment === "mock" ? t("Simuler le paiement") : t("Payer {p}", { p: euros(mine.length) });
     const seq = mine.map(pxImage); let k=0;   // seulement tes pas : ceux des autres peuvent encore changer
     clearInterval(prevTimer); pctx.putImageData(seq[0],0,0);
@@ -1262,7 +1262,7 @@
 
   function onPublished(n, slot, mine){
     if (slot){   // on montre mes pas tout de suite, la marche les confirmera en arrière-plan
-      const frames = mine || myFrames(), name = $("sig").value.trim() || $("mSigIn").value.trim();
+      const frames = mine || myFrames(), name = $("mSigIn").value.trim() || sigName.trim();
       frames.slice(0, n).forEach((p, k) => justPaid.set(slot + k, { img: pxImage(p), meta: { name, c: CONF.country || "", v: 0, t: Date.now() } }));
       maxSlot = Math.max(maxSlot, slot + n - 1); $("empty").style.display = "none"; $("scrub").max = maxSlot;
       ensureRange(slot, slot + n - 1).then(scheduleRedraw).catch(() => {});
@@ -1300,7 +1300,7 @@
   $("email").addEventListener("input", () => showErr(""));
   $("cgvOk").addEventListener("change", () => showErr(""));
   // la signature saisie dans la fenêtre de paiement et celle du panneau restent identiques
-  $("mSigIn").addEventListener("input", () => { showErr(""); $("sig").value = $("mSigIn").value; store.set("mosaic-sig", $("sig").value); });
+  $("mSigIn").addEventListener("input", () => { showErr(""); sigName = $("mSigIn").value; store.set("mosaic-sig", sigName); });
 
   async function handleReturn(){
     const q = new URLSearchParams(location.search);
