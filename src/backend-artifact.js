@@ -5,6 +5,8 @@
   let db = null, uid = null, H = null;
   let frameDocs = [], resvDocs = new Map(), voteDocs = [], reportDocs = [], revN = 1;
   const M = () => window.Mosaic;
+  // prototype : pas d'adresse IP ici, on prend la région réglée dans le navigateur (fr-FR → France)
+  const myCountry = () => { try { const r = new Intl.Locale(navigator.language || "").maximize().region; return /^[A-Z]{2}$/.test(r || "") ? r : ""; } catch(e){ return ""; } };
   const rid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
   const err = m => new Error(window.I18N ? I18N.t(m) : m);
 
@@ -14,7 +16,7 @@
     const rc = reportCounts(), out = [];
     for (const d of frameDocs) for (const it of d.items){
       const n = rc.get(it.id) || 0;
-      out.push({ id: it.id, slot: it.slot, t: it.t, name: it.name, rle: it.px, sub: d.id, doc: d.id, reports: n, hidden: n >= HIDE_AT });
+      out.push({ id: it.id, slot: it.slot, t: it.t, name: it.name, rle: it.px, sub: d.id, doc: d.id, reports: n, hidden: n >= HIDE_AT, c: it.c || "" });
     }
     return out;
   }
@@ -56,7 +58,7 @@
     const ctx = cv.getContext("2d");
     for (let i = 0; i < CHUNK; i++){
       const slot = k * CHUNK + i + 1, f = by.get(slot); if (!f) continue;
-      frames.push({ slot, id: f.id, name: f.name, t: f.t, sub: f.sub, v: votes.get(f.id) || 0 });
+      frames.push({ slot, id: f.id, name: f.name, t: f.t, sub: f.sub, v: votes.get(f.id) || 0, c: f.c });
       const p = dec(f.rle) || new Uint8Array(W * Hh), d = new ImageData(W, Hh);
       for (let n = 0; n < W * Hh; n++){ const c = RGB[p[n]] || [255,255,255]; d.data[n*4] = c[0]; d.data[n*4+1] = c[1]; d.data[n*4+2] = c[2]; d.data[n*4+3] = 255; }
       ctx.putImageData(d, (i % SHEET_COLS) * W, Math.floor(i / SHEET_COLS) * Hh);
@@ -130,7 +132,7 @@
       if (!db){ H.onState({ me: { status: "none" } }); return conf; }
       db.collection("frames").onSnapshot(snap => {
         frameDocs = snap.docs.map(doc => ({ id: doc.id, items: ((doc.data()||{}).items || []).filter(it => it && it.fmt === FMT && typeof it.id === "string" && Number.isInteger(it.slot) && it.slot > 0 && typeof it.px === "string")
-          .map(it => ({ id: it.id, slot: it.slot, t: +it.t || 0, name: typeof it.name === "string" ? it.name.slice(0,24) : "", px: it.px })) }));
+          .map(it => ({ id: it.id, slot: it.slot, t: +it.t || 0, name: typeof it.name === "string" ? it.name.slice(0,24) : "", px: it.px, c: /^[A-Z]{2}$/.test(it.c || "") ? it.c : "" })) }));
         changed();
       }, () => {});
       db.collection("resv").onSnapshot(snap => {
@@ -145,12 +147,19 @@
     },
     async getChunk(k){ const key = k + ":" + revN; if (!sheets.has(key)) sheets.set(key, buildChunk(k)); return sheets.get(key); },
     async mosaicImage(){ return mosaicCanvas(); },
-    async top(){
+    async top(){ return (await this.topPage(0, 12)).top; },
+    async topPage(offset, limit){
       const by = liveBySlot(), votes = voteCounts();
-      return [...by.values()].map(f => ({ slot: f.slot, id: f.id, name: f.name, v: votes.get(f.id) || 0 })).filter(x => x.v > 0).sort((a, b) => b.v - a.v || a.slot - b.slot).slice(0, 12);
+      const all = [...by.values()].map(f => ({ slot: f.slot, id: f.id, name: f.name, v: votes.get(f.id) || 0, c: f.c })).filter(x => x.v > 0).sort((a, b) => b.v - a.v || a.slot - b.slot);
+      return { top: all.slice(offset, offset + limit), more: all.length > offset + limit };
+    },
+    async countries(){
+      const m = new Map(); for (const f of liveBySlot().values()) if (f.c) m.set(f.c, (m.get(f.c) || 0) + 1);
+      const top = [...m.entries()].map(([c, n]) => ({ c, n })).sort((a, b) => b.n - a.n || (a.c < b.c ? -1 : 1));
+      return { countries: top.length, top: top.slice(0, 12) };
     },
     async credits({ after, q }){
-      let list = [...liveBySlot().values()].sort((a, b) => a.slot - b.slot).map(f => ({ slot: f.slot, name: f.name, t: f.t, sub: f.sub }));
+      let list = [...liveBySlot().values()].sort((a, b) => a.slot - b.slot).map(f => ({ slot: f.slot, name: f.name, t: f.t, sub: f.sub, c: f.c }));
       q = (q || "").trim();
       if (/^\d+$/.test(q)){ after = +q - 1; q = ""; }
       if (q){ const l = q.toLowerCase(); return { items: list.filter(f => f.name.toLowerCase().startsWith(l)).slice(0, 200), next: null }; }
@@ -168,7 +177,7 @@
       const ref = db.doc("frames/" + uid), cur = await ref.get();
       const items = cur.exists && Array.isArray(cur.data().items) ? cur.data().items.slice() : [];
       const now = Date.now();
-      frames.forEach((px, k) => items.push({ id: rid(), px, name: (name || "").slice(0, 24), t: now, slot: m.start + k, fmt: FMT }));
+      frames.forEach((px, k) => items.push({ id: rid(), px, name: (name || "").slice(0, 24), t: now, slot: m.start + k, fmt: FMT, c: myCountry() }));
       try { await ref.set({ items }); }
       catch(e){ throw err(e && e.code === "quota_exceeded" ? "Ta part de la marche est pleine pour ce prototype." : e && e.code === "invalid_argument" ? "Ton accès ne permet pas de publier (il faut être contributeur)." : "La publication a échoué, réessaie."); }
       await this.release();
@@ -197,6 +206,7 @@
     },
     permalink: slot => `${ARTIFACT_URL}#pas-${slot}`,
     routeFor: slot => slot ? `#pas-${slot}` : location.pathname + location.search,
+    galleryRoute: page => page ? `#galerie-${page}` : "#galerie",
   };
 
   const adminApi = {

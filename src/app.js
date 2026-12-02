@@ -15,6 +15,12 @@
   const anon = () => t("anonyme");
   const plural = n => I18N.lang === "en" ? n !== 1 : n > 1;   // 0 artist(s) : singulier en français, pluriel en anglais
   const poseOf = slot => (slot - 1) % 8;
+  // pays : drapeau + nom dans la langue de la page
+  const flag = c => /^[A-Z]{2}$/.test(c || "") ? String.fromCodePoint(...[...c].map(ch => 127397 + ch.charCodeAt(0))) : "";
+  const cnames = {};
+  const cname = c => { if (!c) return ""; const l = I18N.locale();
+    try { cnames[l] = cnames[l] || new Intl.DisplayNames([l], { type: "region" }); return cnames[l].of(c) || c; } catch(e){ return c; } };
+  const fromC = c => c ? ` · ${flag(c)} ${cname(c)}` : "";
   const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }, del(k){ try { localStorage.removeItem(k); } catch(e){} } };
   const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props || {}); kids.forEach(k => e.append(k)); return e; };
 
@@ -111,7 +117,7 @@
   }
   // la marche a changé : on rafraîchit ce qui est affiché (les autres tranches le seront à la demande)
   let lastListsRefresh = 0, listsTimer = null;
-  function refreshLists(){ listsTimer = null; lastListsRefresh = Date.now(); loadTop(); if (!credits.q && !credits.next) loadCredits(true); }
+  function refreshLists(){ listsTimer = null; lastListsRefresh = Date.now(); loadTop(); loadCountries(); if (!credits.q && !credits.next) loadCredits(true); }
   function onRevChange(){
     imgLRU.clear();
     scheduleRedraw();
@@ -143,7 +149,7 @@
     const st = $("status"); $("scrub").value = slot;
     if (f === undefined){ st.textContent = t("pas {s} / {m} · chargement…", { s: slot, m: maxSlot }); $("heart").disabled = true; $("flagBtn").disabled = true; return; }
     lctx.putImageData(slotImage(slot), 0, 0);
-    st.textContent = f ? t("pas {s} / {m} · par {name}", { s: slot, m: maxSlot, name: f.name || anon() }) : t("pas {s} / {m} · en attente d'un dessin", { s: slot, m: maxSlot });
+    st.textContent = f ? t("pas {s} / {m} · par {name}", { s: slot, m: maxSlot, name: f.name || anon() }) + (f.c ? " " + flag(f.c) : "") : t("pas {s} / {m} · en attente d'un dessin", { s: slot, m: maxSlot });
     $("heartN").textContent = f ? (f.v || 0) : 0;
     const mine = f && myVotes.has(f.id);
     $("heart").classList.toggle("on", !!mine); $("heart").firstChild.textContent = mine ? "♥ " : "♡ ";
@@ -413,6 +419,7 @@
     if ((e.ctrlKey||e.metaKey) && k==="z"){ e.preventDefault(); e.shiftKey?redo():undo(); return; }
     if ((e.ctrlKey||e.metaKey) && k==="y"){ e.preventDefault(); redo(); return; }
     if (document.querySelector(".modal.open")){ if (k==="escape"){ closePay(); closeFiche(); } return; }
+    if (gOpen){ if (k==="arrowleft"){ e.preventDefault(); gStep(-1); } else if (k==="arrowright"){ e.preventDefault(); gStep(1); } else if (k==="escape") closeGallery(); return; }
     if (e.shiftKey && k.startsWith("arrow")){ e.preventDefault(); shift(k==="arrowleft"?-1:k==="arrowright"?1:0, k==="arrowup"?-1:k==="arrowdown"?1:0); return; }
     if (k==="b") setTool("pen"); else if (k==="e") setTool("eraser"); else if (k==="g") setTool("fill"); else if (k==="i") setTool("pick");
     else if (k==="l") setTool("line"); else if (k==="r") setTool("rect"); else if (k==="x") mirror();
@@ -483,7 +490,7 @@
     drawLoop();
     try { const r = await B.vote(f.id); f.v = r.count; if (r.on) myVotes.add(f.id); else myVotes.delete(f.id); }
     catch(e){ toast(e.message); if (was) myVotes.add(f.id); else myVotes.delete(f.id); f.v = Math.max(0, (f.v||0) + (was ? 1 : -1)); }
-    drawLoop(); if ($("ficheModal").classList.contains("open")) renderFiche();
+    drawLoop(); if ($("ficheModal").classList.contains("open")) renderFiche(); if (gOpen) paintGallery();
     clearTimeout(vote.t); vote.t = setTimeout(loadTop, 1500);
   }
   $("heart").onclick = () => { setPlaying(false); const f = frameAt(idx+1); if (f) vote(f); };
@@ -548,7 +555,7 @@
       while (j+1 < list.length && list[j+1].sub===f.sub && list[j+1].slot===list[j].slot+1) j++;
       const num = el("a",{href: B.routeFor ? B.routeFor(f.slot) : "#pas-"+f.slot, textContent: i===j ? t("n°{a}", { a: f.slot }) : t("n°{a}–{z}", { a: f.slot, z: list[j].slot })});
       num.onclick = (s => e => { e.preventDefault(); openFiche(s); })(f.slot);
-      box.appendChild(el("li",{}, num, " · ", el("b",{textContent:f.name||anon()}), ` · ${fmtDate(f.t)}`));
+      box.appendChild(el("li",{}, num, " · ", el("b",{textContent:f.name||anon()}), (f.c ? " " + flag(f.c) : "") + ` · ${fmtDate(f.t)}`));
       i = j+1;
     }
   }
@@ -591,7 +598,7 @@
     const meta = $("fMeta"); meta.textContent = "";
     if (f === undefined) meta.append(t("Chargement…"));
     else if (f){
-      meta.append(t("dessiné par "), el("b",{textContent:f.name||anon()}), t(" · {d} · pose {p}/8 · ♥ {v}", { d: fmtDate(f.t), p: poseOf(slot)+1, v: f.v||0 }), el("br"),
+      meta.append(t("dessiné par "), el("b",{textContent:f.name||anon()}), fromC(f.c), t(" · {d} · pose {p}/8 · ♥ {v}", { d: fmtDate(f.t), p: poseOf(slot)+1, v: f.v||0 }), el("br"),
         CONF.nft ? t("Ce pas est un NFT qui appartient à son auteur.") : "");
     } else meta.append(t("Cette case attend encore son dessin (pose {p}/8) : c'est le robot qui marche à sa place.", { p: poseOf(slot)+1 }));
     $("fFlag").classList.toggle("hidden", !f);
@@ -608,11 +615,11 @@
   }
   function closeFiche(){
     $("ficheModal").classList.remove("open"); clearInterval(ficheTimer); ficheTimer = null;
-    try { history.replaceState(null, "", B.routeFor ? B.routeFor(0) : location.pathname + location.search); } catch(e){}
+    try { history.replaceState(null, "", gOpen ? gRoute() : B.routeFor ? B.routeFor(0) : location.pathname + location.search); } catch(e){}
   }
   $("fClose").onclick = closeFiche;
   $("ficheModal").addEventListener("click", e => { if (e.target.id==="ficheModal") closeFiche(); });
-  $("fGo").onclick = () => { idx = ficheSlot - 1; drawLoop(); closeFiche(); window.scrollTo({top:0,behavior:"smooth"}); };
+  $("fGo").onclick = () => { idx = ficheSlot - 1; drawLoop(); closeFiche(); if (gOpen) closeGallery(); window.scrollTo({top:0,behavior:"smooth"}); };
   $("fLoop").onclick = async () => {
     const c = $("fCanvas").getContext("2d");
     if (ficheTimer){ clearInterval(ficheTimer); ficheTimer = null; c.putImageData(slotImage(ficheSlot),0,0); $("fLoop").textContent = t("▶ voir le mouvement"); return; }
@@ -636,6 +643,8 @@
   };
   $("fVideo").onclick = () => makeVideo(ficheSlot, null);
   function handleRoute(){
+    const g = location.hash.match(/^#galerie(?:-(\d+))?$/) || location.pathname.match(/\/galerie(?:\/(\d+))?\/?$/);
+    if (g){ if (!gOpen) openGallery(g[1] ? +g[1] - 1 : null); return; }
     const m = (location.hash.match(/^#pas-(\d+)$/) || location.pathname.match(/\/pas\/(\d+)\/?$/));
     if (!m) return;
     const s = +m[1];
@@ -691,6 +700,125 @@
       if (e && e.name !== "AbortError") toast(t("La vidéo n'a pas pu être créée : {e}", { e: e.message || e }));
     } finally { btn.disabled = false; btn.textContent = t("vidéo pour Instagram"); prog.classList.add("hidden"); }
   }
+
+  /* ---------- PAYS : qui fait marcher la marche ---------- */
+  let countries = { countries: 0, top: [] };
+  async function loadCountries(){ try { countries = await B.countries(); renderCountries(); } catch(e){} }
+  function renderCountries(){
+    const box = $("cList"); box.innerHTML = "";
+    const list = countries.top || [], max = list.length ? list[0].n : 1;
+    $("cSum").textContent = list.length ? t(plural(countries.countries) ? "Des pas dessinés depuis {n} pays. Le classement des plus productifs :" : "Des pas dessinés depuis {n} pays pour l'instant.", { n: nf(countries.countries) })
+                                        : t("Chaque pas garde la trace du pays d'où il a été dessiné. Le classement apparaîtra avec les premiers pas.");
+    list.forEach((x, i) => {
+      const bar = el("span",{className:"bar"}, el("i",{style:`width:${Math.max(2, Math.round(100 * x.n / max))}%`}));
+      box.appendChild(el("li",{}, el("span",{className:"rk",textContent:`#${i+1}`}), el("span",{className:"fl",textContent:flag(x.c)}),
+        el("b",{textContent:cname(x.c)}), bar, el("span",{className:"n",textContent: t(plural(x.n) ? "{n} pas" : "{n} pas", { n: nf(x.n) })})));
+    });
+  }
+  setInterval(() => { if (!document.hidden) loadCountries(); }, 300000);
+
+  /* ---------- GALERIE : tous les pas, 8 par 8 (un cycle de marche complet), pour voter ---------- */
+  const GP = 8;
+  let gOpen = false, gMode = "order", gPage = 0, gTop = { page: 0, items: [], more: false }, gTimer = null, gSlots = [], gSeq = 0;
+  const gPages = () => Math.max(1, Math.ceil(maxSlot / GP));
+  const gRoute = () => B.galleryRoute ? B.galleryRoute(gMode === "order" ? gPage + 1 : 0) : "#galerie";
+  function openGallery(page){
+    gOpen = true; setPlaying(false);
+    if (page === null || page === undefined) page = Math.floor(idx / GP);   // par défaut : là où en est la marche
+    gPage = Math.max(0, Math.min(gPages() - 1, page));
+    $("gallery").classList.remove("hidden"); document.body.classList.add("gLock");
+    loadGallery(); $("gBack").focus();
+  }
+  function closeGallery(){
+    gOpen = false; clearInterval(gTimer); gTimer = null;
+    $("gallery").classList.add("hidden"); document.body.classList.remove("gLock");
+    try { history.replaceState(null, "", B.routeFor ? B.routeFor(0) : location.pathname); } catch(e){}
+    setPlaying(true);
+  }
+  // charge le paquet affiché (et prépare le suivant)
+  async function loadGallery(){
+    const my = ++gSeq;
+    $("gallery").classList.toggle("noplay", gMode !== "order");
+    document.querySelectorAll("[data-gm]").forEach(b => b.classList.toggle("on", b.dataset.gm === gMode));
+    try { history.replaceState(null, "", gRoute()); } catch(e){}
+    if (gMode === "order"){
+      const a = gPage * GP + 1; gSlots = []; for (let s = a; s < a + GP && s <= Math.max(maxSlot, 1); s++) gSlots.push(s);
+      paintGallery();
+      await ensureRange(a, a + GP - 1);
+      if (my !== gSeq) return;
+      want(chunkOf(Math.min(maxSlot, a + GP)));
+    } else {
+      paintGallery();
+      try { const r = await B.topPage(gTop.page * GP, GP); if (my !== gSeq) return; gTop.items = r.top; gTop.more = r.more; } catch(e){ toast(e.message); }
+      gSlots = gTop.items.map(x => x.slot);
+      for (const s of gSlots) await ensureRange(s, s);
+      if (my !== gSeq) return;
+    }
+    paintGallery();
+  }
+  function paintGallery(){
+    if (!gOpen) return;
+    const order = gMode === "order";
+    if (order){
+      const a = gPage * GP + 1, z = Math.min(maxSlot, a + GP - 1);
+      $("gPos").textContent = maxSlot ? t("paquet {p} / {n} · pas {a} à {z}", { p: nf(gPage + 1), n: nf(gPages()), a: nf(a), z: nf(Math.max(a, z)) }) : t("aucun pas pour l'instant");
+      $("gPrev").disabled = $("gFirst").disabled = gPage === 0;
+      $("gNext").disabled = $("gLast").disabled = gPage >= gPages() - 1;
+    } else {
+      const a = gTop.page * GP + 1;
+      $("gPos").textContent = gTop.items.length ? t("classement : n°{a} à {z}", { a, z: a + gTop.items.length - 1 }) : t("pas encore de coup de cœur");
+      $("gPrev").disabled = $("gFirst").disabled = gTop.page === 0;
+      $("gNext").disabled = !gTop.more; $("gLast").disabled = true;
+    }
+    const grid = $("gGrid"); grid.innerHTML = "";
+    if (!order && !gTop.items.length){ grid.append(el("p",{className:"note",textContent:t("Pas encore de coup de cœur. Passe en « dans l'ordre » pour voter.")})); }
+    gSlots.forEach((slot, i) => {
+      const f = frameAt(slot);
+      const cv = canvasOf(slotImage(slot));
+      const img = el("button",{className:"gImg",title:t("Ouvrir la fiche de ce pas")}, cv); img.setAttribute("aria-label", t("Pas n°{s}", { s: slot }));
+      img.onclick = () => openFiche(slot);
+      const info = el("div",{className:"gInfo"});
+      if (f === undefined) info.append(t("pas n°{s}", { s: nf(slot) }), el("br"), t("Chargement…"));
+      else if (f) info.append((order ? "" : `#${gTop.page * GP + i + 1} · `) + t("pas n°{s}", { s: nf(slot) }), el("br"), el("b",{textContent:f.name||anon()}), fromC(f.c));
+      else info.append(t("pas n°{s}", { s: nf(slot) }), el("br"), t("en attente d'un dessin (pose {p}/8)", { p: poseOf(slot) + 1 }));
+      const card = el("div",{className:"gCard" + (f ? "" : " robot")}, img, info);
+      if (f){
+        const mine = myVotes.has(f.id);
+        const h = el("button",{className:"chip heart" + (mine ? " on" : ""), textContent:(mine ? "♥ " : "♡ ") + (f.v || 0), title:t("Coup de cœur pour ce pas")});
+        h.setAttribute("aria-pressed", mine ? "true" : "false");
+        h.onclick = () => vote(f);
+        card.append(h);
+      }
+      grid.append(card);
+    });
+    // le cycle de 8 joue en boucle à côté (mode « dans l'ordre »)
+    clearInterval(gTimer); gTimer = null;
+    if (order && gSlots.length){
+      const ctx = $("gAnim").getContext("2d"); let k = 0;
+      const show = () => { const s = gSlots[k % gSlots.length]; ctx.putImageData(slotImage(s), 0, 0);
+        [...grid.children].forEach((c, j) => c.classList.toggle("playing", j === k % gSlots.length));
+        $("gAnimL").textContent = t("pas n°{s} · pose {p}/8", { s: nf(s), p: poseOf(s) + 1 }); k++; };
+      show(); gTimer = setInterval(show, 1000 / FPS);
+    }
+  }
+  function gStep(d){
+    if (gMode === "order"){ const p = Math.max(0, Math.min(gPages() - 1, gPage + d)); if (p !== gPage){ gPage = p; loadGallery(); } }
+    else { if (d < 0 && gTop.page > 0){ gTop.page--; loadGallery(); } else if (d > 0 && gTop.more){ gTop.page++; loadGallery(); } }
+  }
+  ["galleryBtn","galleryBtn2"].forEach(id => $(id).onclick = () => openGallery(null));
+  $("gBack").onclick = closeGallery;
+  $("gPrev").onclick = () => gStep(-1); $("gNext").onclick = () => gStep(1);
+  $("gFirst").onclick = () => { if (gMode === "order"){ gPage = 0; } else gTop.page = 0; loadGallery(); };
+  $("gLast").onclick = () => { gPage = gPages() - 1; loadGallery(); };
+  $("gRand").onclick = () => { gMode = "order"; gPage = Math.floor(Math.random() * gPages()); loadGallery(); };
+  $("gJump").onsubmit = e => { e.preventDefault(); const n = parseInt($("gJumpQ").value.replace(/\D/g, ""), 10);
+    if (!n){ return; } gMode = "order"; gPage = Math.max(0, Math.min(gPages() - 1, Math.floor((n - 1) / GP))); $("gJumpQ").value = ""; $("gJumpQ").blur(); loadGallery(); };
+  document.querySelectorAll("[data-gm]").forEach(b => b.onclick = () => { if (gMode === b.dataset.gm) return; gMode = b.dataset.gm; gTop.page = 0; loadGallery(); });
+  // glisser du doigt pour changer de paquet
+  { let sx = null, sy = 0;
+    $("gGrid").addEventListener("touchstart", e => { if (e.touches.length === 1){ sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
+    $("gGrid").addEventListener("touchend", e => { if (sx === null) return; const t0 = e.changedTouches[0], dx = t0.clientX - sx, dy = t0.clientY - sy; sx = null;
+      if (Math.abs(dx) > 60 && Math.abs(dy) < 50) gStep(dx < 0 ? 1 : -1); }, { passive: true }); }
 
   /* ---------- VUE MOSAÏQUE : toute la marche d'un coup d'œil, zoomable comme une carte ----------
      De loin : une image où chaque pas est un point de sa couleur moyenne. De près : les vrais dessins, tranche par tranche. */
@@ -937,7 +1065,7 @@
     $("playBtn").textContent = playing ? t("❚❚ pause") : t("▶ lecture");
     if (!pvTimer) $("pvBtn").textContent = t("▶ jouer");
     setColor(color);
-    renderBatch(); renderCounters(); drawLoop(); renderResv(); renderTop(); renderCredits(); refreshEditor(); drawMosaic();
+    renderBatch(); renderCounters(); drawLoop(); renderResv(); renderTop(); renderCredits(); renderCountries(); refreshEditor(); drawMosaic(); if (gOpen) paintGallery();
     if ($("ficheModal").classList.contains("open")) openFiche(ficheSlot);
   }
   document.querySelectorAll(".langSw button").forEach(x => x.onclick = () => { I18N.set(x.dataset.lang, true); applyLang(); });
@@ -947,7 +1075,7 @@
   (async () => {
     try { CONF = Object.assign(CONF, await B.start({ onState })); }
     catch(e){ $("status").textContent = t("La marche ne répond pas pour l'instant…"); }
-    loadMyVotes(); loadTop(); loadCredits(true); renderAdmin();
+    loadMyVotes(); loadTop(); loadCountries(); loadCredits(true); renderAdmin();
     setInterval(() => { if (!document.hidden) loadTop(); }, 60000);
     if (!I18N.remembered() && CONF.country) I18N.set(I18N.detect(CONF.country));
     setupConsent(); applyLang();

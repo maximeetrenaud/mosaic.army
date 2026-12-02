@@ -19,6 +19,7 @@
   <div class="topbar">
     <h1 class="px">Mosaic <em>Army</em></h1>
     <div class="topRight"><div class="counters" id="counters"></div>
+      <button class="chip gOpen" id="galleryBtn"><span data-i18n="g.btn">galerie · voter</span></button>
       <div class="langSw" role="group" aria-label="Langue / Language"><button data-lang="fr" aria-label="Français">FR</button><button data-lang="en" aria-label="English">EN</button></div></div>
   </div>
   <div class="stage">
@@ -147,6 +148,13 @@
   <h2 class="px" data-i18n="top.h">Coups de cœur</h2>
   <p class="note" data-i18n="top.p">Les pas préférés de la marche. Un cœur par personne et par pas — clique sur un pas pour ouvrir sa fiche.</p>
   <div class="top" id="top"></div>
+  <button class="chip gOpen" id="galleryBtn2" style="margin-top:18px"><span data-i18n="g.btn2">ouvrir la galerie et voter pour tous les pas →</span></button>
+</section>
+
+<section class="block" id="pays">
+  <h2 class="px" data-i18n="c.h">Les pays qui marchent</h2>
+  <p class="note" id="cSum">Chaque pas garde la trace du pays d'où il a été dessiné.</p>
+  <ol class="countries" id="cList"></ol>
 </section>
 
 <section class="block" id="mosaique">
@@ -194,6 +202,31 @@
   <p class="note">Visible par toi seule. Retirer un pas libère sa case (le robot la remplace). Les pas signalés 3 fois sont masqués en attendant ta décision.</p>
   <div id="adminList"></div>
 </section>
+
+<div class="gallery hidden" id="gallery" role="dialog" aria-modal="true" aria-labelledby="gTitle">
+  <div class="gInner">
+    <div class="gTop">
+      <button class="chip" id="gBack">← <span data-i18n="g.back">retour à la marche</span></button>
+      <h2 class="px" id="gTitle" data-i18n="g.h">Galerie</h2>
+      <div class="gModes" role="group" aria-label="Ordre de la galerie"><button class="chip on" data-gm="order"><span data-i18n="g.order">dans l'ordre</span></button><button class="chip" data-gm="top"><span data-i18n="g.top">les plus aimés</span></button></div>
+    </div>
+    <p class="note" data-i18n="g.p">Tous les pas, par paquets de 8 : un paquet, c'est un cycle de marche complet, de la pose 1 à la pose 8. Donne un cœur à tes préférés — clique sur un dessin pour ouvrir sa fiche.</p>
+    <div class="gNav">
+      <button class="chip" id="gFirst" title="Premier paquet" aria-label="Premier paquet">⇤</button>
+      <button class="chip" id="gPrev" title="Paquet précédent" aria-label="Paquet précédent">◀</button>
+      <span class="gPos px" id="gPos"></span>
+      <button class="chip" id="gNext" title="Paquet suivant" aria-label="Paquet suivant">▶</button>
+      <button class="chip" id="gLast" title="Derniers pas" aria-label="Derniers pas">⇥</button>
+      <button class="chip" id="gRand"><span data-i18n="g.rand">au hasard</span></button>
+      <form id="gJump" class="gJump"><input id="gJumpQ" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="aller au pas n°" data-i18n-ph="g.jump" aria-label="Aller au pas numéro"><button class="chip" data-i18n="g.go">ok</button></form>
+    </div>
+    <div class="gBody">
+      <div class="gPlay" id="gPlay"><canvas id="gAnim" width="54" height="96"></canvas><div class="note" id="gAnimL"></div></div>
+      <div class="gGrid" id="gGrid"></div>
+    </div>
+    <p class="note gHint" data-i18n="g.hint">← → au clavier · glisse sur mobile</p>
+  </div>
+</div>
 
 <footer><span data-i18n="footer">Mosaic Army — chaque pas est dessiné par une personne différente.</span> <span id="cookieLink" class="hidden">· <a href="#" id="cookieBtn" style="color:inherit">cookies</a></span></footer>
 

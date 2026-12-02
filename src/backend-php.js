@@ -40,10 +40,12 @@
       const j = await api(`/api/chunk/${k}?v=${rev}`, null, true);
       let img = null;
       if (j.frames.length) img = have && have.rev === j.rev && have.img ? have.img : await loadImg(`/chunks/${k}-${j.rev}.png`);
-      return { rev: j.rev, img, frames: j.frames.map(f => ({ slot: f.slot, id: f.id, name: f.name || "", t: f.t, sub: f.sub, v: f.v || 0 })) };
+      return { rev: j.rev, img, frames: j.frames.map(f => ({ slot: f.slot, id: f.id, name: f.name || "", t: f.t, sub: f.sub, v: f.v || 0, c: f.c || "" })) };
     },
     mosaicImage: () => loadImg(`/api/mosaic?v=${rev}`),
-    top: async () => (await api("/api/top", null, true)).top,
+    top: async () => (await api("/api/top?limit=12", null, true)).top,
+    topPage: (offset, limit) => api(`/api/top?offset=${offset}&limit=${limit}`, null, true),
+    countries: () => api("/api/countries", null, true),
     credits: ({ after, q }) => api(`/api/credits?after=${after || 0}&q=${encodeURIComponent(q || "")}`),
     myVotes: async () => (await api("/api/votes?clientId=" + clientId)).mine,
     async reserve(n){ const me = await api("/api/reserve", { n }); return me; },
@@ -66,5 +68,6 @@
     },
     permalink: slot => `${location.origin}/pas/${slot}`,
     routeFor: slot => slot ? `/pas/${slot}` : "/",
+    galleryRoute: page => page ? `/galerie/${page}` : "/galerie",
   };
 })();

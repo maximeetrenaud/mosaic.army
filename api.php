@@ -67,10 +67,10 @@ try {
     /* ---------- la marche, en flux : une tranche de 64 pas à la fois ---------- */
     if (preg_match('#^chunk/(\d{1,7})$#', $r, $m) && method('GET')) {
         $k = (int) $m[1]; $a = $k * MA_CHUNK + 1; $b = $a + MA_CHUNK - 1;
-        $rows = q("SELECT f.id, f.slot, f.t, f.name, f.submission_id, (SELECT COUNT(*) FROM ma_votes v WHERE v.frame_id = f.id) AS v
+        $rows = q("SELECT f.id, f.slot, f.t, f.name, f.submission_id, f.country, (SELECT COUNT(*) FROM ma_votes v WHERE v.frame_id = f.id) AS v
                    FROM ma_frames f WHERE f.status = 'live' AND f.slot BETWEEN ? AND ? ORDER BY f.slot", [$a, $b])->fetchAll();
         send(200, ['k' => $k, 'rev' => chunk_rev($k), 'frames' => array_map(fn($f) => ['slot' => (int) $f['slot'], 'id' => $f['id'], 't' => (int) $f['t'],
-            'name' => $f['name'], 'sub' => short_hash($f['submission_id']), 'v' => (int) $f['v']], $rows)], ['Cache-Control: public, max-age=10']);
+            'name' => $f['name'], 'sub' => short_hash($f['submission_id']), 'v' => (int) $f['v'], 'c' => $f['country']], $rows)], ['Cache-Control: public, max-age=10']);
     }
     // planche PNG d'une tranche (le numéro de révision dans l'adresse permet de la garder en cache pour toujours)
     if (preg_match('#^sheet/(\d{1,7})-(\d{1,12})$#', $r, $m) && method('GET')) {
@@ -93,24 +93,35 @@ try {
         header('Content-Type: image/png'); header('Cache-Control: public, max-age=60'); header('Content-Length: ' . filesize($file));
         readfile($file); exit;
     }
+    // classement des coups de cœur, par pages (la galerie les parcourt 8 par 8)
     if ($r === 'top' && method('GET')) {
-        $top = cache_get('top', 60000, fn() => array_map(fn($f) => ['slot' => (int) $f['slot'], 'id' => $f['id'], 'name' => $f['name'], 'v' => (int) $f['c']],
-            q("SELECT f.id, f.slot, f.name, COUNT(*) AS c FROM ma_votes v JOIN ma_frames f ON f.id = v.frame_id AND f.status = 'live'
-               GROUP BY f.id, f.slot, f.name ORDER BY c DESC, f.slot LIMIT 12")->fetchAll()));
-        send(200, ['top' => $top], ['Cache-Control: public, max-age=30']);
+        $off = min(100000, max(0, (int) ($_GET['offset'] ?? 0))); $lim = min(24, max(1, (int) ($_GET['limit'] ?? 12)));
+        $top = cache_get("top-$off-$lim", 60000, fn() => array_map(fn($f) => ['slot' => (int) $f['slot'], 'id' => $f['id'], 'name' => $f['name'], 'v' => (int) $f['n'], 'c' => $f['country']],
+            q("SELECT f.id, f.slot, f.name, f.country, COUNT(*) AS n FROM ma_votes v JOIN ma_frames f ON f.id = v.frame_id AND f.status = 'live'
+               GROUP BY f.id, f.slot, f.name, f.country ORDER BY n DESC, f.slot LIMIT " . ($lim + 1) . " OFFSET $off")->fetchAll()));
+        $more = count($top) > $lim; if ($more) array_pop($top);
+        send(200, ['top' => $top, 'more' => $more], ['Cache-Control: public, max-age=30']);
+    }
+    // les pays qui marchent le plus
+    if ($r === 'countries' && method('GET')) {
+        $data = cache_get('countries', 300000, function () {
+            $rows = q("SELECT country, COUNT(*) AS n, COUNT(DISTINCT submission_id) AS s FROM ma_frames WHERE status = 'live' AND country <> '' GROUP BY country ORDER BY n DESC, country")->fetchAll();
+            return ['countries' => count($rows), 'top' => array_map(fn($x) => ['c' => $x['country'], 'n' => (int) $x['n'], 's' => (int) $x['s']], array_slice($rows, 0, 12))];
+        });
+        send(200, $data, ['Cache-Control: public, max-age=120']);
     }
     if ($r === 'credits' && method('GET')) {
         $qs = trim((string) ($_GET['q'] ?? '')); $after = max(0, (int) ($_GET['after'] ?? 0)); $limit = 300;
         if ($qs !== '' && ctype_digit($qs)) { $after = max(0, (int) $qs - 1); $qs = ''; }
         if ($qs !== '') {
             $like = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_substr($qs, 0, 24)) . '%';
-            $rows = q("SELECT slot, name, t, submission_id FROM ma_frames WHERE status = 'live' AND name LIKE ? ORDER BY slot LIMIT 200", [$like])->fetchAll();
+            $rows = q("SELECT slot, name, t, submission_id, country FROM ma_frames WHERE status = 'live' AND name LIKE ? ORDER BY slot LIMIT 200", [$like])->fetchAll();
             $next = null;
         } else {
-            $rows = q("SELECT slot, name, t, submission_id FROM ma_frames WHERE status = 'live' AND slot > ? ORDER BY slot LIMIT " . ($limit + 1), [$after])->fetchAll();
+            $rows = q("SELECT slot, name, t, submission_id, country FROM ma_frames WHERE status = 'live' AND slot > ? ORDER BY slot LIMIT " . ($limit + 1), [$after])->fetchAll();
             $next = count($rows) > $limit ? (int) $rows[$limit - 1]['slot'] : null; if ($next !== null) array_pop($rows);
         }
-        send(200, ['items' => array_map(fn($f) => ['slot' => (int) $f['slot'], 'name' => $f['name'], 't' => (int) $f['t'], 'sub' => short_hash($f['submission_id'])], $rows), 'next' => $next]);
+        send(200, ['items' => array_map(fn($f) => ['slot' => (int) $f['slot'], 'name' => $f['name'], 't' => (int) $f['t'], 'sub' => short_hash($f['submission_id']), 'c' => $f['country']], $rows), 'next' => $next]);
     }
 
     if ($r === 'state' && method('GET')) {
@@ -157,7 +168,7 @@ try {
         $voter = short_hash($b['clientId']);
         $on = q('DELETE FROM ma_votes WHERE frame_id = ? AND voter = ?', [$fid, $voter])->rowCount() === 0;
         if ($on) { try { q('INSERT INTO ma_votes (frame_id, voter) VALUES (?, ?)', [$fid, $voter]); } catch (PDOException $e) { /* double clic */ } }
-        @unlink(data_dir() . '/cache-top.json');
+        foreach (glob(data_dir() . '/cache-top-*.json') ?: [] as $c) @unlink($c);
         send(200, ['on' => $on, 'count' => (int) q('SELECT COUNT(*) FROM ma_votes WHERE frame_id = ?', [$fid])->fetchColumn()]);
     }
 
@@ -192,8 +203,8 @@ try {
             send(409, ['error' => $me['status'] === 'queued' ? "Tu es dans la file d'attente : tu pourras publier dès qu'une case se libère." : "Les cases qui suivent la tienne ont été prises : retire un pas de ta série ou publie-la en plusieurs fois.", 'me' => $me]);
         }
         $slot = $me['start'];
-        q('INSERT INTO ma_submissions (id, client_id, frames, name, email, slot, created_at, status, amount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [$id, $cid, json_encode($frames), clean_name($b['name'] ?? ''), $email ?: null, $slot, $now, 'awaiting_payment', count($frames) * price_cents()]);
+        q('INSERT INTO ma_submissions (id, client_id, frames, name, email, slot, created_at, status, amount, country) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$id, $cid, json_encode($frames), clean_name($b['name'] ?? ''), $email ?: null, $slot, $now, 'awaiting_payment', count($frames) * price_cents(), visitor_country()]);
 
         if ($mode === 'mock') { finalize($id, 'mock'); $slot = (int) q('SELECT slot FROM ma_submissions WHERE id = ?', [$id])->fetchColumn(); send_then(200, ['ok' => true, 'submissionId' => $id, 'slot' => $slot], fn() => run_nft()); }
         try {
@@ -264,7 +275,7 @@ try {
         $rows = q("SELECT f.*, (SELECT COUNT(*) FROM ma_votes v WHERE v.frame_id = f.id) AS votes, (SELECT COUNT(*) FROM ma_reports r WHERE r.frame_id = f.id) AS reports
                    FROM ma_frames f WHERE $where ORDER BY f.seq DESC LIMIT " . ($per + 1) . ' OFFSET ' . ($page * $per), $args)->fetchAll();
         $more = count($rows) > $per; if ($more) array_pop($rows);
-        $frames = array_map(fn($f) => ['id' => $f['id'], 'position' => (int) $f['slot'], 'name' => $f['name'], 't' => (int) $f['t'], 'status' => $f['status'], 'px' => $f['px'],
+        $frames = array_map(fn($f) => ['id' => $f['id'], 'position' => (int) $f['slot'], 'name' => $f['name'], 'country' => $f['country'], 't' => (int) $f['t'], 'status' => $f['status'], 'px' => $f['px'],
             'votes' => (int) $f['votes'], 'reports' => (int) $f['reports'], 'nft' => ['status' => $f['nft_status'], 'error' => $f['nft_error'], 'attempts' => (int) $f['nft_attempts']]], $rows);
         $stats = cache_get('adminstats', 10000, function () {
             $count = fn(string $st) => (int) q('SELECT COUNT(*) FROM ma_submissions WHERE status = ?', [$st])->fetchColumn();

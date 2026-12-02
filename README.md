@@ -29,6 +29,10 @@ Cette version est faite pour un **hébergement web classique OVH** (offre Perso 
 La page ne télécharge jamais toute la marche. Elle charge des tranches de 64 pas : une planche d'images (`/chunks/N-R.png`) et leurs infos (`/api/chunk/N`). Elle prépare la tranche suivante pendant la lecture. Les planches portent leur numéro de version dans l'adresse, donc Cloudflare et les navigateurs peuvent les garder en cache pour toujours. Les crédits, les coups de cœur et la page admin sont découpés en pages, avec une recherche par nom ou par numéro. La section « La marche entière » montre tous les pas sur une carte zoomable : de loin, un point de couleur par pas ; de près, les vrais dessins.
 Après une mise à jour depuis une ancienne version, la base est convertie toute seule à la première visite. Les couleurs de la mosaïque pour les anciens pas sont calculées petit à petit, par la tâche planifiée `cron.php` ou à la première demande de la mosaïque.
 
+## Pays et galerie
+Chaque pas garde le pays d'où il a été payé (le code à deux lettres envoyé par Cloudflare, jamais l'adresse IP). Le pays s'affiche sur la fiche, dans les crédits, dans la galerie, et il est ajouté aux attributs du NFT. La section « Les pays qui marchent » classe les 12 pays les plus actifs (mise à jour toutes les 5 minutes). Sans Cloudflare devant le site, le pays reste vide : il faut donc garder l'étape Cloudflare de la mise en ligne. À mentionner dans la politique de confidentialité.
+La galerie (`/galerie`, ou `/galerie/12` pour le 12e paquet) montre les pas 8 par 8 — un cycle de marche complet, animé à côté — avec un cœur sous chaque dessin. On y navigue avec les flèches, au clavier, en glissant sur mobile, au hasard, ou en tapant un numéro de pas. Le mode « les plus aimés » parcourt le classement des cœurs, toujours 8 par 8.
+
 ## Les fichiers
 
 | Fichier | Rôle |

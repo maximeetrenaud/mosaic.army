@@ -149,8 +149,8 @@ function finalize(string $subId, string $via): int {
         }
         $now = now_ms(); $nft = nft_on() && $sub['email'] ? 'pending' : 'none';
         foreach ($frames as $k => $px) {
-            q('INSERT INTO ma_frames (id, seq, submission_id, slot, t, name, px, status, nft_status, avg) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                [rid(6), next_seq(), $subId, $start + $k, $now, $sub['name'], $px, 'live', $nft, avg_color($px)]);
+            q('INSERT INTO ma_frames (id, seq, submission_id, slot, t, name, px, status, nft_status, avg, country) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [rid(6), next_seq(), $subId, $start + $k, $now, $sub['name'], $px, 'live', $nft, avg_color($px), (string) ($sub['country'] ?? '')]);
             chunk_touch($start + $k);
         }
         contig_advance();
@@ -207,7 +207,7 @@ function run_nft(int $max = 12): int {
                     ['trait_type' => 'Artiste', 'value' => $name],
                     ['trait_type' => 'Pose', 'value' => pose_of($slot) . '/8'],
                     ['trait_type' => 'Date', 'value' => gmdate('Y-m-d', intdiv((int) $f['t'], 1000))],
-                ],
+                ] + (($f['country'] ?? '') !== '' ? [4 => ['trait_type' => 'Pays', 'value' => $f['country']]] : []),
             ];
             try {
                 $r = crossmint_mint($email, $meta);

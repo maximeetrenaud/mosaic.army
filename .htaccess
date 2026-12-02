@@ -19,6 +19,8 @@ AddDefaultCharset utf-8
   RewriteRule ^admin/?$ admin.html [L]
   # fiche d'un pas : /pas/124
   RewriteRule ^pas/[0-9]+/?$ index.html [L]
+  # galerie : /galerie ou /galerie/12 (12e paquet de 8 pas)
+  RewriteRule ^galerie(/[0-9]+)?/?$ index.html [L]
 </IfModule>
 
 <IfModule mod_headers.c>
