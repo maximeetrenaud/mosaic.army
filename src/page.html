@@ -53,7 +53,7 @@
   <div class="intro">
     <div>
       <h2 class="px" data-i18n="intro.h">Dessine la frame suivante</h2>
-      <p data-i18n="intro.p">Tu ne vois que les pas d'avant, en transparence. Suis le robot, continue le mouvement, et la marche avance d'un pas — pour toujours.</p>
+      <p data-i18n="intro.p">Suis le robot en filigrane : il donne la pose de ta case. Dessine ton pas par-dessus, et la marche avance d'un pas — pour toujours.</p>
     </div>
     <div class="num"><span data-i18n="num">ta frame sera la n°</span><span class="px" id="nextNum">1</span></div>
   </div>
@@ -94,7 +94,7 @@
       <div class="canvasWrap" id="canvasWrap"><div id="zoomer"><canvas id="ed" width="540" height="960"></canvas></div>
         <button id="zoomReset" class="hidden" data-i18n="zoom">recentrer</button></div>
       <div class="legend">
-        <span><i style="background:rgba(234,50,60,.45)"></i><span data-i18n="leg.onion">pas précédents (calque)</span></span>
+        <span id="legOnion" class="hidden"><i style="background:rgba(234,50,60,.45)"></i><span data-i18n="leg.onion">tes pas précédents (calque)</span></span>
         <span><i style="background:rgba(0,152,220,.5)"></i><span data-i18n="leg.guide">guide : le robot qui marche</span></span>
         <span data-i18n="leg.grid">grille 54 × 96 · export 1080 × 1920 · sur téléphone : zoom à deux doigts</span>
       </div>
@@ -115,8 +115,8 @@
         </div>
         <div>
           <h3 data-i18n="h.view">Affichage</h3>
-          <div class="note"><span data-i18n="onion.l">calque des pas précédents</span> <span class="note">(O)</span></div>
-          <div class="onionSel" id="onionSel"><button data-o="0" data-i18n="onion.none">aucun</button><button data-o="1">1</button><button data-o="2" class="on">2</button><button data-o="3">3</button></div>
+          <div id="onionRow" class="hidden"><div class="note"><span data-i18n="onion.l">calque de tes pas précédents</span> <span class="note">(O)</span></div>
+          <div class="onionSel" id="onionSel"><button data-o="0" data-i18n="onion.none">aucun</button><button data-o="1">1</button><button data-o="2" class="on">2</button><button data-o="3">3</button></div></div>
           <label class="toggle" style="margin-top:8px"><input type="checkbox" id="guide" checked> <span><span data-i18n="guide.l">guide · pose</span> <b id="poseNum" style="font-weight:500">1</b>/8</span> <span class="note">(M)</span></label>
           <label class="toggle" style="margin-top:6px"><input type="checkbox" id="grid" checked> <span data-i18n="grid.l">grille</span> <span class="note">(#)</span></label>
         </div>

@@ -248,14 +248,8 @@
 
   const editSlot = () => currentSlot() || (guessSlot() + batch.length);
   // pas précédents : d'abord mes propres pas mis de côté, puis la marche, puis le robot
-  function prevPx(k){ // k = 1, 2, 3 pas en arrière
-    if (batch.length - k >= 0) return batch[batch.length - k];
-    const s = editSlot() - k;
-    if (s < 1 || s > maxSlot) return s < 1 ? null : "robot:" + poseOf(s);
-    const f = frameAt(s);
-    if (f === undefined) return null;                // pas encore chargé : il apparaîtra dès que sa tranche arrive
-    return f ? slotImage(s) : "robot:" + poseOf(s);
-  }
+  // calque : uniquement tes propres pas déjà dessinés dans la série (les pas des autres peuvent encore changer)
+  function prevPx(k){ return batch.length - k >= 0 ? batch[batch.length - k] : null; }
   function renderEd(){
     const d = pxImage(px);
     const tint = [[234,50,60,.32],[234,50,60,.18],[234,50,60,.1]];
@@ -297,7 +291,6 @@
   }
   function refreshEditor(){
     const s = editSlot(), approx = !currentSlot();
-    if (maxSlot){ want(chunkOf(Math.max(1, s - 7))); want(chunkOf(Math.max(1, s - 1))); }   // seulement les 7 pas d'avant
     $("nextNum").textContent = (approx ? "~" : "") + s;
     $("poseNum").textContent = poseOf(s) + 1;
     renderEd();
@@ -470,6 +463,8 @@
     $("payBtn").textContent = n > 1 ? t("Ajouter mes {n} pas · {p}", { n, p: euros(n) }) : t("Ajouter mon pas · {p}", { p: euros(1) });
     // l'aperçu du mouvement n'apparaît qu'à partir de 2 pas
     const showPv = myFrames().length >= 2;
+    // le calque n'a de sens qu'à partir du 2e pas de ta série
+    $("onionRow").classList.toggle("hidden", !batch.length); $("legOnion").classList.toggle("hidden", !batch.length);
     $("pvBox").classList.toggle("hidden", !showPv);
     if (!showPv && pvTimer){ clearInterval(pvTimer); pvTimer = null; $("pvBtn").textContent = t("▶ jouer"); }
     if (!pvTimer) renderPvStill();
