@@ -573,7 +573,7 @@
     if (free) $("freeNote").textContent = t("✦ Mode libre débloqué. Tes pas du milieu peuvent danser, sauter, tomber… Seule règle : ton dernier pas reprend la pose du robot, pour que la marche continue après toi.");
     $("seriesNote").classList.toggle("hidden", free);
     const n = Math.max(1, myFrames().length);
-    $("payBtn").textContent = n > 1 ? t("Ajouter mes {n} pas · {p}", { n, p: euros(n) }) : t("Ajouter mon pas · {p}", { p: euros(1) });
+    $("payBtn").textContent = n > 1 ? t("+ mes {n} pas · {p}", { n, p: euros(n) }) : t("+ mon pas · {p}", { p: euros(1) });
     // l'aperçu du mouvement n'apparaît qu'à partir de 2 pas
     const showPv = myFrames().length >= 2;
     // le calque n'a de sens qu'à partir du 2e pas de ta série

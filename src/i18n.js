@@ -74,7 +74,7 @@
     "Retirer le pas {n}": "Remove step {n}", "· {n} pas en attente": "· {n} steps waiting", "· 1 pas en attente": "· 1 step waiting",
     "✦ Mode libre débloqué. Tes pas du milieu peuvent danser, sauter, tomber… Seule règle : ton dernier pas reprend la pose du robot, pour que la marche continue après toi.":
       "✦ Free mode unlocked. Your middle steps can dance, jump, fall… The only rule: your last step returns to the robot's pose, so the walk can carry on after you.",
-    "Ajouter mes {n} pas · {p}": "Add my {n} steps · {p}", "Ajouter mon pas · {p}": "Add my step · {p}",
+    "+ mes {n} pas · {p}": "+ my {n} steps · {p}", "+ mon pas · {p}": "+ my step · {p}",
     "Dessine d'abord ce pas avant de passer au suivant.": "Draw this step first before moving on to the next.",
     "{n} pas maximum par série.": "{n} steps maximum per series.",
     "La case suivante vient d'être prise par quelqu'un : publie ta série maintenant, tu pourras en commencer une autre après.": "Someone just took the next square: publish your series now, you can start another one afterwards.",

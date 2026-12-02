@@ -455,7 +455,7 @@
         </div>
         <div class="actBox">
           <button class="ghostbtn" id="nextBtn" data-i18n="nextBtn">＋ dessiner le pas suivant</button>
-          <button class="pay" id="payBtn">Ajouter mon pas · 2 €</button>
+          <button class="pay" id="payBtn">+ mon pas · 2 €</button>
         </div>
       </div>
     </div>
@@ -757,7 +757,7 @@
     "Retirer le pas {n}": "Remove step {n}", "· {n} pas en attente": "· {n} steps waiting", "· 1 pas en attente": "· 1 step waiting",
     "✦ Mode libre débloqué. Tes pas du milieu peuvent danser, sauter, tomber… Seule règle : ton dernier pas reprend la pose du robot, pour que la marche continue après toi.":
       "✦ Free mode unlocked. Your middle steps can dance, jump, fall… The only rule: your last step returns to the robot's pose, so the walk can carry on after you.",
-    "Ajouter mes {n} pas · {p}": "Add my {n} steps · {p}", "Ajouter mon pas · {p}": "Add my step · {p}",
+    "+ mes {n} pas · {p}": "+ my {n} steps · {p}", "+ mon pas · {p}": "+ my step · {p}",
     "Dessine d'abord ce pas avant de passer au suivant.": "Draw this step first before moving on to the next.",
     "{n} pas maximum par série.": "{n} steps maximum per series.",
     "La case suivante vient d'être prise par quelqu'un : publie ta série maintenant, tu pourras en commencer une autre après.": "Someone just took the next square: publish your series now, you can start another one afterwards.",
@@ -1718,7 +1718,7 @@
     if (free) $("freeNote").textContent = t("✦ Mode libre débloqué. Tes pas du milieu peuvent danser, sauter, tomber… Seule règle : ton dernier pas reprend la pose du robot, pour que la marche continue après toi.");
     $("seriesNote").classList.toggle("hidden", free);
     const n = Math.max(1, myFrames().length);
-    $("payBtn").textContent = n > 1 ? t("Ajouter mes {n} pas · {p}", { n, p: euros(n) }) : t("Ajouter mon pas · {p}", { p: euros(1) });
+    $("payBtn").textContent = n > 1 ? t("+ mes {n} pas · {p}", { n, p: euros(n) }) : t("+ mon pas · {p}", { p: euros(1) });
     // l'aperçu du mouvement n'apparaît qu'à partir de 2 pas
     const showPv = myFrames().length >= 2;
     // le calque n'a de sens qu'à partir du 2e pas de ta série
