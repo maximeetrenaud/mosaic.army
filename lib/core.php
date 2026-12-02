@@ -66,15 +66,17 @@ function occupied_by_others(string $cid, array $rows): array {
     return $occ;
 }
 /** Plus petite case de départ pour n pas d'affilée, parmi les 8 premières cases non dessinées (trous d'abord). */
-function find_start(int $n, array $occ): ?int {
+/** Première case libre pour n pas (les trous d'abord). Avec $pose : on cherche une place qui commence sur cette pose du robot,
+ *  au besoin au bout de la marche (pour déplacer une série sans changer les poses déjà dessinées). */
+function find_start(int $n, array $occ, ?int $pose = null): ?int {
     $c0 = meta_get('contig'); $live = live_in_range($c0 + 1, $c0 + 50000);
+    $free = function (int $c) use ($n, $live, $occ): bool { for ($k = 0; $k < $n; $k++) { $s = $c + $k; if (isset($live[$s]) || isset($occ[$s])) return false; } return true; };
     $cands = [];
     for ($s = $c0 + 1; count($cands) < window_size(); $s++) if (!isset($live[$s])) $cands[] = $s;
-    foreach ($cands as $c) {
-        $ok = true;
-        for ($k = 0; $k < $n; $k++) { $s = $c + $k; if (isset($live[$s]) || isset($occ[$s])) { $ok = false; break; } }
-        if ($ok) return $c;
-    }
+    foreach ($cands as $c) if (($pose === null || pose_of($c) === $pose) && $free($c)) return $c;
+    if ($pose === null) return null;
+    $s = max(max_slot(), $c0) + 1; while (pose_of($s) !== $pose) $s++;
+    for ($i = 0; $i < 200; $i++, $s += 8) if ($free($s)) return $s;
     return null;
 }
 function me_of(string $cid, ?array $rows = null): array {
@@ -94,7 +96,7 @@ function upsert_resv(string $cid, array $v): void {
  * Réserve n cases d'affilée, prolonge une réservation, ou place dans la file d'attente.
  * Tout se passe sous un verrou pour que deux personnes n'obtiennent jamais la même case.
  */
-function reserve_or_queue(string $cid, int $n, string $ip, int $minUntil = 0): array {
+function reserve_or_queue(string $cid, int $n, string $ip, int $minUntil = 0, bool $relocate = false): array {
     $pdo = db(); $pdo->beginTransaction();
     try {
         q("UPDATE ma_meta SET v = v + 1 WHERE k = 'slot_lock'");          // verrou
@@ -108,6 +110,11 @@ function reserve_or_queue(string $cid, int $n, string $ip, int $minUntil = 0): a
             $start = (int) $mine['start_slot']; $have = (int) $mine['n']; $newN = $n;
             if ($n > $have) { $live = live_in_range($start + $have, $start + $n - 1);
                 for ($s = $start + $have; $s < $start + $n; $s++) if (isset($live[$s]) || isset($occ[$s])) { $newN = $have; $extra['extendFailed'] = true; break; } }
+            // pas de place juste après : on déplace toute la série (rien n'est encore publié) vers une place qui garde les mêmes poses
+            if (!empty($extra['extendFailed']) && $relocate) {
+                $to = find_start($n, $occ, pose_of($start));
+                if ($to !== null) { $start = $to; $newN = $n; unset($extra['extendFailed']); $extra['moved'] = true; }
+            }
             upsert_resv($cid, ['start' => $start, 'n' => $newN, 'at' => (int) $mine['at'], 'until' => max((int) $mine['until_ms'], $now + MA_RESV_MS, $minUntil), 'queued' => false, 'qat' => 0, 'ip' => $ip]);
         } else {
             $myQat = ($mine && (int) $mine['queued']) ? (int) $mine['qat'] : $now;

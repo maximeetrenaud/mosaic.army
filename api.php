@@ -154,7 +154,7 @@ try {
         if (limited('resv:' . $ip, 120, 60000)) send(429, ['error' => 'Trop de requêtes, patiente un instant.']);
         if (!resv_row($cid) && (int) q('SELECT COUNT(*) FROM ma_resv WHERE ip = ? AND until_ms > ?', [$ip, now_ms()])->fetchColumn() >= 6)
             send(429, ['error' => 'Trop de réservations depuis cette connexion.']);
-        send(200, reserve_or_queue($cid, min(max_series(), max(1, (int) ($b['n'] ?? 1))), $ip));
+        send(200, reserve_or_queue($cid, min(max_series(), max(1, (int) ($b['n'] ?? 1))), $ip, 0, !empty($b['relocate'])));
     }
 
     if ($r === 'release' && method('POST')) {

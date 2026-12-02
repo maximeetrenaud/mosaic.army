@@ -142,7 +142,7 @@
         <div id="pvBox" class="hidden">
           <h3 data-i18n="h.pv">Aperçu du mouvement</h3>
           <div class="pv"><canvas id="pvCanvas" width="54" height="96"></canvas>
-            <div><button class="ghostbtn" id="pvBtn">▶ jouer</button><button class="ghostbtn" id="pvFullBtn" style="margin-top:6px" data-i18n="pv.full">⛶ plein écran</button><p class="note" style="margin:6px 0 0" data-i18n="pv.n">tes pas à la suite, comme dans la marche</p></div></div>
+            <div><button class="ghostbtn" id="pvBtn">▶ jouer</button><button class="ghostbtn" id="pvFullBtn" style="margin-top:6px" data-i18n="pv.full">⛶ plein écran</button><button class="ghostbtn" id="pvVideoBtn" style="margin-top:6px" data-i18n="pv.video">⬇ télécharger la vidéo</button><p class="note" style="margin:6px 0 0" data-i18n="pv.n">tes pas à la suite, comme dans la marche</p></div></div>
         </div>
         <div>
           <h3><span data-i18n="h.series">Ta série</span> <span id="batchCount"></span></h3>
@@ -290,6 +290,7 @@
       <button class="chip" id="fullPlay">❚❚ pause</button>
       <button class="chip" id="fullNext" aria-label="Pas suivant">▶</button>
       <span class="note" id="fullNum"></span>
+      <button class="chip" id="fullVideo" data-i18n="pv.video">⬇ télécharger la vidéo</button>
       <button class="chip" id="fullClose" data-i18n="full.close">fermer</button>
     </div>
   </div>

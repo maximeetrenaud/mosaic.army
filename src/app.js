@@ -186,11 +186,11 @@
     return null;
   }
   const guessSlot = () => state.nextSlot || maxSlot + 1;   // estimation quand on n'a pas encore de case : premier trou
-  async function reserve(n, why){
+  async function reserve(n, why, relocate){
     if (!online || resvBusy) return null;
     resvBusy = true;
     try {
-      const r = await B.reserve(n);
+      const r = await B.reserve(n, relocate);
       state.me = r; renderResv(); refreshEditor();
       return r;
     } catch(e){ if (why === "user") toast(e.message); return null; }
@@ -571,14 +571,17 @@
     if (editIdx !== null){ editFrame(null); return; }
     if (isEmpty(px)){ toast(t("Dessine d'abord ce pas avant de passer au suivant.")); return; }
     if (batch.length >= CONF.maxSeries-1){ toast(t("{n} pas maximum par série.", { n: CONF.maxSeries })); return; }
+    let told = false;
     if (online){
-      const r = await reserve(batch.length + 2, "user");
-      if (r && r.extendFailed){ toast(t("La case suivante vient d'être prise par quelqu'un : publie ta série maintenant, tu pourras en commencer une autre après."), 6500); return; }
+      const r = await reserve(batch.length + 2, "user", true);
+      if (r && (r.moved || r.extendFailed)) told = true;
+      if (r && r.moved) toast(t("La case suivante était déjà prise : ta série a été déplacée aux cases n°{a} et suivantes, avec les mêmes poses.", { a: r.start }), 6500);
+      else if (r && r.extendFailed) toast(t("Pas de place à la suite pour l'instant : continue ta série, une place lui sera trouvée au moment de payer."), 6500);
       if (r && r.status === "queued"){ toast(t("Tu es dans la file d'attente : tu pourras continuer ta série dès qu'une place se libère."), 5000); }
     }
     batch.push(px.slice()); saveBatch(); snapshot(); px.fill(0); saveDraft();
     renderBatch(); refreshEditor();
-    toast(batch.length+1 === 3 ? t("Mode libre débloqué ! Le calque montre maintenant tes propres pas.") : t("Pas {n} mis de côté. Le calque montre maintenant ton propre pas.", { n: batch.length }));
+    if (!told) toast(batch.length+1 === 3 ? t("Mode libre débloqué ! Le calque montre maintenant tes propres pas.") : t("Pas {n} mis de côté. Le calque montre maintenant ton propre pas.", { n: batch.length }));
   };
 
   /* ---------- VOTES + SIGNALEMENTS ---------- */
@@ -754,8 +757,44 @@
   window.addEventListener("hashchange", handleRoute);
 
   /* ---------- VIDÉO VERTICALE 1080 × 1920 (stories Instagram) ---------- */
+  // enregistre une suite d'images en vidéo verticale 1080 × 1920, avec un bandeau « MOSAIC ARMY » + une ligne de légende
+  async function recordVideo(seq, caption, onProgress){
+    const loops = Math.max(2, Math.ceil(40 / seq.length));
+    const W2 = 1080, H2 = 1920, cv = el("canvas",{width:W2,height:H2}), c = cv.getContext("2d");
+    const small = el("canvas",{width:W,height:H}), sc = small.getContext("2d");
+    try { await document.fonts.load("40px Silkscreen"); } catch(e){}
+    const draw = img => {
+      sc.putImageData(img,0,0); c.imageSmoothingEnabled = false;
+      c.drawImage(small, 0, 0, W2, H2);
+      c.fillStyle = "rgba(20,17,26,.88)"; c.fillRect(0, H2-190, W2, 190);
+      c.fillStyle = "#f4efe6"; c.font = "56px Silkscreen, monospace"; c.textBaseline = "middle";
+      c.fillText("MOSAIC ARMY", 60, H2-125);
+      c.fillStyle = "#ffc825"; c.font = "34px Silkscreen, monospace";
+      c.fillText(caption.slice(0, 40), 60, H2-62);
+    };
+    draw(seq[0]);
+    const types = ["video/mp4;codecs=avc1.42E01E","video/mp4","video/webm;codecs=vp9","video/webm"];
+    const type = types.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || "";
+    const stream = cv.captureStream(FPS), rec = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 6e6 } : undefined);
+    const chunks = []; rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    const done = new Promise(r => rec.onstop = r);
+    rec.start();
+    const total = seq.length * loops;
+    for (let i = 0; i < total; i++){
+      draw(seq[i % seq.length]);
+      onProgress((i + 1) / total);
+      await new Promise(r => setTimeout(r, 1000/FPS));
+    }
+    rec.stop(); await done;
+    const mime = rec.mimeType || type || "video/webm", ext = mime.includes("mp4") ? "mp4" : "webm";
+    return { blob: new Blob(chunks, { type: mime.split(";")[0] }), ext };
+  }
+  const noVideo = () => typeof MediaRecorder === "undefined" && (toast(t("Ton navigateur ne sait pas créer de vidéo. Essaie avec Chrome, Safari ou Firefox récents.")), true);
+  const webmNote = t2 => t2 === "webm" ? t("Vidéo au format WebM : pour Instagram, ouvre-la depuis ton téléphone ou convertis-la en MP4.") : "";
+
+  // vidéo d'un pas publié (depuis sa fiche), avec les 7 pas qui le précèdent
   async function makeVideo(slot, mineOverride){
-    if (typeof MediaRecorder === "undefined"){ toast(t("Ton navigateur ne sait pas créer de vidéo. Essaie avec Chrome, Safari ou Firefox récents.")); return; }
+    if (noVideo()) return;
     const btn = $("fVideo"); btn.disabled = true; btn.textContent = t("création de la vidéo…");
     const prog = $("vidProg"); prog.classList.remove("hidden"); prog.firstChild.style.width = "0";
     try {
@@ -765,42 +804,32 @@
       const seq = [];
       for (let s = from; s <= to; s++) seq.push(slotImage(s));
       if (mineOverride) mineOverride.forEach(p => seq.push(pxImage(p)));
-      const loops = Math.max(2, Math.ceil(40 / seq.length));
-      const W2 = 1080, H2 = 1920, cv = el("canvas",{width:W2,height:H2}), c = cv.getContext("2d");
-      const small = el("canvas",{width:W,height:H}), sc = small.getContext("2d");
-      try { await document.fonts.load("40px Silkscreen"); } catch(e){}
       const name = f ? (f.name || anon()) : ($("sig").value.trim() || anon());
-      const draw = img => {
-        sc.putImageData(img,0,0); c.imageSmoothingEnabled = false;
-        c.drawImage(small, 0, 0, W2, H2);
-        c.fillStyle = "rgba(20,17,26,.88)"; c.fillRect(0, H2-190, W2, 190);
-        c.fillStyle = "#f4efe6"; c.font = "56px Silkscreen, monospace"; c.textBaseline = "middle";
-        c.fillText("MOSAIC ARMY", 60, H2-125);
-        c.fillStyle = "#ffc825"; c.font = "34px Silkscreen, monospace";
-        c.fillText(t("pas n°{s} · par {name}", { s: slot, name }).slice(0, 40), 60, H2-62);
-      };
-      draw(seq[0]);
-      const types = ["video/mp4;codecs=avc1.42E01E","video/mp4","video/webm;codecs=vp9","video/webm"];
-      const type = types.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || "";
-      const stream = cv.captureStream(FPS), rec = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 6e6 } : undefined);
-      const chunks = []; rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-      const done = new Promise(r => rec.onstop = r);
-      rec.start();
-      const total = seq.length * loops;
-      for (let i = 0; i < total; i++){
-        draw(seq[i % seq.length]);
-        prog.firstChild.style.width = Math.round(100*(i+1)/total) + "%";
-        await new Promise(r => setTimeout(r, 1000/FPS));
-      }
-      rec.stop(); await done;
-      const mime = rec.mimeType || type || "video/webm", ext = mime.includes("mp4") ? "mp4" : "webm";
-      const blob = new Blob(chunks, { type: mime.split(";")[0] });
+      const { blob, ext } = await recordVideo(seq, t("pas n°{s} · par {name}", { s: slot, name }), r => prog.firstChild.style.width = Math.round(100 * r) + "%");
       await B.saveFile(blob, `mosaic-army-pas-${slot}.${ext}`, `Mosaic Army — pas n°${slot}`);
-      if (ext === "webm"){ $("fNote").textContent = t("Vidéo au format WebM : pour Instagram, ouvre-la depuis ton téléphone ou convertis-la en MP4."); $("fNote").classList.remove("hidden"); }
+      if (webmNote(ext)){ $("fNote").textContent = webmNote(ext); $("fNote").classList.remove("hidden"); }
     } catch(e){
       if (e && e.name !== "AbortError") toast(t("La vidéo n'a pas pu être créée : {e}", { e: e.message || e }));
     } finally { btn.disabled = false; btn.textContent = t("vidéo pour Instagram"); prog.classList.add("hidden"); }
   }
+
+  // vidéo de ta propre série, sans payer : le site sert aussi de bac à sable
+  let draftVideoBusy = false;
+  async function makeDraftVideo(btn){
+    if (draftVideoBusy || noVideo()) return;
+    const frames = myFrames(); if (frames.length < 2){ toast(t("Dessine au moins 2 pas pour créer une vidéo.")); return; }
+    draftVideoBusy = true; const label = btn.textContent; btn.disabled = true;
+    try {
+      const name = $("sig").value.trim() || anon();
+      const { blob, ext } = await recordVideo(frames.map(pxImage), t("par {name} · mosaic.army", { name }), r => btn.textContent = t("vidéo… {p} %", { p: Math.round(100 * r) }));
+      await B.saveFile(blob, `mosaic-army-${(name || "animation").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.${ext}`, "Mosaic Army");
+      toast(webmNote(ext) || t("Ta vidéo est prête ! Partage-la où tu veux."), 5000);
+    } catch(e){
+      if (e && e.name !== "AbortError") toast(t("La vidéo n'a pas pu être créée : {e}", { e: e.message || e }));
+    } finally { draftVideoBusy = false; btn.disabled = false; btn.textContent = label; }
+  }
+  $("pvVideoBtn").onclick = e => makeDraftVideo(e.currentTarget);
+  $("fullVideo").onclick = e => { playFull(false); makeDraftVideo(e.currentTarget); };
 
   /* ---------- PAYS : qui fait marcher la marche ---------- */
   let countries = { countries: 0, top: [] };
@@ -1101,7 +1130,7 @@
     if (CONF.payment === "off"){ toast(t("Les contributions ne sont pas encore ouvertes. Reviens très vite !")); return; }
     if (!online){ toast(t("La marche ne répond pas pour l'instant, réessaie dans un instant.")); return; }
     let m = me();
-    if (!(m.status === "reserved" && m.until > B.now() && m.n >= mine.length)) m = await reserve(mine.length, "user") || me();
+    if (!(m.status === "reserved" && m.until > B.now() && m.n >= mine.length)) m = await reserve(mine.length, "user", true) || me();
     if (m.status === "queued"){ toast(m.position === 1 ? t("Tu es le prochain dans la file : tu pourras publier dès qu'une case se libère. Ton dessin est gardé.") : t("Tu es {n}e dans la file : tu pourras publier dès qu'une case se libère. Ton dessin est gardé.", { n: m.position }), 6000); return; }
     if (m.status !== "reserved" || m.n < mine.length){ toast(m.extendFailed ? t("Les cases qui suivent la tienne ont été prises : retire un pas de ta série ou publie-la en plusieurs fois.") : t("Impossible de réserver ta case pour l'instant, réessaie.")); return; }
     const a = m.start, z = a + mine.length - 1;

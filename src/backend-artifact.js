@@ -29,9 +29,15 @@
     for (const [id, r] of resvDocs) if (id !== uid && active(r) && !r.queued) for (let k = 0; k < r.n; k++) occ.add(r.start + k);
     return occ; }
   function queueList(){ return [...resvDocs.entries()].filter(([, r]) => active(r) && r.queued).sort((a, b) => (a[1].qat - b[1].qat) || (a[0] < b[0] ? -1 : 1)); }
-  function findStart(n, live, occ){
+  // première place libre pour n pas (les trous d'abord) ; avec `pose`, une place qui commence sur cette pose, au besoin au bout de la marche
+  function findStart(n, live, occ, pose){
+    const free = c => { for (let k = 0; k < n; k++){ const s = c + k; if (live.has(s) || occ.has(s)) return false; } return true; };
+    const poseOf = s => (s - 1) % 8;
     const cands = []; for (let s = 1; cands.length < WINDOW; s++) if (!live.has(s)) cands.push(s);
-    for (const c of cands){ let ok = true; for (let k = 0; k < n; k++){ const s = c + k; if (live.has(s) || occ.has(s)) { ok = false; break; } } if (ok) return c; }
+    for (const c of cands) if ((pose == null || poseOf(c) === pose) && free(c)) return c;
+    if (pose == null) return null;
+    let s = 1; for (const x of live) if (x >= s) s = x + 1; while (poseOf(s) !== pose) s++;
+    for (let i = 0; i < 200; i++, s += 8) if (free(s)) return s;
     return null;
   }
   function myState(){
@@ -84,16 +90,18 @@
 
   /* ---------- réservation : fenêtre de 8 cases, trous d'abord, file d'attente ---------- */
   async function writeResv(v){ await db.doc("resv/" + uid).set(v); resvDocs.set(uid, v); }
-  async function reserve(n){
+  async function reserve(n, relocate){
     if (!db || !uid) throw err("Connecte-toi à claude.ai pour participer.");
     const now = Date.now(), mine = resvDocs.get(uid), live = liveSlots(), occ = reservedOthers();
     if (active(mine) && !mine.queued){
       let extendFailed = false, newN = n;
       if (n > mine.n){ for (let s = mine.start + mine.n; s < mine.start + n; s++) if (live.has(s) || occ.has(s)) { extendFailed = true; break; } }
+      let start = mine.start, moved = false;
+      if (extendFailed && relocate){ const to = findStart(n, live, occ, (mine.start - 1) % 8); if (to){ start = to; extendFailed = false; moved = true; } }
       if (extendFailed) newN = mine.n;
-      await writeResv({ start: mine.start, n: newN, at: mine.at, until: Math.max(mine.until, now + RESV_MS), queued: false, qat: 0 });
+      await writeResv({ start, n: newN, at: mine.at, until: Math.max(mine.until, now + RESV_MS), queued: false, qat: 0 });
       emitState();
-      return Object.assign(myState(), extendFailed ? { extendFailed: true } : {});
+      return Object.assign(myState(), extendFailed ? { extendFailed: true } : {}, moved ? { moved: true } : {});
     }
     const myQat = active(mine) && mine.queued ? mine.qat : now;
     const ahead = queueList().filter(([id, r]) => id !== uid && r.qat < myQat);
