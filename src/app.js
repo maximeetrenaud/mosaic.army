@@ -930,6 +930,7 @@
   }
   async function sendShare(){
     if (!sh || !sh.blob) return;
+    track("share", { method: "enregistrement", content_type: sh.choice === "img" ? "image" : "video", item_id: sh.kind === "walk" ? "pas-" + sh.slot : "mon-dessin" });
     const text = t("mosaic.army — une marche infinie dessinée pas à pas par des inconnus. Ajoute le tien : {u}", { u: siteUrl() });
     try { await B.saveFile(sh.blob, sh.name, "mosaic.army", text); }
     catch(e){ if (e && e.name !== "AbortError") toast(e.message || String(e)); }
@@ -1285,7 +1286,11 @@
   $("cancel").onclick = closePay;
   $("modal").addEventListener("click", e => { if (e.target.id==="modal") closePay(); });
 
-  function onPublished(n, slot, mine){
+  // mesure d'audience (seulement si le visiteur a accepté les cookies : sinon Google Tag Manager n'est pas chargé)
+  function track(event, data){ try { if (window.dataLayer && store.get("mosaic-consent") === "yes") window.dataLayer.push(Object.assign({ event }, data || {})); } catch(e){} }
+  function onPublished(n, slot, mine, txId){
+    if (!txId || store.get("mosaic-tracked") !== txId){ if (txId) store.set("mosaic-tracked", txId); track("purchase", { ecommerce: { transaction_id: txId || ("local-" + Date.now()), value: seriesCents(n) / 100, currency: "EUR",
+      items: [{ item_id: "pas", item_name: "Pas de la marche", price: seriesCents(n) / 100 / n, quantity: n }] } }); }
     if (slot){   // on montre mes pas tout de suite, la marche les confirmera en arrière-plan
       const frames = mine || myFrames(), name = $("mSigIn").value.trim() || sigName.trim();
       frames.slice(0, n).forEach((p, k) => justPaid.set(slot + k, { img: pxImage(p), meta: { name, c: CONF.country || "", v: 0, t: Date.now() } }));
@@ -1312,6 +1317,7 @@
     showErr("");
     const btn=$("confirm"), label = btn.textContent; btn.disabled=true; btn.textContent=t("Un instant…");
     const mine = myFrames(), slot = me().start;
+    track("begin_checkout", { ecommerce: { value: seriesCents(mine.length) / 100, currency: "EUR", items: [{ item_id: "pas", item_name: "Pas de la marche", quantity: mine.length }] } });
     try {
       const r = await B.publish({ frames: mine.map(enc), name: $("mSigIn").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot, cgv: $("cgvOk").checked, newsletter: $("newsOk").checked });
       if (r.url){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot })); window.location.href = r.url; return; }
@@ -1337,7 +1343,7 @@
     const n = pend.n || Math.max(1, myFrames().length);
     toast(t("Paiement reçu, tes pas entrent dans la marche…"), 8000);
     for (let i=0;i<20;i++){
-      try { const s = await B.submissionStatus(paid); if (s.status === "paid"){ onPublished(n, s.slot || pend.slot); return; } if (s.status === "expired"){ toast(t("Ce paiement a expiré. Ton dessin est toujours là.")); return; } } catch(e){}
+      try { const s = await B.submissionStatus(paid); if (s.status === "paid"){ onPublished(n, s.slot || pend.slot, null, paid); return; } if (s.status === "expired"){ toast(t("Ce paiement a expiré. Ton dessin est toujours là.")); return; } } catch(e){}
       await new Promise(r=>setTimeout(r,1500));
     }
     toast(t("Paiement bien reçu ; tes pas apparaîtront dans la marche d'ici quelques minutes."), 8000);
