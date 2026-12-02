@@ -40,6 +40,7 @@ function body_json(): array {
 function method(string $m): bool { return ($_SERVER['REQUEST_METHOD'] ?? 'GET') === $m; }
 
 function admin_check(): void {
+    header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
     $pwd = (string) cfg('admin_password', '');
     if (strlen($pwd) < 12) send(503, ['error' => 'Admin désactivé : définis admin_password (12 caractères minimum) dans config.php.']);
     $key = 'adminfail:' . client_ip();
@@ -355,9 +356,9 @@ try {
         cache_clear();
         send_then(200, ['ok' => true, 'count' => $n], fn() => run_nft(20));
     }
-    if (preg_match('#^admin/frames/([a-f0-9]{12})/(remove|restore|keep|retry-nft)$#', $r, $m) && method('POST')) {
+    if (preg_match('#^admin/frames/([a-f0-9]{12})/(remove|restore|keep|retry-nft|burn)$#', $r, $m) && method('POST')) {
         admin_check();
-        $f = q('SELECT id, slot, status FROM ma_frames WHERE id = ?', [$m[1]])->fetch();
+        $f = q('SELECT id, slot, status, nft_status, nft_id FROM ma_frames WHERE id = ?', [$m[1]])->fetch();
         if (!$f) send(404, ['error' => 'Pas introuvable']);
         $slotTaken = fn() => (int) q("SELECT COUNT(*) FROM ma_frames WHERE slot = ? AND status = 'live' AND id <> ?", [$f['slot'], $f['id']])->fetchColumn() > 0;
         if ($m[2] === 'remove') { q("UPDATE ma_frames SET status = 'removed' WHERE id = ?", [$f['id']]); @unlink(data_dir() . "/png/{$f['id']}.png"); chunk_touch((int) $f['slot']); contig_drop((int) $f['slot']); cache_clear(); }
@@ -365,6 +366,13 @@ try {
             if ($f['status'] !== 'live' && $slotTaken()) send(409, ['error' => tr("La case n°{slot} a déjà été redessinée par quelqu'un d'autre.", ['slot' => $f['slot']])]);
             if ($m[2] === 'keep') q('DELETE FROM ma_reports WHERE frame_id = ?', [$f['id']]);
             q("UPDATE ma_frames SET status = 'live' WHERE id = ?", [$f['id']]); chunk_touch((int) $f['slot']); contig_advance(); cache_clear();
+        }
+        if ($m[2] === 'burn') {   // retirer le pas (s'il ne l'est pas déjà) puis détruire son NFT : irréversible
+            if ($f['nft_status'] !== 'minted' || !$f['nft_id']) send(409, ['error' => "Ce pas n'a pas de NFT envoyé à détruire."]);
+            if ($f['status'] !== 'removed') { q("UPDATE ma_frames SET status = 'removed' WHERE id = ?", [$f['id']]); @unlink(data_dir() . "/png/{$f['id']}.png"); chunk_touch((int) $f['slot']); contig_drop((int) $f['slot']); cache_clear(); }
+            try { crossmint_burn((string) $f['nft_id']); }
+            catch (Throwable $e) { log_line("Destruction du NFT du pas n°{$f['slot']} impossible : " . $e->getMessage()); send(502, ['error' => 'Le pas est retiré, mais Crossmint a refusé de détruire le NFT : ' . $e->getMessage()]); }
+            q("UPDATE ma_frames SET nft_status = 'burned', nft_error = NULL WHERE id = ?", [$f['id']]);
         }
         log_line("Admin : {$m[2]} sur le pas n°{$f['slot']} ({$f['id']})");
         if ($m[2] === 'retry-nft') {

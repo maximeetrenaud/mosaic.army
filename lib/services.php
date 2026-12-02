@@ -47,6 +47,15 @@ function crossmint_mint(string $email, array $metadata): array {
     return $body;
 }
 
+/** Détruit un NFT déjà envoyé (retrait d'un contenu contraire aux règles, prévu dans les CGV). Irréversible. */
+function crossmint_burn(string $nftId): array {
+    $base = cfg('crossmint.base_url') ?: (cfg('crossmint.env') === 'production' ? 'https://www.crossmint.com' : 'https://staging.crossmint.com');
+    $url = rtrim($base, '/') . '/api/2022-06-09/collections/' . rawurlencode(nft_collection()) . '/nfts/' . rawurlencode($nftId);
+    [$code, $body] = http_call('DELETE', $url, null, ['x-api-key: ' . cfg('crossmint.api_key')]);
+    if ($code < 200 || $code >= 300) throw new RuntimeException('Crossmint ' . $code . ' : ' . substr((string) ($body['message'] ?? $body['error'] ?? json_encode($body)), 0, 200));
+    return $body;
+}
+
 function turnstile_ok($token, string $ip): bool {
     $secret = cfg('turnstile.secret_key');
     if (!$secret) return true;

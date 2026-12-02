@@ -196,10 +196,12 @@ function limited(string $key, int $max, int $windowMs): bool {
 }
 
 /* ---------- appels HTTP sortants ---------- */
-function http_post(string $url, $body, array $headers): array {
+function http_post(string $url, $body, array $headers): array { return http_call('POST', $url, $body, $headers); }
+function http_call(string $method, string $url, $body, array $headers): array {
     $ch = curl_init($url);
-    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_HTTPHEADER => $headers,
-        CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 8]);
+    $opt = [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_HTTPHEADER => $headers, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 8];
+    if ($method === 'POST') { $opt[CURLOPT_POST] = true; $opt[CURLOPT_POSTFIELDS] = $body; }
+    curl_setopt_array($ch, $opt);
     $out = curl_exec($ch);
     $err = curl_error($ch); $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     curl_close($ch);

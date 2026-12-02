@@ -60,6 +60,7 @@
   <div class="err" id="err" role="alert"></div>
 
   <div id="panel" hidden>
+    <div style="text-align:right;margin:0 0 10px"><button class="btn" id="logout">Se déconnecter</button></div>
     <div class="nftAlert" id="whAlert" hidden><div id="whAlertTxt"></div></div>
     <div class="nftAlert" id="nftAlert" hidden>
       <div><b id="nftAlertN"></b> <span id="nftAlertTxt"></span></div>
@@ -104,7 +105,7 @@
     for (let i=0;i<N;i++){ const k=RGB[p[i]]; d.data[i*4]=k[0]; d.data[i*4+1]=k[1]; d.data[i*4+2]=k[2]; d.data[i*4+3]=255; }
     c.getContext("2d").putImageData(d,0,0); return c;
   }
-  const NFT_LABEL = { minted:["NFT envoyé","ok"], pending:["NFT en attente","warn"], retry:["NFT : nouvel essai prévu","warn"], failed:["NFT en échec","bad"], none:["sans NFT","muted"], cancelled:["NFT annulé","muted"] };
+  const NFT_LABEL = { minted:["NFT envoyé","ok"], pending:["NFT en attente","warn"], retry:["NFT : nouvel essai prévu","warn"], failed:["NFT en échec","bad"], none:["sans NFT","muted"], cancelled:["NFT annulé","muted"], burned:["NFT détruit","muted"] };
 
   async function load(){
     try {
@@ -162,15 +163,17 @@
       if (f.nft && ["failed","retry","cancelled"].includes(f.nft.status) && f.status==="live") acts.append(action("Relancer le NFT", f.id, "retry-nft"));
       if (f.status==="hidden" || (f.status==="live" && f.reports)) acts.append(action("Garder", f.id, "keep"));
       if (f.status==="live" || f.status==="hidden") acts.append(action("Retirer", f.id, "remove", true));
-      else acts.append(action("Remettre", f.id, "restore"));
+      else if (!(f.nft && f.nft.status==="burned")) acts.append(action("Remettre", f.id, "restore"));
+      // cas graves seulement (prévu dans les CGV) : le NFT est détruit pour de bon
+      if (f.nft && f.nft.status==="minted" && f.status!=="live") acts.append(action("Détruire le NFT", f.id, "burn", true, "Irréversible : confirmer ?"));
       row.append(thumb(f.px), info, acts); list.append(row);
     }
   }
-  function action(label, id, verb, danger){
+  function action(label, id, verb, danger, confirmText){
     const b = Object.assign(document.createElement("button"),{className:"btn"+(danger?" danger":""),textContent:label});
     let armed = false;
     b.onclick = async () => {
-      if (danger && !armed){ armed = true; b.classList.add("armed"); b.textContent = "Confirmer"; setTimeout(()=>{ armed=false; b.classList.remove("armed"); b.textContent=label; }, 3000); return; }
+      if (danger && !armed){ armed = true; b.classList.add("armed"); b.textContent = confirmText || "Confirmer"; setTimeout(()=>{ armed=false; b.classList.remove("armed"); b.textContent=label; }, 4000); return; }
       b.disabled = true;
       try { await call(`/api/admin/frames/${id}/${verb}`, "POST"); await load(); }
       catch(e){ $("err").textContent = e.message; b.disabled = false; }
@@ -208,6 +211,7 @@
     $("resetQ").value = ""; $("err").textContent = ""; page = 0; slotQ = ""; load();
     $("resetOk").hidden = false; setTimeout(() => $("resetOk").hidden = true, 6000);
   };
+  $("logout").onclick = () => { try { sessionStorage.removeItem("mosaic-admin"); } catch(e){} token = ""; location.reload(); };
   $("login").onsubmit = e => { e.preventDefault(); token = $("pwd").value; load(); };
   if (token) load();
   setInterval(() => { if (data && !document.hidden) load(); }, 20000);
