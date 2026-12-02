@@ -1250,7 +1250,7 @@
     if (CONF.nft && !em){ showErr(t("Indique ton e-mail pour recevoir ton NFT.")); $("email").focus(); return; }
     if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ showErr(t("Cet e-mail ne semble pas valide.")); $("email").focus(); return; }
     if (!$("cgvOk").checked){ showErr(t("Coche la case des conditions de vente pour continuer.")); $("cgvOk").focus(); return; }
-    if (CONF.turnstileSiteKey && !tsToken){ showErr(t("Attends la vérification anti-robots juste au-dessus, puis réessaie.")); return; }
+    if (CONF.turnstileSiteKey && !tsToken){ showErr(t("Coche la case « Vérifiez que vous êtes humain » juste au-dessus, puis réessaie.")); $("ts").scrollIntoView({ block: "center", behavior: "smooth" }); $("ts").classList.remove("flash"); void $("ts").offsetWidth; $("ts").classList.add("flash"); return; }
     showErr("");
     const btn=$("confirm"), label = btn.textContent; btn.disabled=true; btn.textContent=t("Un instant…");
     const mine = myFrames(), slot = me().start;

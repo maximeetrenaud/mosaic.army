@@ -186,3 +186,6 @@
   #zoomer{position:relative}
   .brushCur{position:absolute;pointer-events:none;box-sizing:border-box;border:1px solid #14111a;outline:1px solid rgba(255,255,255,.95);z-index:1}
   .brushCur.hidden{display:none}
+
+#ts.flash{animation:tsFlash 1.2s ease 2}
+@keyframes tsFlash{0%,100%{outline:2px solid transparent;outline-offset:4px}50%{outline:2px solid #e8c547;outline-offset:4px}}

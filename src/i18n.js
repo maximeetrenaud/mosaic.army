@@ -188,7 +188,7 @@
     " Tes NFT arrivent par e-mail.": " Your NFTs are on their way by email.", " Ton NFT arrive par e-mail.": " Your NFT is on its way by email.",
     "Ton pas est dans la marche ! Crée sa vidéo pour la partager en story.": "Your step is in the walk! Create its video to share it in your story.",
     "Indique ton e-mail pour recevoir ton NFT.": "Enter your email to receive your NFT.", "Cet e-mail ne semble pas valide.": "This email doesn't look valid.",
-    "Attends la vérification anti-robots juste au-dessus, puis réessaie.": "Wait for the anti-bot check just above, then try again.",
+    "Coche la case « Vérifiez que vous êtes humain » juste au-dessus, puis réessaie.": "Tick the “Verify you are human” box just above, then try again.",
     "Paiement annulé : ton dessin t'attend toujours.": "Payment cancelled: your drawing is still waiting for you.",
     "Paiement reçu, tes pas entrent dans la marche…": "Payment received, your steps are joining the walk…",
     "Ce paiement a expiré. Ton dessin est toujours là.": "This payment has expired. Your drawing is still here.",

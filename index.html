@@ -342,6 +342,9 @@
   .brushCur{position:absolute;pointer-events:none;box-sizing:border-box;border:1px solid #14111a;outline:1px solid rgba(255,255,255,.95);z-index:1}
   .brushCur.hidden{display:none}
 
+#ts.flash{animation:tsFlash 1.2s ease 2}
+@keyframes tsFlash{0%,100%{outline:2px solid transparent;outline-offset:4px}50%{outline:2px solid #e8c547;outline-offset:4px}}
+
 </style>
 </head>
 <body>
@@ -874,7 +877,7 @@
     " Tes NFT arrivent par e-mail.": " Your NFTs are on their way by email.", " Ton NFT arrive par e-mail.": " Your NFT is on its way by email.",
     "Ton pas est dans la marche ! Crée sa vidéo pour la partager en story.": "Your step is in the walk! Create its video to share it in your story.",
     "Indique ton e-mail pour recevoir ton NFT.": "Enter your email to receive your NFT.", "Cet e-mail ne semble pas valide.": "This email doesn't look valid.",
-    "Attends la vérification anti-robots juste au-dessus, puis réessaie.": "Wait for the anti-bot check just above, then try again.",
+    "Coche la case « Vérifiez que vous êtes humain » juste au-dessus, puis réessaie.": "Tick the “Verify you are human” box just above, then try again.",
     "Paiement annulé : ton dessin t'attend toujours.": "Payment cancelled: your drawing is still waiting for you.",
     "Paiement reçu, tes pas entrent dans la marche…": "Payment received, your steps are joining the walk…",
     "Ce paiement a expiré. Ton dessin est toujours là.": "This payment has expired. Your drawing is still here.",
@@ -2404,7 +2407,7 @@
     if (CONF.nft && !em){ showErr(t("Indique ton e-mail pour recevoir ton NFT.")); $("email").focus(); return; }
     if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ showErr(t("Cet e-mail ne semble pas valide.")); $("email").focus(); return; }
     if (!$("cgvOk").checked){ showErr(t("Coche la case des conditions de vente pour continuer.")); $("cgvOk").focus(); return; }
-    if (CONF.turnstileSiteKey && !tsToken){ showErr(t("Attends la vérification anti-robots juste au-dessus, puis réessaie.")); return; }
+    if (CONF.turnstileSiteKey && !tsToken){ showErr(t("Coche la case « Vérifiez que vous êtes humain » juste au-dessus, puis réessaie.")); $("ts").scrollIntoView({ block: "center", behavior: "smooth" }); $("ts").classList.remove("flash"); void $("ts").offsetWidth; $("ts").classList.add("flash"); return; }
     showErr("");
     const btn=$("confirm"), label = btn.textContent; btn.disabled=true; btn.textContent=t("Un instant…");
     const mine = myFrames(), slot = me().start;
