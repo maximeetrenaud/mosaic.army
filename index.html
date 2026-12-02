@@ -348,7 +348,8 @@
 @keyframes tsFlash{0%,100%{outline:2px solid transparent;outline-offset:4px}50%{outline:2px solid #e8c547;outline-offset:4px}}
 
   .tool .lgS{display:none}
-  @media (max-width:900px){ .tool .lgL{display:none} .tool .lgS{display:inline} .tool{min-width:48px} }
+  @media (max-width:900px){ .tool .lgL{display:none} .tool .lgS{display:inline} .tool{min-width:48px} .tool kbd{display:none} }
+  @media (hover:none) and (pointer:coarse){ .tool kbd{display:none} }
 
 </style>
 </head>
