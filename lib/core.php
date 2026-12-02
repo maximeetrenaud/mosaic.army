@@ -205,10 +205,10 @@ function run_nft(int $max = 12): int {
             if (!$email) { q("UPDATE ma_frames SET nft_status = 'none', nft_error = 'e-mail introuvable' WHERE id = ?", [$f['id']]); continue; }
             $slot = (int) $f['slot']; $name = $f['name'] !== '' ? $f['name'] : 'anonyme';
             $meta = [
-                'name' => "Mosaic Army — Pas n°$slot",
+                'name' => "mosaic.army — Pas n°$slot",
                 'image' => public_url() . '/frames/' . $f['id'] . '.png',
                 'external_url' => public_url() . '/pas/' . $slot,
-                'description' => "Un pas de Mosaic Army, l'œuvre interactive qui ne sera jamais finie. Dessiné par $name. Chaque pas appartient à la personne qui l'a dessiné : pour posséder l'œuvre entière, il faudrait réunir tous ses pas.",
+                'description' => "Un pas de mosaic.army, l'œuvre interactive qui ne sera jamais finie. Dessiné par $name. Chaque pas appartient à la personne qui l'a dessiné : pour posséder l'œuvre entière, il faudrait réunir tous ses pas.",
                 'attributes' => [
                     ['display_type' => 'number', 'trait_type' => 'Pas', 'value' => $slot],
                     ['trait_type' => 'Artiste', 'value' => $name],

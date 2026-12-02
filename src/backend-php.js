@@ -1,4 +1,4 @@
-/* Mosaic Army — branchement du SITE EN LIGNE (api.php sur l'hébergement OVH). */
+/* mosaic.army — branchement du SITE EN LIGNE (api.php sur l'hébergement OVH). */
 (() => {
   const STATE_MS = 10000;
   let skew = 0, H = null, rev = 0;

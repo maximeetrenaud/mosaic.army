@@ -1,5 +1,5 @@
 <?php
-// Mosaic Army — socle commun : configuration, base de données, outils.
+// mosaic.army — socle commun : configuration, base de données, outils.
 declare(strict_types=1);
 
 const MA_W = 54, MA_H = 96, MA_N = 5184, MA_SCALE = 20, MA_FMT = '9x16-e64';
@@ -126,7 +126,7 @@ function migrate(PDO $pdo, string $driver): void {
         $pdo->exec("UPDATE ma_meta SET v = 5 WHERE k = 'schema'");
         return;
     }
-    if ($schema !== null && $schema > 0) throw new RuntimeException("La base contient une ancienne version d'essai de Mosaic Army (schéma $schema) : supprime ses tables ma_* puis recharge la page.");
+    if ($schema !== null && $schema > 0) throw new RuntimeException("La base contient une ancienne version d'essai de mosaic.army (schéma $schema) : supprime ses tables ma_* puis recharge la page.");
     $suffix = $driver === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
     $pdo->exec("CREATE TABLE IF NOT EXISTS ma_frames (id VARCHAR(12) PRIMARY KEY, seq INT NOT NULL, submission_id VARCHAR(24) NOT NULL, slot INT NOT NULL, t BIGINT NOT NULL,
         name VARCHAR(100) NOT NULL DEFAULT '', px MEDIUMTEXT NOT NULL, status VARCHAR(10) NOT NULL, nft_status VARCHAR(12) NOT NULL, nft_attempts INT NOT NULL DEFAULT 0,

@@ -1,4 +1,4 @@
-/* Mosaic Army — pages légales (français / anglais).
+/* mosaic.army — pages légales (français / anglais).
    Les informations sur l'éditrice ({name}, {address}…) viennent de config.php (rubrique « legal ») :
    elles ne sont jamais écrites dans le code publié sur GitHub.
    Modèle à faire relire : ce texte n'est pas un conseil juridique. */
@@ -11,15 +11,15 @@
 <h3>Hébergement</h3>
 <p>OVH SAS — 2 rue Kellermann, 59100 Roubaix, France — www.ovhcloud.com</p>
 <h3>L'œuvre et les droits</h3>
-<p>Mosaic Army est une œuvre collective et interactive. Le concept, le robot-guide, la mise en page et le code du site appartiennent à l'éditrice.</p>
-<p>Chaque pas reste la création de la personne qui l'a dessiné. En publiant un pas, son auteur accorde à l'éditrice, gratuitement et pour toute la durée des droits d'auteur, le droit non exclusif de l'afficher, de le reproduire et de le diffuser dans le monde entier au sein de l'œuvre Mosaic Army (site, vidéos, images, expositions, communication autour de l'œuvre). L'auteur garde le droit d'utiliser son propre dessin comme il le souhaite.</p>
+<p>mosaic.army est une œuvre collective et interactive. Le concept, le robot-guide, la mise en page et le code du site appartiennent à l'éditrice.</p>
+<p>Chaque pas reste la création de la personne qui l'a dessiné. En publiant un pas, son auteur accorde à l'éditrice, gratuitement et pour toute la durée des droits d'auteur, le droit non exclusif de l'afficher, de le reproduire et de le diffuser dans le monde entier au sein de l'œuvre mosaic.army (site, vidéos, images, expositions, communication autour de l'œuvre). L'auteur garde le droit d'utiliser son propre dessin comme il le souhaite.</p>
 <h3>Signaler un contenu</h3>
 <p>Chaque pas peut être signalé avec le bouton ⚑. Un pas signalé plusieurs fois est masqué en attendant la décision de l'éditrice. Tu peux aussi écrire à {email}.</p>` },
 
     cgv: { title: "Conditions générales de vente", html: `
 <p>Les présentes conditions s'appliquent à tout achat sur {site}, entre {name}, {status}, SIRET {siret}, {address}, ci-après « l'éditrice », et toute personne qui ajoute un pas à la marche, ci-après « l'auteur ».</p>
 <h3>1. Ce qui est vendu</h3>
-<p>Un « pas » est une contribution numérique : l'auteur dessine une image en pixel art, qui prend place dans la boucle de marche Mosaic Army, et reçoit en échange un jeton numérique (NFT) qui représente ce pas.</p>
+<p>Un « pas » est une contribution numérique : l'auteur dessine une image en pixel art, qui prend place dans la boucle de marche mosaic.army, et reçoit en échange un jeton numérique (NFT) qui représente ce pas.</p>
 <h3>2. Prix</h3>
 <p>Le premier pas d'une série coûte <b>{price}</b> TTC, chaque pas suivant de la même série <b>{next}</b> TTC. {vat}. Une série se règle en un seul paiement, dont le total est affiché avant de payer.</p>
 <h3>3. Commande et paiement</h3>
@@ -31,9 +31,9 @@
 <h3>6. Règles de contenu</h3>
 <p>Sont interdits : les contenus illégaux, haineux, violents, pornographiques, qui portent atteinte aux droits d'autrui (personnages, marques, œuvres protégées) ou à la vie privée. L'éditrice peut retirer de la marche un pas qui enfreint ces règles, sans remboursement ; la case est alors rendue au robot.</p>
 <h3>7. Le NFT</h3>
-<p>Le NFT est un certificat numérique enregistré sur la blockchain Polygon. Il ne constitue ni un investissement ni un produit financier : aucune valeur ni revente n'est garantie. Il donne la propriété du jeton, pas la propriété de l'œuvre Mosaic Army entière. La gestion du portefeuille associé à l'e-mail relève de Crossmint et de ses propres conditions.</p>
+<p>Le NFT est un certificat numérique enregistré sur la blockchain Polygon. Il ne constitue ni un investissement ni un produit financier : aucune valeur ni revente n'est garantie. Il donne la propriété du jeton, pas la propriété de l'œuvre mosaic.army entière. La gestion du portefeuille associé à l'e-mail relève de Crossmint et de ses propres conditions.</p>
 <h3>8. Une œuvre sans fin</h3>
-<p>Mosaic Army est conçue pour durer aussi longtemps que possible, mais l'éditrice ne peut pas garantir la disponibilité permanente du site. Le NFT, lui, reste sur la blockchain indépendamment du site.</p>
+<p>mosaic.army est conçue pour durer aussi longtemps que possible, mais l'éditrice ne peut pas garantir la disponibilité permanente du site. Le NFT, lui, reste sur la blockchain indépendamment du site.</p>
 <h3>9. Réclamations et médiation</h3>
 <p>Pour toute question ou réclamation : {email}. En cas de litige non résolu, l'auteur peut recourir gratuitement au médiateur de la consommation : {mediator}.</p>
 <h3>10. Droit applicable</h3>
@@ -66,15 +66,15 @@
 <h3>Hosting</h3>
 <p>OVH SAS — 2 rue Kellermann, 59100 Roubaix, France — www.ovhcloud.com</p>
 <h3>The artwork and rights</h3>
-<p>Mosaic Army is a collective, interactive artwork. The concept, the guide robot, the layout and the website code belong to the publisher.</p>
-<p>Each step remains the creation of the person who drew it. By publishing a step, its author grants the publisher, free of charge and for the full term of copyright, the non-exclusive, worldwide right to display, reproduce and share it as part of the Mosaic Army artwork (website, videos, images, exhibitions, communication about the work). Authors remain free to use their own drawing as they wish.</p>
+<p>mosaic.army is a collective, interactive artwork. The concept, the guide robot, the layout and the website code belong to the publisher.</p>
+<p>Each step remains the creation of the person who drew it. By publishing a step, its author grants the publisher, free of charge and for the full term of copyright, the non-exclusive, worldwide right to display, reproduce and share it as part of the mosaic.army artwork (website, videos, images, exhibitions, communication about the work). Authors remain free to use their own drawing as they wish.</p>
 <h3>Report content</h3>
 <p>Any step can be reported with the ⚑ button. A step reported several times is hidden until the publisher reviews it. You can also write to {email}.</p>` },
 
     cgv: { title: "Terms of sale", html: `
 <p>These terms apply to any purchase on {site}, between {name}, {status}, SIRET {siret}, {address}, hereinafter “the publisher”, and anyone who adds a step to the walk, hereinafter “the author”.</p>
 <h3>1. What is sold</h3>
-<p>A “step” is a digital contribution: the author draws a pixel-art image, which takes its place in the Mosaic Army walk cycle, and receives in return a digital token (NFT) representing that step.</p>
+<p>A “step” is a digital contribution: the author draws a pixel-art image, which takes its place in the mosaic.army walk cycle, and receives in return a digital token (NFT) representing that step.</p>
 <h3>2. Price</h3>
 <p>The first step of a series costs <b>{price}</b>, each following step of the same series <b>{next}</b>, taxes included. {vat}. A series is paid in a single payment, whose total is shown before paying.</p>
 <h3>3. Order and payment</h3>
@@ -86,9 +86,9 @@
 <h3>6. Content rules</h3>
 <p>Prohibited: illegal, hateful, violent or pornographic content, and content that infringes the rights of others (characters, brands, protected works) or their privacy. The publisher may remove a step that breaks these rules from the walk, without refund; the square then goes back to the robot.</p>
 <h3>7. The NFT</h3>
-<p>The NFT is a digital certificate recorded on the Polygon blockchain. It is neither an investment nor a financial product: no value or resale is guaranteed. It grants ownership of the token, not ownership of the whole Mosaic Army artwork. The wallet linked to the email is managed by Crossmint under its own terms.</p>
+<p>The NFT is a digital certificate recorded on the Polygon blockchain. It is neither an investment nor a financial product: no value or resale is guaranteed. It grants ownership of the token, not ownership of the whole mosaic.army artwork. The wallet linked to the email is managed by Crossmint under its own terms.</p>
 <h3>8. A never-ending work</h3>
-<p>Mosaic Army is designed to last as long as possible, but the publisher cannot guarantee that the website will always be available. The NFT remains on the blockchain independently of the website.</p>
+<p>mosaic.army is designed to last as long as possible, but the publisher cannot guarantee that the website will always be available. The NFT remains on the blockchain independently of the website.</p>
 <h3>9. Complaints and mediation</h3>
 <p>For any question or complaint: {email}. If a dispute cannot be resolved, the author may use the consumer mediator free of charge: {mediator}.</p>
 <h3>10. Governing law</h3>

@@ -31,8 +31,8 @@ function tr(string $fr, array $p = []): string {
         "Vérification anti-robots échouée, réessaie." => "Anti-bot check failed, please try again.",
         "Tu es dans la file d'attente : tu pourras publier dès qu'une case se libère." => "You're in the queue: you can publish as soon as a square frees up.",
         "Les cases qui suivent la tienne ont été prises : retire un pas de ta série ou publie-la en plusieurs fois." => "The squares after yours have been taken: remove a step from your series or publish it in several goes.",
-        "Mosaic Army — un pas de la marche" => "Mosaic Army — one step of the walk",
-        "Mosaic Army — pas suivant de la série" => "Mosaic Army — next step of the series",
+        "mosaic.army — un pas de la marche" => "mosaic.army — one step of the walk",
+        "mosaic.army — pas suivant de la série" => "mosaic.army — next step of the series",
         "Accepte les conditions générales de vente pour continuer." => "Please accept the terms of sale to continue.",
     ];
     $s = lang() === 'en' && isset($EN[$fr]) ? $EN[$fr] : $fr;

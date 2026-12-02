@@ -1,4 +1,4 @@
-/* Mosaic Army — branchement du PROTOTYPE (base partagée de Claude). Paiement simulé, pas de vrai NFT. */
+/* mosaic.army — branchement du PROTOTYPE (base partagée de Claude). Paiement simulé, pas de vrai NFT. */
 (() => {
   const FMT = "v3", WINDOW = 8, RESV_MS = 5 * 60 * 1000, QUEUE_MS = 60 * 1000, HIDE_AT = 3;
   const ARTIFACT_URL = "https://claude.ai/artifact/HqrcssHYT1PSpkEhQDAMvp";

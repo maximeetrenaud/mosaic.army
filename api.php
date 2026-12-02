@@ -1,5 +1,5 @@
 <?php
-// Mosaic Army — API du site. Les adresses /api/... et /frames/<id>.png arrivent ici (voir .htaccess).
+// mosaic.army — API du site. Les adresses /api/... et /frames/<id>.png arrivent ici (voir .htaccess).
 declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/services.php';
@@ -216,8 +216,8 @@ try {
                 'mode' => 'payment',
                 // un seul paiement pour toute la série : le premier pas, puis les pas suivants à prix réduit
                 'line_items' => array_values(array_filter([
-                    ['quantity' => 1, 'price_data' => ['currency' => 'eur', 'unit_amount' => price_cents(), 'product_data' => ['name' => tr('Mosaic Army — un pas de la marche')]]],
-                    count($frames) > 1 && price_next_cents() > 0 ? ['quantity' => count($frames) - 1, 'price_data' => ['currency' => 'eur', 'unit_amount' => price_next_cents(), 'product_data' => ['name' => tr('Mosaic Army — pas suivant de la série')]]] : null,
+                    ['quantity' => 1, 'price_data' => ['currency' => 'eur', 'unit_amount' => price_cents(), 'product_data' => ['name' => tr('mosaic.army — un pas de la marche')]]],
+                    count($frames) > 1 && price_next_cents() > 0 ? ['quantity' => count($frames) - 1, 'price_data' => ['currency' => 'eur', 'unit_amount' => price_next_cents(), 'product_data' => ['name' => tr('mosaic.army — pas suivant de la série')]]] : null,
                 ])),
                 'success_url' => "$base/?paid=$id", 'cancel_url' => "$base/?annule=1#dessiner",
                 'customer_email' => $email ?: null, 'client_reference_id' => $id, 'metadata' => ['submissionId' => $id],

@@ -1,4 +1,4 @@
-/* Mosaic Army — interface (commune au prototype et au site en ligne).
+/* mosaic.army — interface (commune au prototype et au site en ligne).
    Les données passent par window.MosaicBackend (voir backend-*.js). */
 (() => {
   const { W, H, N, PAL, RGB, enc, dec, GUIDE } = window.Mosaic;
@@ -772,7 +772,7 @@
   window.addEventListener("hashchange", handleRoute);
 
   /* ---------- VIDÉO VERTICALE 1080 × 1920 (stories Instagram) ---------- */
-  // enregistre une suite d'images en vidéo verticale 1080 × 1920, avec un bandeau « MOSAIC ARMY » + une ligne de légende
+  // enregistre une suite d'images en vidéo verticale 1080 × 1920, avec un bandeau « mosaic.army » + une ligne de légende
   async function recordVideo(seq, caption, onProgress, loopsWanted){
     const loops = loopsWanted || Math.max(2, Math.ceil(40 / seq.length));
     const W2 = 1080, H2 = 1920, cv = el("canvas",{width:W2,height:H2}), c = cv.getContext("2d");
@@ -783,7 +783,7 @@
       c.drawImage(small, 0, 0, W2, H2);
       c.fillStyle = "rgba(20,17,26,.88)"; c.fillRect(0, H2-190, W2, 190);
       c.fillStyle = "#f4efe6"; c.font = "56px Silkscreen, monospace"; c.textBaseline = "middle";
-      c.fillText("MOSAIC ARMY", 60, H2-125);
+      c.fillText("mosaic.army", 60, H2-125);
       c.fillStyle = "#ffc825"; c.font = "34px Silkscreen, monospace";
       c.fillText(caption.slice(0, 40), 60, H2-62);
     };
@@ -809,11 +809,11 @@
 
   /* ---------- PARTAGER : une image ou une vidéo, de ta série ou de n'importe quel moment de la marche ---------- */
   const W2 = 1080, H2 = 1920;
-  function bigFrame(img, caption){   // une image 1080 × 1920 avec le bandeau Mosaic Army
+  function bigFrame(img, caption){   // une image 1080 × 1920 avec le bandeau mosaic.army
     const cv = el("canvas",{width:W2,height:H2}), c = cv.getContext("2d"), small = el("canvas",{width:W,height:H});
     small.getContext("2d").putImageData(img,0,0); c.imageSmoothingEnabled = false; c.drawImage(small, 0, 0, W2, H2);
     c.fillStyle = "rgba(20,17,26,.88)"; c.fillRect(0, H2-190, W2, 190);
-    c.fillStyle = "#f4efe6"; c.font = "56px Silkscreen, monospace"; c.textBaseline = "middle"; c.fillText("MOSAIC ARMY", 60, H2-125);
+    c.fillStyle = "#f4efe6"; c.font = "56px Silkscreen, monospace"; c.textBaseline = "middle"; c.fillText("mosaic.army", 60, H2-125);
     c.fillStyle = "#ffc825"; c.font = "34px Silkscreen, monospace"; c.fillText(caption.slice(0, 40), 60, H2-62);
     return cv;
   }
@@ -860,8 +860,8 @@
         const s0 = sh.slot;
         if (sh.choice === "img"){
           await ensureRange(s0, s0);
-          const f = frameAt(s0), cap = f ? t("pas n°{s} · par {name}", { s: s0, name: f.name || anon() }) : t("pas n°{s} · mosaic.army", { s: s0 });
-          sh.blob = await new Promise(r => bigFrame(slotImage(s0), cap).toBlob(r, "image/png")); sh.name = `mosaic-army-pas-${s0}.png`;
+          const f = frameAt(s0), cap = f ? t("pas n°{s} · par {name}", { s: s0, name: f.name || anon() }) : t("pas n°{s}", { s: s0 });
+          sh.blob = await new Promise(r => bigFrame(slotImage(s0), cap).toBlob(r, "image/png")); sh.name = `mosaic.army-pas-${s0}.png`;
         } else {
           const count = (+sh.choice) * FPS, slots = [];
           for (let k = 0; k < count; k++) slots.push(((s0 - 1 + k) % maxSlot) + 1);
@@ -870,18 +870,18 @@
           await ensureRange(s0, Math.min(end, maxSlot)); if (end > maxSlot) await ensureRange(1, end - maxSlot);
           btn.textContent = t("Création de la vidéo…");
           const last = slots[slots.length - 1];
-          const { blob, ext } = await recordVideo(slots.map(slotImage), t("pas {a} à {b} · mosaic.army", { a: nf(s0), b: nf(last) }), r => prog.firstChild.style.width = Math.round(100 * r) + "%", 1);
-          sh.blob = blob; sh.name = `mosaic-army-${s0}-${last}.${ext}`;
+          const { blob, ext } = await recordVideo(slots.map(slotImage), t("pas {a} à {b}", { a: nf(s0), b: nf(last) }), r => prog.firstChild.style.width = Math.round(100 * r) + "%", 1);
+          sh.blob = blob; sh.name = `mosaic.army-${s0}-${last}.${ext}`;
         }
       } else {
         const frames = myFrames();
         if (sh.choice === "img"){
-          sh.blob = await new Promise(r => bigFrame(pxImage(!isEmpty(px) ? px : frames.slice(-1)[0]), t("par {name} · mosaic.army", { name })).toBlob(r, "image/png"));
-          sh.name = "mosaic-army-mon-pas.png";
+          sh.blob = await new Promise(r => bigFrame(pxImage(!isEmpty(px) ? px : frames.slice(-1)[0]), t("par {name}", { name })).toBlob(r, "image/png"));
+          sh.name = "mosaic.army-mon-pas.png";
         } else {
           btn.textContent = t("Création de la vidéo…");
-          const { blob, ext } = await recordVideo(frames.map(pxImage), t("par {name} · mosaic.army", { name }), r => prog.firstChild.style.width = Math.round(100 * r) + "%");
-          sh.blob = blob; sh.name = `mosaic-army-ma-serie.${ext}`;
+          const { blob, ext } = await recordVideo(frames.map(pxImage), t("par {name}", { name }), r => prog.firstChild.style.width = Math.round(100 * r) + "%");
+          sh.blob = blob; sh.name = `mosaic.army-ma-serie.${ext}`;
         }
       }
     } catch(e){ toast(t("La vidéo n'a pas pu être créée : {e}", { e: e.message || e })); }
@@ -889,8 +889,8 @@
   }
   async function sendShare(){
     if (!sh || !sh.blob) return;
-    const text = t("Mosaic Army — une marche infinie dessinée pas à pas par des inconnus. Ajoute le tien : {u}", { u: siteUrl() });
-    try { await B.saveFile(sh.blob, sh.name, "Mosaic Army", text); }
+    const text = t("mosaic.army — une marche infinie dessinée pas à pas par des inconnus. Ajoute le tien : {u}", { u: siteUrl() });
+    try { await B.saveFile(sh.blob, sh.name, "mosaic.army", text); }
     catch(e){ if (e && e.name !== "AbortError") toast(e.message || String(e)); }
     if (/webm$/.test(sh.name)) toast(webmNote("webm"), 6000);
   }

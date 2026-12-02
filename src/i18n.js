@@ -1,4 +1,4 @@
-/* Mosaic Army — langues. Le français est la langue source ; ce fichier contient l'anglais.
+/* mosaic.army — langues. Le français est la langue source ; ce fichier contient l'anglais.
    Clés « @… » : textes fixes de la page. Autres clés : la phrase française elle-même. */
 (() => {
   const EN = {
@@ -22,7 +22,7 @@
     "@top.h": "Favourites", "@top.p": "The walk's most loved steps. One heart per person per step — click a step to open its page.",
     "@about.h": "The first artwork<br>that will <em>never be finished</em>",
     "@about.h1": "A walk with a thousand hands",
-    "@about.p1": "Mosaic Army is an interactive, collective artwork. A character walks, and each of its steps is drawn by a different person. Like the Surrealists' exquisite corpse, everyone draws their step following only the robot: no one knows what the steps around theirs will look like.",
+    "@about.p1": "mosaic.army is an interactive, collective artwork. A character walks, and each of its steps is drawn by a different person. Like the Surrealists' exquisite corpse, everyone draws their step following only the robot: no one knows what the steps around theirs will look like.",
     "@about.h2": "How it works",
     "@about.ul": "<li>Every square of the walk has its pose, from 1 to 8. Draw your step in pixel art following the robot in the background: your square is held for you while you draw.</li><li>Eight people can draw at the same time. If the walk is full, you wait your turn in the queue — you can practise in the meantime.</li><li>An abandoned square shows the robot until someone takes it over: the walk never stops.</li><li>Draw several steps in a row if you like. From 3 on, take control: make the character dance, jump, fall — the only rule is that your last step returns to the guide's pose so the chain isn't broken.</li><li>Your first step costs <span class=\"unitPrice\">€2</span>, each following step of your series only <span class=\"nextPrice\">€1</span> — all in a single payment. Each step becomes your NFT, sent to your email address.</li>",
     "@about.h3": "Who does it belong to?",
@@ -30,8 +30,8 @@
     "@about.h4": "A never-ending work",
     "@about.p4": "As long as it lives on a server, the walk goes on. It has no last frame, no completion date, no final version. Perhaps in a hundred years, strangers will still be adding a step.",
     "@cred.h": "Credits", "@cred.p": "Every hand in the walk, in order.",
-    "@footer": "Mosaic Army — every step is drawn by a different person.",
-    "@consent.p": "Mosaic Army uses Google Tag Manager to count its visits. Do you accept these audience measurement cookies?",
+    "@footer": "mosaic.army — every step is drawn by a different person.",
+    "@consent.p": "mosaic.army uses Google Tag Manager to count its visits. Do you accept these audience measurement cookies?",
     "@consent.no": "Decline", "@consent.yes": "Accept",
     "@m.signed": "signed",
     "@email.n": "Your NFT is sent to this address (via Crossmint). It's used for nothing else and never displayed.",
@@ -122,7 +122,7 @@
     "@edit.back": "back to the current step", "@pv.full": "⛶ full screen", "@full.close": "close",
     "title:Aperçu en plein écran": "Full-screen preview",
     "Dessine au moins 2 pas pour créer une vidéo.": "Draw at least 2 steps to make a video.",
-    "par {name} · mosaic.army": "by {name} · mosaic.army", "vidéo… {p} %": "video… {p}%",
+    "par {name}": "by {name}", "vidéo… {p} %": "video… {p}%",
     "Ta vidéo est prête ! Partage-la où tu veux.": "Your video is ready! Share it wherever you like.",
     "@pv.video": "⬇ download the video",
     "La case suivante était déjà prise : ta série a été déplacée aux cases n°{a} et suivantes, avec les mêmes poses.": "The next square was already taken: your series has been moved to squares #{a} onwards, with the same poses.",
@@ -139,8 +139,8 @@
     "Une image 1080 × 1920, au format story.": "A 1080 × 1920 image, story format.",
     "Vertical 1080 × 1920, à 8 images par seconde. La création prend le temps de la vidéo.": "Vertical 1080 × 1920 at 8 frames per second. Creating it takes as long as the video lasts.",
     "Chargement des pas…": "Loading the steps…", "Création de la vidéo…": "Creating the video…",
-    "pas n°{s} · mosaic.army": "step #{s} · mosaic.army", "pas {a} à {b} · mosaic.army": "steps {a} to {b} · mosaic.army",
-    "Mosaic Army — une marche infinie dessinée pas à pas par des inconnus. Ajoute le tien : {u}": "Mosaic Army — an endless walk drawn step by step by strangers. Add yours: {u}",
+    "pas {a} à {b}": "steps {a} to {b}",
+    "mosaic.army — une marche infinie dessinée pas à pas par des inconnus. Ajoute le tien : {u}": "mosaic.army — an endless walk drawn step by step by strangers. Add yours: {u}",
     "⤴ partager (image ou vidéo)": "⤴ share (image or video)",
     "@share.short": "share", "@pv.share": "⤴ share my series",
     "title:Partager ce moment de la marche": "Share this moment of the walk",

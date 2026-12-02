@@ -1,4 +1,4 @@
-# Mosaic Army
+# mosaic.army
 
 Une œuvre d'art interactive qui ne sera jamais finie : un robot marche, et chacun de ses pas est dessiné en pixel art par une personne différente. Chaque pas coûte 2 € et devient le NFT de son auteur, envoyé par e-mail.
 
@@ -15,7 +15,7 @@ Cette version est faite pour un **hébergement web classique OVH** (offre Perso 
 - **Calque** des 1 à 3 pas précédents, **guide robot** dans la pose de la case, et **aperçu** du mouvement avant de payer.
 - **Séries** : jusqu'à 12 pas d'affilée, payés en une fois. Dès 3 pas, **mode libre** (danse, saut…), à condition de revenir à la pose du guide.
 - **Paiement Stripe** : les pas n'entrent dans la marche qu'une fois le paiement confirmé.
-- **NFT par e-mail via Crossmint** : un NFT par pas (« Mosaic Army — Pas n°124 »), avec relances automatiques. L'e-mail est effacé dès que les NFT sont envoyés.
+- **NFT par e-mail via Crossmint** : un NFT par pas (« mosaic.army — Pas n°124 »), avec relances automatiques. L'e-mail est effacé dès que les NFT sont envoyés.
 - **Fiche de chaque pas** à l'adresse `/pas/124` : auteur, date, mouvement, lien à copier.
 - **Vidéo verticale pour Instagram** (1080 × 1920) : générée dans le navigateur depuis la fiche d'un pas, avec partage direct sur téléphone.
 - **Coups de cœur** (un par personne et par pas), **top 12** et **crédits**.
