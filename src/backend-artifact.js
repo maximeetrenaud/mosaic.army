@@ -35,9 +35,9 @@
     const poseOf = s => (s - 1) % 8;
     const cands = []; for (let s = 1; cands.length < WINDOW; s++) if (!live.has(s)) cands.push(s);
     for (const c of cands) if ((pose == null || poseOf(c) === pose) && free(c)) return c;
-    if (pose == null) return null;
-    let s = 1; for (const x of live) if (x >= s) s = x + 1; while (poseOf(s) !== pose) s++;
-    for (let i = 0; i < 200; i++, s += 8) if (free(s)) return s;
+    // les 8 premières places sont prises : on n'attend jamais, on dessine plus loin
+    let s = 1; if (pose != null) while (poseOf(s) !== pose) s++;
+    for (let i = 0; i < 100000; i++, s += (pose == null ? 1 : 8)) if (free(s)) return s;
     return null;
   }
   function myState(){
@@ -105,7 +105,7 @@
     }
     const myQat = active(mine) && mine.queued ? mine.qat : now;
     const ahead = queueList().filter(([id, r]) => id !== uid && r.qat < myQat);
-    if (!ahead.length){
+    { // plus de file d'attente : il y a toujours une place, au besoin plus loin dans la marche
       const start = findStart(n, live, occ);
       if (start){ await writeResv({ start, n, at: now, until: now + RESV_MS, queued: false, qat: 0 }); emitState(); return myState(); }
     }

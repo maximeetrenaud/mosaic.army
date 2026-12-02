@@ -74,9 +74,9 @@ function find_start(int $n, array $occ, ?int $pose = null): ?int {
     $cands = [];
     for ($s = $c0 + 1; count($cands) < window_size(); $s++) if (!isset($live[$s])) $cands[] = $s;
     foreach ($cands as $c) if (($pose === null || pose_of($c) === $pose) && $free($c)) return $c;
-    if ($pose === null) return null;
-    $s = max(max_slot(), $c0) + 1; while (pose_of($s) !== $pose) $s++;
-    for ($i = 0; $i < 200; $i++, $s += 8) if ($free($s)) return $s;
+    // les 8 premières places sont prises : on n'attend jamais, on dessine plus loin (le premier trou libre au-delà)
+    $s = $c0 + 1; if ($pose !== null) while (pose_of($s) !== $pose) $s++;
+    for ($i = 0; $i < 100000; $i++, $s += ($pose === null ? 1 : 8)) if ($free($s)) return $s;
     return null;
 }
 function me_of(string $cid, ?array $rows = null): array {
@@ -120,7 +120,7 @@ function reserve_or_queue(string $cid, int $n, string $ip, int $minUntil = 0, bo
             $myQat = ($mine && (int) $mine['queued']) ? (int) $mine['qat'] : $now;
             $ahead = 0;
             foreach ($rows as $r) if ((int) $r['queued'] && $r['client_id'] !== $cid && ((int) $r['qat'] < $myQat || ((int) $r['qat'] === $myQat && $r['client_id'] < $cid))) $ahead++;
-            $start = $ahead ? null : find_start($n, $occ);
+            $start = find_start($n, $occ);   // plus de file d'attente : il y a toujours une place
             if ($start !== null) upsert_resv($cid, ['start' => $start, 'n' => $n, 'at' => $now, 'until' => max($now + MA_RESV_MS, $minUntil), 'queued' => false, 'qat' => 0, 'ip' => $ip]);
             else upsert_resv($cid, ['start' => 0, 'n' => $n, 'at' => $now, 'until' => $now + MA_QUEUE_MS, 'queued' => true, 'qat' => $myQat, 'ip' => $ip]);
         }

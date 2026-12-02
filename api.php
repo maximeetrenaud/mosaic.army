@@ -202,7 +202,7 @@ try {
         if (!turnstile_ok($b['turnstileToken'] ?? null, $ip)) send(400, ['error' => 'Vérification anti-robots échouée, réessaie.']);
 
         $id = rid(12); $now = now_ms(); $expires = $now + 31 * 60000;
-        $me = reserve_or_queue($cid, count($frames), $ip, $expires + 120000);   // la place reste bloquée pendant le paiement
+        $me = reserve_or_queue($cid, count($frames), $ip, $expires + 120000, true);   // la place reste bloquée pendant le paiement
         if ($me['status'] !== 'reserved' || $me['n'] < count($frames)) {
             send(409, ['error' => $me['status'] === 'queued' ? "Tu es dans la file d'attente : tu pourras publier dès qu'une case se libère." : "Les cases qui suivent la tienne ont été prises : retire un pas de ta série ou publie-la en plusieurs fois.", 'me' => $me]);
         }
