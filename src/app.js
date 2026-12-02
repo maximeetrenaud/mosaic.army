@@ -75,11 +75,16 @@
     await Promise.all(ks);
   }
   // undefined = tranche pas encore chargée · null = case vide (le robot) · sinon le pas
-  function frameAt(slot){ const c = peek(chunkOf(slot)); return c ? (c.frames.get(slot) || null) : undefined; }
+  function frameAt(slot){ const c = peek(chunkOf(slot)), f = c ? (c.frames.get(slot) || null) : undefined;
+    if (f) { justPaid.delete(slot); return f; }
+    return justPaid.has(slot) ? justPaid.get(slot).meta : f; }
   const scratch = el("canvas", { width: W, height: H }), sctx = scratch.getContext("2d", { willReadFrequently: true });
   const imgLRU = new Map();
+  // mes pas tout juste payés : affichés aussitôt, sans attendre que la tranche de la marche soit rechargée
+  const justPaid = new Map();
   function slotImage(slot){
     const c = peek(chunkOf(slot));
+    if ((!c || !c.frames.has(slot)) && justPaid.has(slot)) return justPaid.get(slot).img;
     if (!c || !c.img || !c.frames.has(slot)) return robotImgs[poseOf(slot)];
     const key = slot + ":" + c.rev, hit = imgLRU.get(key);
     if (hit){ imgLRU.delete(key); imgLRU.set(key, hit); return hit; }
@@ -157,7 +162,7 @@
     $("heartN").textContent = f ? (f.v || 0) : 0;
     const mine = f && myVotes.has(f.id);
     $("heart").classList.toggle("on", !!mine); $("heart").firstChild.textContent = mine ? "♥ " : "♡ ";
-    $("heart").disabled = !f; $("flagBtn").disabled = !f;
+    $("heart").disabled = !f || !f.id; $("flagBtn").disabled = !f || !f.id;
   }
   function tick(t){
     const dt = t - last; last = t;
@@ -1228,14 +1233,20 @@
   $("modal").addEventListener("click", e => { if (e.target.id==="modal") closePay(); });
 
   function onPublished(n, slot, mine){
+    if (slot){   // on montre mes pas tout de suite, la marche les confirmera en arrière-plan
+      const frames = mine || myFrames(), name = $("sig").value.trim() || $("mSigIn").value.trim();
+      frames.slice(0, n).forEach((p, k) => justPaid.set(slot + k, { img: pxImage(p), meta: { name, c: CONF.country || "", v: 0, t: Date.now() } }));
+      maxSlot = Math.max(maxSlot, slot + n - 1); $("empty").style.display = "none"; $("scrub").max = maxSlot;
+      ensureRange(slot, slot + n - 1).then(scheduleRedraw).catch(() => {});
+    }
     resetSeries(); renderBatch(); refreshEditor();
     store.del("mosaic-pending");
     clearTimeout(listsTimer); listsTimer = setTimeout(refreshLists, 2500);
     if (slot){ idx = Math.max(0, slot - 1); }
     setPlaying(true);
-    toast(n > 1 ? t("Merci ! Tes {n} pas sont dans la marche.", { n }) + (CONF.nft ? t(" Tes NFT arrivent par e-mail.") : "")
+    toast(n > 1 ? (slot ? t("Merci ! Tes pas n°{a} à {z} sont dans la marche.", { a: nf(slot), z: nf(slot + n - 1) }) : t("Merci ! Tes {n} pas sont dans la marche.", { n })) + (CONF.nft ? t(" Tes NFT arrivent par e-mail.") : "")
                 : t("Merci ! Ton pas est dans la marche.") + (CONF.nft ? t(" Ton NFT arrive par e-mail.") : ""), 6000);
-    if (slot) setTimeout(() => { openFiche(slot + n - 1); $("fNote").textContent = t("Ton pas est dans la marche ! Crée sa vidéo pour la partager en story."); $("fNote").classList.remove("hidden"); }, 600);
+    if (slot) setTimeout(() => { openFiche(slot); $("fNote").textContent = n > 1 ? t("Tes pas n°{a} à {z} sont dans la marche ! Crée la vidéo de ta série pour la partager en story.", { a: nf(slot), z: nf(slot + n - 1) }) : t("Ton pas est dans la marche ! Crée sa vidéo pour la partager en story."); $("fNote").classList.remove("hidden"); }, 600);
   }
   $("confirm").onclick = async () => {
     const em = $("email").value.trim();

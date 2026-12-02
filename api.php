@@ -206,7 +206,7 @@ try {
         if ($me['status'] !== 'reserved' || $me['n'] < count($frames)) {
             send(409, ['error' => $me['status'] === 'queued' ? "Tu es dans la file d'attente : tu pourras publier dès qu'une case se libère." : "Les cases qui suivent la tienne ont été prises : retire un pas de ta série ou publie-la en plusieurs fois.", 'me' => $me]);
         }
-        $slot = $me['start'];
+        $slot = $me['start']; $last = $slot + count($frames) - 1;
         q('INSERT INTO ma_submissions (id, client_id, frames, name, email, slot, created_at, status, amount, country, newsletter) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [$id, $cid, json_encode($frames), clean_name($b['name'] ?? ''), $email ?: null, $slot, $now, 'awaiting_payment', series_cents(count($frames)), visitor_country(), ($email !== '' && !empty($b['newsletter'])) ? 1 : 0]);
 
@@ -217,8 +217,8 @@ try {
                 'mode' => 'payment',
                 // un seul paiement pour toute la série : le premier pas, puis les pas suivants à prix réduit
                 'line_items' => array_values(array_filter([
-                    ['quantity' => 1, 'price_data' => ['currency' => 'eur', 'unit_amount' => price_cents(), 'product_data' => ['name' => tr('mosaic.army — un pas de la marche')]]],
-                    count($frames) > 1 && price_next_cents() > 0 ? ['quantity' => count($frames) - 1, 'price_data' => ['currency' => 'eur', 'unit_amount' => price_next_cents(), 'product_data' => ['name' => tr('mosaic.army — pas suivant de la série')]]] : null,
+                    ['quantity' => 1, 'price_data' => ['currency' => 'eur', 'unit_amount' => price_cents(), 'product_data' => ['name' => tr('mosaic.army — pas n°{s}', ['s' => $slot])]]],
+                    count($frames) > 1 && price_next_cents() > 0 ? ['quantity' => count($frames) - 1, 'price_data' => ['currency' => 'eur', 'unit_amount' => price_next_cents(), 'product_data' => ['name' => count($frames) > 2 ? tr('mosaic.army — pas n°{a} à {z}', ['a' => $slot + 1, 'z' => $last]) : tr('mosaic.army — pas n°{s}', ['s' => $last])]]] : null,
                 ])),
                 'success_url' => "$base/?paid=$id", 'cancel_url' => "$base/?annule=1#dessiner",
                 'customer_email' => $email ?: null, 'client_reference_id' => $id, 'metadata' => ['submissionId' => $id],
