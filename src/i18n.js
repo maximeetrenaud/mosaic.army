@@ -10,7 +10,6 @@
     "@intro.p": "Follow the faint robot: it gives the pose of your square. Draw your step over it, and the walk moves forward one step — forever.",
     "@num": "your frame will be #",
     "@leg.onion": "your previous steps (onion skin)", "@leg.guide": "guide: the walking robot",
-    "@leg.grid": "54 × 96 grid · exported at 1080 × 1920 · on phones: pinch to zoom",
     "@zoom": "reset zoom",
     "@tool.pen": "pencil", "@tool.eraser": "eraser", "@tool.line": "line", "@tool.rect": "rectangle", "@tool.fill": "fill",
     "@tool.pick": "picker", "@tool.mirror": "mirror", "@tool.undo": "undo", "@tool.redo": "redo", "@tool.clear": "clear",
