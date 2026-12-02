@@ -43,6 +43,17 @@ return [
         'collection_id' => 'default-polygon', // collection Crossmint : 'default-polygon' (créée d'office) ou l'identifiant de ta propre collection
     ],
 
+    // Pages légales (mentions légales, CGV, confidentialité) : ces informations sont affichées publiquement sur le site
+    'legal' => [
+        'name' => '',          // ton nom (ou celui de ton entreprise)
+        'status' => 'entrepreneur individuel (micro-entreprise)',
+        'address' => '',       // adresse professionnelle (ou de domiciliation)
+        'siret' => '',
+        'email' => '',         // adresse de contact affichée
+        'mediator' => '',      // médiateur de la consommation : nom + site web (obligatoire pour vendre aux particuliers)
+        'vat_exempt' => true,  // true = « TVA non applicable, art. 293 B du CGI » (franchise en base de TVA)
+    ],
+
     // Statistiques Google Tag Manager (chargées seulement si le visiteur accepte les cookies)
     'gtm_id' => 'GTM-K92HQ25S',
 

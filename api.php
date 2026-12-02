@@ -63,7 +63,7 @@ try {
     if ($r === 'config' && method('GET')) {
         $gtm = (string) cfg('gtm_id', '');
         send(200, ['priceCents' => price_cents(), 'currency' => 'eur', 'maxSeries' => max_series(), 'payment' => payment_mode(), 'window' => window_size(),
-            'turnstileSiteKey' => (string) cfg('turnstile.site_key', ''), 'gtmId' => preg_match('/^GTM-[A-Z0-9]+$/', $gtm) ? $gtm : '', 'nft' => nft_on(), 'country' => visitor_country()]);
+            'turnstileSiteKey' => (string) cfg('turnstile.site_key', ''), 'gtmId' => preg_match('/^GTM-[A-Z0-9]+$/', $gtm) ? $gtm : '', 'nft' => nft_on(), 'country' => visitor_country(), 'legal' => legal_info()]);
     }
 
     /* ---------- la marche, en flux : une tranche de 64 pas à la fois ---------- */
@@ -190,6 +190,7 @@ try {
         if (limited('checkout:' . $ip, 20, 3600000)) send(429, ['error' => 'Trop de tentatives, réessaie plus tard.']);
         $b = body_json(); $cid = $b['clientId'] ?? null;
         if (!is_client_id($cid)) send(400, ['error' => 'Identifiant invalide']);
+        if (empty($b['cgv'])) send(400, ['error' => 'Accepte les conditions générales de vente pour continuer.']);
         $list = $b['frames'] ?? null;
         if (!is_array($list) || !$list || count($list) > max_series()) send(400, ['error' => tr('Entre 1 et {n} pas par envoi.', ['n' => max_series()])]);
         $frames = [];
@@ -291,7 +292,24 @@ try {
         });
         send(200, ['frames' => $frames, 'page' => $page, 'more' => $more, 'stats' => $stats,
             'config' => ['payment' => payment_mode(), 'nft' => nft_on() ? (cfg('crossmint.env', 'staging') . ' · ' . (cfg('crossmint.chain') ?: (cfg('crossmint.env') === 'production' ? 'polygon' : 'polygon-amoy'))) : 'désactivé',
-                'publicUrl' => public_url() ?: '(non défini)', 'window' => window_size(), 'reportHide' => report_hide()]]);
+                'publicUrl' => public_url() ?: '(non défini)', 'window' => window_size(), 'reportHide' => report_hide(), 'resetAllowed' => reset_allowed()]]);
+    }
+    // remise à zéro de la marche (phase de test uniquement : refusée dès que Stripe ou Crossmint sont en réel)
+    if ($r === 'admin/reset' && method('POST')) {
+        admin_check();
+        if (!reset_allowed()) send(403, ['error' => 'Remise à zéro impossible : le site est en mode réel (clé Stripe live ou Crossmint en production).']);
+        if (trim((string) (body_json()['confirm'] ?? '')) !== 'EFFACER') send(400, ['error' => 'Tape EFFACER pour confirmer.']);
+        $pdo = db(); $pdo->beginTransaction();
+        try {
+            foreach (['ma_votes', 'ma_reports', 'ma_resv', 'ma_frames', 'ma_submissions', 'ma_chunks', 'ma_limits'] as $t) $pdo->exec("DELETE FROM $t");
+            // le compteur de révisions continue de monter : les anciennes planches gardées en cache ne peuvent pas réapparaître
+            q("UPDATE ma_meta SET v = v + 1 WHERE k IN ('rev', 'epoch')");
+            q("UPDATE ma_meta SET v = 0 WHERE k IN ('seq', 'contig', 'nft_lock', 'slot_lock')");
+            $pdo->commit();
+        } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+        foreach (['/chunks/*', '/png/*', '/cache-*.json'] as $g) foreach (glob(data_dir() . $g) ?: [] as $f) if (is_file($f)) @unlink($f);
+        log_line('Marche remise à zéro depuis l\'admin (phase de test).');
+        send(200, ['ok' => true]);
     }
     if (preg_match('#^admin/frames/([a-f0-9]{12})/(remove|restore|keep|retry-nft)$#', $r, $m) && method('POST')) {
         admin_check();

@@ -1,0 +1,130 @@
+/* Mosaic Army — pages légales (français / anglais).
+   Les informations sur l'éditrice ({name}, {address}…) viennent de config.php (rubrique « legal ») :
+   elles ne sont jamais écrites dans le code publié sur GitHub.
+   Modèle à faire relire : ce texte n'est pas un conseil juridique. */
+(() => {
+  const FR = {
+    mentions: { title: "Mentions légales", html: `
+<h3>Éditrice du site</h3>
+<p>{site} est édité par <b>{name}</b>, {status}.<br>Adresse : {address}<br>SIRET : {siret}<br>Contact : {email}</p>
+<p>Directrice de la publication : {name}.</p>
+<h3>Hébergement</h3>
+<p>OVH SAS — 2 rue Kellermann, 59100 Roubaix, France — www.ovhcloud.com</p>
+<h3>L'œuvre et les droits</h3>
+<p>Mosaic Army est une œuvre collective et interactive. Le concept, le robot-guide, la mise en page et le code du site appartiennent à l'éditrice.</p>
+<p>Chaque pas reste la création de la personne qui l'a dessiné. En publiant un pas, son auteur accorde à l'éditrice, gratuitement et pour toute la durée des droits d'auteur, le droit non exclusif de l'afficher, de le reproduire et de le diffuser dans le monde entier au sein de l'œuvre Mosaic Army (site, vidéos, images, expositions, communication autour de l'œuvre). L'auteur garde le droit d'utiliser son propre dessin comme il le souhaite.</p>
+<h3>Signaler un contenu</h3>
+<p>Chaque pas peut être signalé avec le bouton ⚑. Un pas signalé plusieurs fois est masqué en attendant la décision de l'éditrice. Tu peux aussi écrire à {email}.</p>` },
+
+    cgv: { title: "Conditions générales de vente", html: `
+<p>Les présentes conditions s'appliquent à tout achat sur {site}, entre {name}, {status}, SIRET {siret}, {address}, ci-après « l'éditrice », et toute personne qui ajoute un pas à la marche, ci-après « l'auteur ».</p>
+<h3>1. Ce qui est vendu</h3>
+<p>Un « pas » est une contribution numérique : l'auteur dessine une image en pixel art, qui prend place dans la boucle de marche Mosaic Army, et reçoit en échange un jeton numérique (NFT) qui représente ce pas.</p>
+<h3>2. Prix</h3>
+<p>Un pas coûte <b>{price}</b> TTC. {vat}. Le prix total d'une série est affiché avant le paiement.</p>
+<h3>3. Commande et paiement</h3>
+<p>L'auteur dessine un ou plusieurs pas, indique son e-mail, accepte les présentes conditions, puis paie en ligne par l'intermédiaire de Stripe. L'éditrice n'a jamais accès aux données bancaires. La commande est conclue dès que Stripe confirme le paiement.</p>
+<h3>4. Exécution immédiate</h3>
+<p>Dès le paiement confirmé, le pas est placé dans la marche et le NFT est créé puis envoyé à l'adresse e-mail indiquée, par l'intermédiaire de Crossmint. L'auteur peut le retrouver à tout moment en se connectant avec cet e-mail sur le site de Crossmint.</p>
+<h3>5. Droit de rétractation</h3>
+<p>Il s'agit d'un contenu numérique fourni sans support matériel, dont l'exécution commence immédiatement. Conformément à l'article L221-28, 13° du Code de la consommation, <b>l'auteur demande expressément cette exécution immédiate et renonce à son droit de rétractation</b>, en cochant la case prévue avant le paiement.</p>
+<h3>6. Règles de contenu</h3>
+<p>Sont interdits : les contenus illégaux, haineux, violents, pornographiques, qui portent atteinte aux droits d'autrui (personnages, marques, œuvres protégées) ou à la vie privée. L'éditrice peut retirer de la marche un pas qui enfreint ces règles, sans remboursement ; la case est alors rendue au robot.</p>
+<h3>7. Le NFT</h3>
+<p>Le NFT est un certificat numérique enregistré sur la blockchain Polygon. Il ne constitue ni un investissement ni un produit financier : aucune valeur ni revente n'est garantie. Il donne la propriété du jeton, pas la propriété de l'œuvre Mosaic Army entière. La gestion du portefeuille associé à l'e-mail relève de Crossmint et de ses propres conditions.</p>
+<h3>8. Une œuvre sans fin</h3>
+<p>Mosaic Army est conçue pour durer aussi longtemps que possible, mais l'éditrice ne peut pas garantir la disponibilité permanente du site. Le NFT, lui, reste sur la blockchain indépendamment du site.</p>
+<h3>9. Réclamations et médiation</h3>
+<p>Pour toute question ou réclamation : {email}. En cas de litige non résolu, l'auteur peut recourir gratuitement au médiateur de la consommation : {mediator}.</p>
+<h3>10. Droit applicable</h3>
+<p>Ces conditions sont soumises au droit français.</p>` },
+
+    privacy: { title: "Confidentialité", html: `
+<p>Responsable du traitement : {name}, {address} — {email}.</p>
+<h3>Ce que le site enregistre</h3>
+<ul>
+<li><b>Ta signature</b> (facultative) : affichée publiquement avec ton pas, dans les crédits et sur le NFT.</li>
+<li><b>Ton e-mail</b> : sert uniquement à t'envoyer ton NFT. Il est transmis à Crossmint pour cela et n'est jamais affiché.</li>
+<li><b>Ton pays</b>, déduit de ton adresse IP au moment du paiement : affiché avec ton pas et dans le classement des pays. Ton adresse IP elle-même n'est pas publiée.</li>
+<li><b>Ton adresse IP</b> : utilisée brièvement pour la sécurité (réservation des cases, limites anti-abus), puis effacée.</li>
+<li><b>Le paiement</b> est traité par Stripe : le site ne voit jamais ta carte.</li>
+<li><b>Ton navigateur</b> garde ton brouillon, ta langue et un identifiant anonyme (stockage local), pour que tu retrouves ton dessin.</li>
+</ul>
+<h3>Services utilisés</h3>
+<p>OVH (hébergement, France), Stripe (paiement), Crossmint (NFT), Cloudflare Turnstile (vérification anti-robots), et Google Tag Manager pour les statistiques, seulement si tu acceptes les cookies. Certains de ces services peuvent traiter des données hors de l'Union européenne, avec les garanties prévues par le RGPD.</p>
+<h3>Durées de conservation</h3>
+<p>Les pas, signatures et pays restent liés à l'œuvre tant qu'elle existe. Les e-mails et données de paiement sont conservés le temps nécessaire à l'envoi du NFT et aux obligations comptables (10 ans pour les pièces comptables).</p>
+<h3>Tes droits</h3>
+<p>Tu peux demander l'accès, la rectification ou l'effacement de tes données, ou t'opposer à leur traitement, en écrivant à {email}. Effacer ta signature est toujours possible. Le NFT, inscrit sur la blockchain, ne peut pas être supprimé. Tu peux aussi saisir la CNIL (www.cnil.fr).</p>` },
+  };
+
+  const EN = {
+    mentions: { title: "Legal notice", html: `
+<h3>Publisher</h3>
+<p>{site} is published by <b>{name}</b>, {status}.<br>Address: {address}<br>SIRET: {siret}<br>Contact: {email}</p>
+<p>Publication director: {name}.</p>
+<h3>Hosting</h3>
+<p>OVH SAS — 2 rue Kellermann, 59100 Roubaix, France — www.ovhcloud.com</p>
+<h3>The artwork and rights</h3>
+<p>Mosaic Army is a collective, interactive artwork. The concept, the guide robot, the layout and the website code belong to the publisher.</p>
+<p>Each step remains the creation of the person who drew it. By publishing a step, its author grants the publisher, free of charge and for the full term of copyright, the non-exclusive, worldwide right to display, reproduce and share it as part of the Mosaic Army artwork (website, videos, images, exhibitions, communication about the work). Authors remain free to use their own drawing as they wish.</p>
+<h3>Report content</h3>
+<p>Any step can be reported with the ⚑ button. A step reported several times is hidden until the publisher reviews it. You can also write to {email}.</p>` },
+
+    cgv: { title: "Terms of sale", html: `
+<p>These terms apply to any purchase on {site}, between {name}, {status}, SIRET {siret}, {address}, hereinafter “the publisher”, and anyone who adds a step to the walk, hereinafter “the author”.</p>
+<h3>1. What is sold</h3>
+<p>A “step” is a digital contribution: the author draws a pixel-art image, which takes its place in the Mosaic Army walk cycle, and receives in return a digital token (NFT) representing that step.</p>
+<h3>2. Price</h3>
+<p>One step costs <b>{price}</b>, taxes included. {vat}. The total price of a series is shown before payment.</p>
+<h3>3. Order and payment</h3>
+<p>The author draws one or more steps, enters an email address, accepts these terms, then pays online through Stripe. The publisher never has access to card details. The order is concluded as soon as Stripe confirms the payment.</p>
+<h3>4. Immediate performance</h3>
+<p>As soon as payment is confirmed, the step is placed in the walk and the NFT is created and sent to the email address provided, through Crossmint. The author can access it at any time by signing in to Crossmint with that email.</p>
+<h3>5. Right of withdrawal</h3>
+<p>This is digital content supplied without a physical medium, whose performance begins immediately. In accordance with article L221-28, 13° of the French Consumer Code, <b>the author expressly requests immediate performance and waives the right of withdrawal</b> by ticking the box provided before payment.</p>
+<h3>6. Content rules</h3>
+<p>Prohibited: illegal, hateful, violent or pornographic content, and content that infringes the rights of others (characters, brands, protected works) or their privacy. The publisher may remove a step that breaks these rules from the walk, without refund; the square then goes back to the robot.</p>
+<h3>7. The NFT</h3>
+<p>The NFT is a digital certificate recorded on the Polygon blockchain. It is neither an investment nor a financial product: no value or resale is guaranteed. It grants ownership of the token, not ownership of the whole Mosaic Army artwork. The wallet linked to the email is managed by Crossmint under its own terms.</p>
+<h3>8. A never-ending work</h3>
+<p>Mosaic Army is designed to last as long as possible, but the publisher cannot guarantee that the website will always be available. The NFT remains on the blockchain independently of the website.</p>
+<h3>9. Complaints and mediation</h3>
+<p>For any question or complaint: {email}. If a dispute cannot be resolved, the author may use the consumer mediator free of charge: {mediator}.</p>
+<h3>10. Governing law</h3>
+<p>These terms are governed by French law.</p>` },
+
+    privacy: { title: "Privacy", html: `
+<p>Data controller: {name}, {address} — {email}.</p>
+<h3>What the website records</h3>
+<ul>
+<li><b>Your signature</b> (optional): shown publicly with your step, in the credits and on the NFT.</li>
+<li><b>Your email</b>: used only to send you your NFT. It is passed to Crossmint for this purpose and never displayed.</li>
+<li><b>Your country</b>, derived from your IP address at payment: shown with your step and in the country ranking. Your IP address itself is never published.</li>
+<li><b>Your IP address</b>: used briefly for security (square reservations, anti-abuse limits), then deleted.</li>
+<li><b>Payment</b> is handled by Stripe: the website never sees your card.</li>
+<li><b>Your browser</b> keeps your draft, your language and an anonymous identifier (local storage), so you can find your drawing again.</li>
+</ul>
+<h3>Services used</h3>
+<p>OVH (hosting, France), Stripe (payment), Crossmint (NFTs), Cloudflare Turnstile (bot check), and Google Tag Manager for statistics, only if you accept cookies. Some of these services may process data outside the European Union, with the safeguards required by the GDPR.</p>
+<h3>Retention</h3>
+<p>Steps, signatures and countries stay with the artwork for as long as it exists. Emails and payment data are kept as long as needed to deliver the NFT and for accounting obligations (10 years for accounting records).</p>
+<h3>Your rights</h3>
+<p>You can ask to access, correct or delete your data, or object to its processing, by writing to {email}. Removing your signature is always possible. The NFT, recorded on the blockchain, cannot be deleted. You can also contact the French data protection authority, the CNIL (www.cnil.fr).</p>` },
+  };
+
+  const MISSING = { fr: "[à compléter dans config.php]", en: "[to be completed in config.php]" };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  window.LEGAL = {
+    pages: ["mentions", "cgv", "privacy"],
+    // renvoie { title, html } avec les informations de l'éditrice insérées
+    get(page, lang, info){
+      const set = (lang === "en" ? EN : FR)[page]; if (!set) return null;
+      const html = set.html.replace(/\{(\w+)\}/g, (_, k) => {
+        const v = info && info[k];
+        return v ? esc(v) : `<mark class="todo">${MISSING[lang === "en" ? "en" : "fr"]}</mark>`;
+      });
+      return { title: set.title, html };
+    },
+  };
+})();

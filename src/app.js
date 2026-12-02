@@ -419,6 +419,7 @@
     if ((e.ctrlKey||e.metaKey) && k==="z"){ e.preventDefault(); e.shiftKey?redo():undo(); return; }
     if ((e.ctrlKey||e.metaKey) && k==="y"){ e.preventDefault(); redo(); return; }
     if (document.querySelector(".modal.open")){ if (k==="escape"){ closePay(); closeFiche(); } return; }
+    if (lgPage){ if (k==="escape") closeLegal(); return; }
     if (gOpen){ if (k==="arrowleft"){ e.preventDefault(); gStep(-1); } else if (k==="arrowright"){ e.preventDefault(); gStep(1); } else if (k==="escape") closeGallery(); return; }
     if (e.shiftKey && k.startsWith("arrow")){ e.preventDefault(); shift(k==="arrowleft"?-1:k==="arrowright"?1:0, k==="arrowup"?-1:k==="arrowdown"?1:0); return; }
     if (k==="b") setTool("pen"); else if (k==="e") setTool("eraser"); else if (k==="g") setTool("fill"); else if (k==="i") setTool("pick");
@@ -643,6 +644,8 @@
   };
   $("fVideo").onclick = () => makeVideo(ficheSlot, null);
   function handleRoute(){
+    const lg = location.hash.match(/^#(mentions-legales|cgv|confidentialite)$/) || location.pathname.match(/\/(mentions-legales|cgv|confidentialite)\/?$/);
+    if (lg){ openLegal({ "mentions-legales": "mentions", cgv: "cgv", confidentialite: "privacy" }[lg[1]]); return; }
     const g = location.hash.match(/^#galerie(?:-(\d+))?$/) || location.pathname.match(/\/galerie(?:\/(\d+))?\/?$/);
     if (g){ if (!gOpen) openGallery(g[1] ? +g[1] - 1 : null); return; }
     const m = (location.hash.match(/^#pas-(\d+)$/) || location.pathname.match(/\/pas\/(\d+)\/?$/));
@@ -819,6 +822,43 @@
     $("gGrid").addEventListener("touchstart", e => { if (e.touches.length === 1){ sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
     $("gGrid").addEventListener("touchend", e => { if (sx === null) return; const t0 = e.changedTouches[0], dx = t0.clientX - sx, dy = t0.clientY - sy; sx = null;
       if (Math.abs(dx) > 60 && Math.abs(dy) < 50) gStep(dx < 0 ? 1 : -1); }, { passive: true }); }
+
+  /* ---------- PAGES LÉGALES (mentions, conditions de vente, confidentialité) ---------- */
+  const LG_SLUG = { mentions: "mentions-legales", cgv: "cgv", privacy: "confidentialite" };
+  let lgPage = null, lgFromPay = false;
+  function legalInfo(){
+    const L = CONF.legal || {}, en = I18N.lang === "en";
+    return Object.assign({}, L, {
+      site: location.hostname && !/claude|localhost|usercontent/.test(location.hostname) ? location.hostname.replace(/^www\./, "") : "mosaic.army",
+      price: euros(1),
+      status: L.status ? (en && /micro-entreprise|entrepreneur individuel/i.test(L.status) ? "sole trader (French micro-enterprise)" : L.status) : (en ? "sole trader (French micro-enterprise)" : "entrepreneur individuel (micro-entreprise)"),
+      vat: L.vatExempt === false ? (en ? "VAT included" : "TVA incluse") : (en ? "VAT not applicable, article 293 B of the French Tax Code" : "TVA non applicable, article 293 B du CGI"),
+    });
+  }
+  function renderLegal(){
+    const p = LEGAL.get(lgPage, I18N.lang, legalInfo()); if (!p) return;
+    $("lgTitle").textContent = p.title; $("lgBody").innerHTML = p.html;
+    document.querySelectorAll("[data-lgtab]").forEach(b => b.classList.toggle("on", b.dataset.lgtab === lgPage));
+  }
+  function openLegal(page){
+    lgPage = page; lgFromPay = $("modal").classList.contains("open");
+    if (lgFromPay) $("modal").classList.remove("open");      // la fenêtre de paiement reste prête derrière
+    $("legalView").classList.remove("hidden"); document.body.classList.add("gLock"); $("legalView").scrollTop = 0;
+    renderLegal();
+    try { history.replaceState(null, "", B.routeFor && B.routeFor(0) === "/" ? "/" + LG_SLUG[page] : "#" + LG_SLUG[page]); } catch(e){}
+    $("lgBack").focus();
+  }
+  function closeLegal(){
+    lgPage = null; $("legalView").classList.add("hidden");
+    if (!gOpen) document.body.classList.remove("gLock");
+    try { history.replaceState(null, "", gOpen ? gRoute() : B.routeFor ? B.routeFor(0) : location.pathname); } catch(e){}
+    if (lgFromPay){ lgFromPay = false; $("modal").classList.add("open"); }
+  }
+  $("lgBack").onclick = closeLegal;
+  document.querySelectorAll("[data-lgtab]").forEach(b => b.onclick = () => { lgPage = b.dataset.lgtab; renderLegal(); $("legalView").scrollTop = 0;
+    try { history.replaceState(null, "", B.routeFor && B.routeFor(0) === "/" ? "/" + LG_SLUG[lgPage] : "#" + LG_SLUG[lgPage]); } catch(e){} });
+  // tous les liens [data-legal], y compris ceux insérés par la traduction
+  document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("[data-legal]"); if (!a) return; e.preventDefault(); openLegal(a.dataset.legal); });
 
   /* ---------- VUE MOSAÏQUE : toute la marche d'un coup d'œil, zoomable comme une carte ----------
      De loin : une image où chaque pas est un point de sa couleur moyenne. De près : les vrais dessins, tranche par tranche. */
@@ -1006,12 +1046,13 @@
     const em = $("email").value.trim();
     if (CONF.nft && !em){ showErr(t("Indique ton e-mail pour recevoir ton NFT.")); $("email").focus(); return; }
     if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ showErr(t("Cet e-mail ne semble pas valide.")); $("email").focus(); return; }
+    if (!$("cgvOk").checked){ showErr(t("Coche la case des conditions de vente pour continuer.")); $("cgvOk").focus(); return; }
     if (CONF.turnstileSiteKey && !tsToken){ showErr(t("Attends la vérification anti-robots juste au-dessus, puis réessaie.")); return; }
     showErr("");
     const btn=$("confirm"), label = btn.textContent; btn.disabled=true; btn.textContent=t("Un instant…");
     const mine = myFrames(), slot = me().start;
     try {
-      const r = await B.publish({ frames: mine.map(enc), name: $("sig").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot });
+      const r = await B.publish({ frames: mine.map(enc), name: $("sig").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot, cgv: $("cgvOk").checked });
       if (r.url){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot })); window.location.href = r.url; return; }
       closePay(); state.me = { status: "none" }; renderResv();
       onPublished(mine.length, r.slot || slot, mine);
@@ -1021,6 +1062,7 @@
     } finally { btn.disabled=false; btn.textContent=label; }
   };
   $("email").addEventListener("input", () => showErr(""));
+  $("cgvOk").addEventListener("change", () => showErr(""));
 
   async function handleReturn(){
     const q = new URLSearchParams(location.search);
@@ -1065,7 +1107,7 @@
     $("playBtn").textContent = playing ? t("❚❚ pause") : t("▶ lecture");
     if (!pvTimer) $("pvBtn").textContent = t("▶ jouer");
     setColor(color);
-    renderBatch(); renderCounters(); drawLoop(); renderResv(); renderTop(); renderCredits(); renderCountries(); refreshEditor(); drawMosaic(); if (gOpen) paintGallery();
+    renderBatch(); renderCounters(); drawLoop(); renderResv(); renderTop(); renderCredits(); renderCountries(); refreshEditor(); drawMosaic(); if (gOpen) paintGallery(); if (lgPage) renderLegal();
     if ($("ficheModal").classList.contains("open")) openFiche(ficheSlot);
   }
   document.querySelectorAll(".langSw button").forEach(x => x.onclick = () => { I18N.set(x.dataset.lang, true); applyLang(); });

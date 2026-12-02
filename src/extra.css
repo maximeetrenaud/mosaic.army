@@ -91,3 +91,49 @@
   .countries li:first-child .bar i{background:var(--yellow)}
   .countries .n{color:var(--muted);white-space:nowrap;min-width:92px;text-align:right}
   @media (max-width:560px){ .countries li{grid-template-columns:22px 28px 1fr auto} .countries .bar{display:none} }
+
+  /* ---------- éditeur : outils et réglages collés au dessin, alignés sur sa hauteur ---------- */
+  @media (min-width:901px){
+    main#dessiner{width:fit-content;max-width:100%}
+    .workspace{--edH:clamp(440px, calc(100vh - 150px), 860px);display:flex;justify-content:center;align-items:flex-start;gap:14px}
+    .tools{flex:0 0 64px;height:calc(var(--edH) + 4px);gap:4px;justify-content:space-between}
+    .tool{width:64px;height:auto;flex:1 1 0;min-height:34px;max-height:56px;font-size:10px}
+    .tool svg{width:18px;height:18px}
+    .tools .grp{width:64px;flex:0 0 auto}
+    .tools .mini{height:26px}
+    .sep{flex:0 0 2px;height:2px}
+    .edCol{flex:0 0 auto}
+    .canvasWrap{width:calc(var(--edH) * 9 / 16 + 4px);margin:0}
+    .legend{max-width:calc(var(--edH) * 9 / 16);gap:4px 12px;font-size:11px}
+    .side{display:flex;flex-direction:row;gap:16px;min-height:calc(var(--edH) + 4px);align-items:stretch}
+    .sideA,.sideB{width:236px;display:flex;flex-direction:column;gap:16px}
+    .sideB .payBox{margin-top:auto}
+    .pal{grid-template-columns:repeat(13,1fr);gap:2px}
+    .sw{border-width:1px}
+    .batch{grid-template-columns:repeat(6,1fr);gap:4px}
+    .pv{align-items:center}
+    #pvCanvas{width:64px}
+  }
+  /* écrans moyens : les réglages passent sur une seule colonne */
+  @media (min-width:901px) and (max-width:1120px){
+    .side{flex-direction:column;gap:16px;width:250px}
+    .sideA,.sideB{width:auto}
+    .sideB .payBox{margin-top:0}
+  }
+  .sideA,.sideB{display:flex;flex-direction:column;gap:16px}
+  @media (max-width:900px){ .pal{grid-template-columns:repeat(13,1fr)} .sw{border-width:1px} .side{gap:16px} }
+
+  /* pages légales + case CGV */
+  footer .legalLinks{margin-top:6px}
+  footer .legalLinks a{color:inherit}
+  .lgInner{max-width:820px}
+  .legalView .gTop{justify-content:space-between}
+  #lgTitle{margin:18px 0 10px;font-size:clamp(20px,3vw,30px)}
+  .legalText{font-size:14px;line-height:1.65;color:var(--muted)}
+  .legalText h3{color:var(--paper);font-size:14px;margin:22px 0 6px;font-weight:500}
+  .legalText b{color:var(--paper);font-weight:500}
+  .legalText ul{padding-left:18px}
+  .legalText mark.todo{background:#3a2a10;color:var(--yellow);padding:0 4px}
+  .cgvBox{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:12px;line-height:1.5;color:var(--muted);cursor:pointer}
+  .cgvBox input{margin-top:2px;accent-color:var(--red);flex:0 0 auto}
+  .cgvBox a{color:var(--paper)}

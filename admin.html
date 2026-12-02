@@ -28,6 +28,9 @@
   .stat b{display:block;font-family:"Silkscreen",monospace;font-size:24px;color:var(--yellow);font-weight:400}
   .cfg{font-size:12px;color:var(--muted);margin-bottom:22px}
   .find{display:flex;gap:6px;margin-bottom:12px}.find input{width:180px}
+  .reset{border:1px dashed #ff9aa2;color:#ffb3b8;padding:12px 14px;margin:0 0 16px;font-size:13px;line-height:1.5}
+  .reset form{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .reset input{width:160px;background:transparent;border:1px solid var(--line);color:var(--paper);padding:6px 10px;font:inherit}
   .pager{display:flex;gap:10px;align-items:center;justify-content:center;margin:16px 0}
   .filters{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
   .filters button{border:1px solid var(--line);background:transparent;padding:5px 10px;cursor:pointer}
@@ -57,6 +60,12 @@
   <div id="panel" hidden>
     <div class="stats" id="stats"></div>
     <div class="cfg" id="cfg"></div>
+    <div class="reset" id="resetBox" hidden>
+      <b>Phase de test</b> — efface tous les pas, votes, signalements et paiements de test pour repartir d'une marche vierge.
+      Ce bouton disparaît dès que Stripe ou Crossmint passent en réel.
+      <form id="resetForm"><input id="resetQ" autocomplete="off" placeholder="tape EFFACER" aria-label="Tape EFFACER pour confirmer"><button class="btn danger">Remettre la marche à zéro</button></form>
+      <p id="resetOk" hidden style="color:#9be29b;margin:8px 0 0">C'est fait : la marche est vierge.</p>
+    </div>
     <div class="filters" id="filters">
       <button data-f="all" class="on">tous</button><button data-f="reported">signalés</button><button data-f="live">en ligne</button><button data-f="removed">retirés</button><button data-f="nft">NFT à surveiller</button>
     </div>
@@ -106,6 +115,7 @@
      ["dessinent en ce moment", s.drawing], ["dans la file", s.queue], ["pas signalés", s.reported]]
       .forEach(([k,v]) => { const d=document.createElement("div"); d.className="stat"; d.append(Object.assign(document.createElement("b"),{textContent:v}), k); $("stats").append(d); });
     $("cfg").textContent = `Paiement : ${data.config.payment} · NFT : ${data.config.nft} · adresse publique : ${data.config.publicUrl} · ${data.config.window} personnes à la fois · masqué après ${data.config.reportHide} signalements`;
+    $("resetBox").hidden = !data.config.resetAllowed;
     const list = $("list"); list.innerHTML = "";
     const rows = data.frames;
     $("prev").disabled = page === 0; $("next").disabled = !data.more; $("pageNo").textContent = "page " + (page + 1);
@@ -151,6 +161,15 @@
   $("find").onsubmit = e => { e.preventDefault(); slotQ = $("slotQ").value.replace(/\D/g, ""); page = 0;
     filter = "all"; [...$("filters").children].forEach(b => b.classList.toggle("on", b.dataset.f==="all")); load(); };
   $("clearQ").onclick = () => { slotQ = ""; $("slotQ").value = ""; page = 0; load(); };
+  $("resetForm").onsubmit = async e => {
+    e.preventDefault();
+    if ($("resetQ").value.trim() !== "EFFACER"){ $("err").textContent = "Tape EFFACER (en majuscules) pour confirmer."; return; }
+    const r = await fetch("/api/admin/reset", { method: "POST", headers: { Authorization: "Bearer " + token, "X-Admin-Key": token, "Content-Type": "application/json" }, body: JSON.stringify({ confirm: "EFFACER" }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok){ $("err").textContent = j.error || "Erreur " + r.status; return; }
+    $("resetQ").value = ""; $("err").textContent = ""; page = 0; slotQ = ""; load();
+    $("resetOk").hidden = false; setTimeout(() => $("resetOk").hidden = true, 6000);
+  };
   $("login").onsubmit = e => { e.preventDefault(); token = $("pwd").value; load(); };
   if (token) load();
   setInterval(() => { if (data && !document.hidden) load(); }, 20000);

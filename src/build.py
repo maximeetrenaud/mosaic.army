@@ -11,7 +11,7 @@ page = (SRC / "page.html").read_text()
 css = (SRC / "base.css").read_text() + (SRC / "extra.css").read_text()
 shared = (SITE / "shared.js").read_text()
 app = (SRC / "app.js").read_text()
-i18n = (SRC / "i18n.js").read_text()
+i18n = (SRC / "i18n.js").read_text() + "\n" + (SRC / "legal.js").read_text()
 
 def build(head, scripts):
     return page.replace("{{CSS}}", css).replace("{{HEAD_SCRIPTS}}", head).replace("{{SCRIPTS}}", scripts)

@@ -40,6 +40,18 @@ function payment_mode(): string {
     if (cfg('payment_mode') === 'mock') return 'mock';
     return (cfg('stripe.secret_key') && cfg('stripe.webhook_secret')) ? 'stripe' : 'off';
 }
+// phase de test : clé Stripe de test (ou paiement simulé) et Crossmint hors production
+// informations publiques de l'éditrice pour les pages légales (rubrique « legal » de config.php)
+function legal_info(): array {
+    $out = [];
+    foreach (['name', 'status', 'address', 'siret', 'email', 'mediator'] as $k) { $v = trim((string) cfg("legal.$k", '')); if ($v !== '') $out[$k] = mb_substr($v, 0, 300); }
+    $out['vatExempt'] = (bool) cfg('legal.vat_exempt', true);
+    return $out;
+}
+function reset_allowed(): bool {
+    $sk = (string) cfg('stripe.secret_key', '');
+    return !str_starts_with($sk, 'sk_live_') && !str_starts_with($sk, 'rk_live_') && cfg('crossmint.env', 'staging') !== 'production';
+}
 function nft_on(): bool { return (bool) cfg('crossmint.api_key'); }
 function public_url(): string { return rtrim((string) cfg('public_url', ''), '/'); }
 

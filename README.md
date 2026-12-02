@@ -33,6 +33,10 @@ Après une mise à jour depuis une ancienne version, la base est convertie toute
 Chaque pas garde le pays d'où il a été payé (le code à deux lettres envoyé par Cloudflare, jamais l'adresse IP). Le pays s'affiche sur la fiche, dans les crédits, dans la galerie, et il est ajouté aux attributs du NFT. La section « Les pays qui marchent » classe les 12 pays les plus actifs (mise à jour toutes les 5 minutes). Sans Cloudflare devant le site, le pays reste vide : il faut donc garder l'étape Cloudflare de la mise en ligne. À mentionner dans la politique de confidentialité.
 La galerie (`/galerie`, ou `/galerie/12` pour le 12e paquet) montre les pas 8 par 8 — un cycle de marche complet, animé à côté — avec un cœur sous chaque dessin. On y navigue avec les flèches, au clavier, en glissant sur mobile, au hasard, ou en tapant un numéro de pas. Le mode « les plus aimés » parcourt le classement des cœurs, toujours 8 par 8.
 
+## Pages légales et phase de test
+Les mentions légales, les conditions de vente et la page de confidentialité (`/mentions-legales`, `/cgv`, `/confidentialite`, en français et en anglais) prennent les informations de l'éditrice dans la rubrique `legal` de `config.php` : rien de personnel n'est écrit dans le code publié. Tant qu'une information manque, la page affiche « à compléter ». Avant de payer, le visiteur doit cocher la case qui accepte les conditions et renonce au droit de rétractation (contenu numérique fourni tout de suite) ; le serveur refuse le paiement sans elle.
+Pendant la phase de test, la page admin propose « Remettre la marche à zéro » (taper EFFACER) : tout est effacé pour repartir d'une marche vierge. Ce bouton disparaît dès que la clé Stripe est une clé `sk_live_` ou que Crossmint est en `production`.
+
 ## Les fichiers
 
 | Fichier | Rôle |

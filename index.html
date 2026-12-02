@@ -247,6 +247,52 @@
   .countries .n{color:var(--muted);white-space:nowrap;min-width:92px;text-align:right}
   @media (max-width:560px){ .countries li{grid-template-columns:22px 28px 1fr auto} .countries .bar{display:none} }
 
+  /* ---------- éditeur : outils et réglages collés au dessin, alignés sur sa hauteur ---------- */
+  @media (min-width:901px){
+    main#dessiner{width:fit-content;max-width:100%}
+    .workspace{--edH:clamp(440px, calc(100vh - 150px), 860px);display:flex;justify-content:center;align-items:flex-start;gap:14px}
+    .tools{flex:0 0 64px;height:calc(var(--edH) + 4px);gap:4px;justify-content:space-between}
+    .tool{width:64px;height:auto;flex:1 1 0;min-height:34px;max-height:56px;font-size:10px}
+    .tool svg{width:18px;height:18px}
+    .tools .grp{width:64px;flex:0 0 auto}
+    .tools .mini{height:26px}
+    .sep{flex:0 0 2px;height:2px}
+    .edCol{flex:0 0 auto}
+    .canvasWrap{width:calc(var(--edH) * 9 / 16 + 4px);margin:0}
+    .legend{max-width:calc(var(--edH) * 9 / 16);gap:4px 12px;font-size:11px}
+    .side{display:flex;flex-direction:row;gap:16px;min-height:calc(var(--edH) + 4px);align-items:stretch}
+    .sideA,.sideB{width:236px;display:flex;flex-direction:column;gap:16px}
+    .sideB .payBox{margin-top:auto}
+    .pal{grid-template-columns:repeat(13,1fr);gap:2px}
+    .sw{border-width:1px}
+    .batch{grid-template-columns:repeat(6,1fr);gap:4px}
+    .pv{align-items:center}
+    #pvCanvas{width:64px}
+  }
+  /* écrans moyens : les réglages passent sur une seule colonne */
+  @media (min-width:901px) and (max-width:1120px){
+    .side{flex-direction:column;gap:16px;width:250px}
+    .sideA,.sideB{width:auto}
+    .sideB .payBox{margin-top:0}
+  }
+  .sideA,.sideB{display:flex;flex-direction:column;gap:16px}
+  @media (max-width:900px){ .pal{grid-template-columns:repeat(13,1fr)} .sw{border-width:1px} .side{gap:16px} }
+
+  /* pages légales + case CGV */
+  footer .legalLinks{margin-top:6px}
+  footer .legalLinks a{color:inherit}
+  .lgInner{max-width:820px}
+  .legalView .gTop{justify-content:space-between}
+  #lgTitle{margin:18px 0 10px;font-size:clamp(20px,3vw,30px)}
+  .legalText{font-size:14px;line-height:1.65;color:var(--muted)}
+  .legalText h3{color:var(--paper);font-size:14px;margin:22px 0 6px;font-weight:500}
+  .legalText b{color:var(--paper);font-weight:500}
+  .legalText ul{padding-left:18px}
+  .legalText mark.todo{background:#3a2a10;color:var(--yellow);padding:0 4px}
+  .cgvBox{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:12px;line-height:1.5;color:var(--muted);cursor:pointer}
+  .cgvBox input{margin-top:2px;accent-color:var(--red);flex:0 0 auto}
+  .cgvBox a{color:var(--paper)}
+
 </style>
 </head>
 <body>
@@ -326,7 +372,7 @@
         <svg viewBox="0 0 10 10"><path fill="currentColor" d="M2 2h1v1h1v1h2V3h1V2h1v1H7v1H6v2h1v1h1v1H7V7H6V6H4v1H3v1H2V7h1V6h1V4H3V3H2z"/></svg><span data-i18n="tool.clear">vider</span></button>
     </div>
 
-    <div>
+    <div class="edCol">
       <div class="canvasWrap" id="canvasWrap"><div id="zoomer"><canvas id="ed" width="540" height="960"></canvas></div>
         <button id="zoomReset" class="hidden" data-i18n="zoom">recentrer</button></div>
       <div class="legend">
@@ -337,44 +383,48 @@
     </div>
 
     <div class="side">
-      <div class="resv" id="resv"></div>
-      <div>
-        <h3 data-i18n="h.pal">Palette · 64 couleurs</h3>
-        <div class="pal" id="pal"></div>
-        <div class="curcol"><i id="curSw"></i><span id="curName"></span></div>
-      </div>
-      <div>
-        <h3 data-i18n="h.size">Taille du pinceau</h3>
-        <div class="sizes" id="sizes">
-          <button data-s="1" class="on">1</button><button data-s="2">2</button><button data-s="3">3</button>
+      <div class="sideA">
+        <div>
+          <h3 data-i18n="h.pal">Palette · 64 couleurs</h3>
+          <div class="pal" id="pal"></div>
+          <div class="curcol"><i id="curSw"></i><span id="curName"></span></div>
+        </div>
+        <div>
+          <h3 data-i18n="h.size">Taille du pinceau</h3>
+          <div class="sizes" id="sizes">
+            <button data-s="1" class="on">1</button><button data-s="2">2</button><button data-s="3">3</button>
+          </div>
+        </div>
+        <div>
+          <h3 data-i18n="h.view">Affichage</h3>
+          <div class="note"><span data-i18n="onion.l">calque des pas précédents</span> <span class="note">(O)</span></div>
+          <div class="onionSel" id="onionSel"><button data-o="0" data-i18n="onion.none">aucun</button><button data-o="1">1</button><button data-o="2" class="on">2</button><button data-o="3">3</button></div>
+          <label class="toggle" style="margin-top:8px"><input type="checkbox" id="guide" checked> <span><span data-i18n="guide.l">guide · pose</span> <b id="poseNum" style="font-weight:500">1</b>/8</span> <span class="note">(M)</span></label>
+          <label class="toggle" style="margin-top:6px"><input type="checkbox" id="grid" checked> <span data-i18n="grid.l">grille</span> <span class="note">(#)</span></label>
         </div>
       </div>
-      <div>
-        <h3 data-i18n="h.view">Affichage</h3>
-        <div class="note"><span data-i18n="onion.l">calque des pas précédents</span> <span class="note">(O)</span></div>
-        <div class="onionSel" id="onionSel"><button data-o="0" data-i18n="onion.none">aucun</button><button data-o="1">1</button><button data-o="2" class="on">2</button><button data-o="3">3</button></div>
-        <label class="toggle" style="margin-top:8px"><input type="checkbox" id="guide" checked> <span><span data-i18n="guide.l">guide · pose</span> <b id="poseNum" style="font-weight:500">1</b>/8</span> <span class="note">(M)</span></label>
-        <label class="toggle" style="margin-top:6px"><input type="checkbox" id="grid" checked> <span data-i18n="grid.l">grille</span> <span class="note">(#)</span></label>
-      </div>
-      <div>
-        <h3 data-i18n="h.pv">Aperçu du mouvement</h3>
-        <div class="pv"><canvas id="pvCanvas" width="54" height="96"></canvas>
-          <div><button class="ghostbtn" id="pvBtn">▶ jouer</button><p class="note" style="margin:6px 0 0" data-i18n="pv.n">les 7 pas d'avant, puis les tiens</p></div></div>
-      </div>
-      <div class="field">
-        <h3 data-i18n="h.sig">Signature</h3>
-        <input id="sig" maxlength="24" placeholder="ton nom ou pseudo" data-i18n-ph="sig.ph">
-      </div>
-      <div>
-        <h3><span data-i18n="h.series">Ta série</span> <span id="batchCount"></span></h3>
-        <div class="batch" id="batch"></div>
-        <button class="ghostbtn" id="nextBtn" data-i18n="nextBtn">＋ dessiner le pas suivant</button>
-        <div class="free hidden" id="freeNote"></div>
-        <p class="note" id="seriesNote" style="margin:6px 0 0" data-i18n="series.n">Enchaîne plusieurs pas et paie tout en une fois. Dès 3 pas, le mode libre se débloque.</p>
-      </div>
-      <div>
-        <button class="pay" id="payBtn">Ajouter mon pas · 2 €</button>
-        <p class="note" id="payNote" style="margin:8px 0 0" data-i18n="pay.n">Tes pas prennent la place réservée dans la boucle, après le paiement.</p>
+      <div class="sideB">
+        <div class="resv" id="resv"></div>
+        <div>
+          <h3 data-i18n="h.pv">Aperçu du mouvement</h3>
+          <div class="pv"><canvas id="pvCanvas" width="54" height="96"></canvas>
+            <div><button class="ghostbtn" id="pvBtn">▶ jouer</button><p class="note" style="margin:6px 0 0" data-i18n="pv.n">les 7 pas d'avant, puis les tiens</p></div></div>
+        </div>
+        <div class="field">
+          <h3 data-i18n="h.sig">Signature</h3>
+          <input id="sig" maxlength="24" placeholder="ton nom ou pseudo" data-i18n-ph="sig.ph">
+        </div>
+        <div>
+          <h3><span data-i18n="h.series">Ta série</span> <span id="batchCount"></span></h3>
+          <div class="batch" id="batch"></div>
+          <button class="ghostbtn" id="nextBtn" data-i18n="nextBtn">＋ dessiner le pas suivant</button>
+          <div class="free hidden" id="freeNote"></div>
+          <p class="note" id="seriesNote" style="margin:6px 0 0" data-i18n="series.n">Enchaîne plusieurs pas et paie tout en une fois. Dès 3 pas, le mode libre se débloque.</p>
+        </div>
+        <div class="payBox">
+          <button class="pay" id="payBtn">Ajouter mon pas · 2 €</button>
+          <p class="note" id="payNote" style="margin:8px 0 0" data-i18n="pay.n">Tes pas prennent la place réservée dans la boucle, après le paiement.</p>
+        </div>
       </div>
     </div>
   </div>
@@ -464,7 +514,19 @@
   </div>
 </div>
 
-<footer><span data-i18n="footer">Mosaic Army — chaque pas est dessiné par une personne différente.</span> <span id="cookieLink" class="hidden">· <a href="#" id="cookieBtn" style="color:inherit">cookies</a></span></footer>
+<footer><span data-i18n="footer">Mosaic Army — chaque pas est dessiné par une personne différente.</span>
+  <nav class="legalLinks"><a href="/mentions-legales" data-legal="mentions" data-i18n="lg.mentions">mentions légales</a> · <a href="/cgv" data-legal="cgv" data-i18n="lg.cgv">conditions de vente</a> · <a href="/confidentialite" data-legal="privacy" data-i18n="lg.privacy">confidentialité</a><span id="cookieLink" class="hidden"> · <a href="#" id="cookieBtn">cookies</a></span></nav></footer>
+
+<div class="gallery legalView hidden" id="legalView" role="dialog" aria-modal="true" aria-labelledby="lgTitle">
+  <div class="gInner lgInner">
+    <div class="gTop">
+      <button class="chip" id="lgBack">← <span data-i18n="g.back">retour à la marche</span></button>
+      <div class="gModes" role="tablist"><button class="chip" data-lgtab="mentions"><span data-i18n="lg.mentions">mentions légales</span></button><button class="chip" data-lgtab="cgv"><span data-i18n="lg.cgv">conditions de vente</span></button><button class="chip" data-lgtab="privacy"><span data-i18n="lg.privacy">confidentialité</span></button></div>
+    </div>
+    <h2 class="px" id="lgTitle"></h2>
+    <div class="legalText" id="lgBody"></div>
+  </div>
+</div>
 
 <div class="consent hidden" id="consent" role="dialog" aria-label="Cookies">
   <p data-i18n="consent.p">Mosaic Army utilise Google Tag Manager pour compter ses visites. Tu acceptes ces cookies de mesure d'audience ?</p>
@@ -483,6 +545,7 @@
     <div class="price"><span><span id="mNum">Frame n°1</span> · <span data-i18n="m.signed">signée</span> <b id="mSig">anonyme</b></span><span class="px" id="mPrice">2 €</span></div>
     <div class="field" id="emailField"><input id="email" type="email" placeholder="ton e-mail, pour recevoir ton NFT" data-i18n-ph="email.ph" autocomplete="email" aria-describedby="emailNote">
       <p class="note" id="emailNote" style="margin:6px 0 0" data-i18n="email.n">Ton NFT est envoyé à cette adresse (via Crossmint). Elle ne sert qu'à ça et n'est jamais affichée.</p></div>
+    <label class="cgvBox"><input type="checkbox" id="cgvOk"> <span data-i18n="cgv.ok">J'accepte les <a href="/cgv" data-legal="cgv">conditions générales de vente</a> et je demande que mon pas et mon NFT me soient fournis tout de suite : je renonce donc à mon droit de rétractation.</span></label>
     <div id="ts" style="margin-top:12px"></div>
     <p class="err hidden" id="mErr" role="alert"></p>
     <div class="proto hidden" id="mockNote" data-i18n="mock.n"><b>Mode test —</b> le paiement est simulé, rien n'est encaissé.</div>
@@ -619,6 +682,9 @@
     "ph:aller au pas n°": "go to step #",
     "title:Premier paquet": "First pack", "title:Paquet précédent": "Previous pack", "title:Paquet suivant": "Next pack", "title:Derniers pas": "Latest steps",
     "title:Ordre de la galerie": "Gallery order", "title:Aller au pas numéro": "Go to step number",
+    "Coche la case des conditions de vente pour continuer.": "Tick the terms of sale box to continue.",
+    "@lg.mentions": "legal notice", "@lg.cgv": "terms of sale", "@lg.privacy": "privacy",
+    "@cgv.ok": "I accept the <a href=\"/cgv\" data-legal=\"cgv\">terms of sale</a> and ask for my step and my NFT to be delivered right away: I therefore waive my right of withdrawal.",
     "n°{a}": "#{a}", "n°{a}–{z}": "#{a}–{z}", "Aucun résultat.": "No results.",
     "pas {s} / {m} · chargement…": "step {s} / {m} · loading…", "Chargement…": "Loading…",
     "La mosaïque apparaîtra avec les premiers pas.": "The mosaic will appear with the first steps.",
@@ -725,6 +791,137 @@
   lang = detect(null);
 })();
 
+/* Mosaic Army — pages légales (français / anglais).
+   Les informations sur l'éditrice ({name}, {address}…) viennent de config.php (rubrique « legal ») :
+   elles ne sont jamais écrites dans le code publié sur GitHub.
+   Modèle à faire relire : ce texte n'est pas un conseil juridique. */
+(() => {
+  const FR = {
+    mentions: { title: "Mentions légales", html: `
+<h3>Éditrice du site</h3>
+<p>{site} est édité par <b>{name}</b>, {status}.<br>Adresse : {address}<br>SIRET : {siret}<br>Contact : {email}</p>
+<p>Directrice de la publication : {name}.</p>
+<h3>Hébergement</h3>
+<p>OVH SAS — 2 rue Kellermann, 59100 Roubaix, France — www.ovhcloud.com</p>
+<h3>L'œuvre et les droits</h3>
+<p>Mosaic Army est une œuvre collective et interactive. Le concept, le robot-guide, la mise en page et le code du site appartiennent à l'éditrice.</p>
+<p>Chaque pas reste la création de la personne qui l'a dessiné. En publiant un pas, son auteur accorde à l'éditrice, gratuitement et pour toute la durée des droits d'auteur, le droit non exclusif de l'afficher, de le reproduire et de le diffuser dans le monde entier au sein de l'œuvre Mosaic Army (site, vidéos, images, expositions, communication autour de l'œuvre). L'auteur garde le droit d'utiliser son propre dessin comme il le souhaite.</p>
+<h3>Signaler un contenu</h3>
+<p>Chaque pas peut être signalé avec le bouton ⚑. Un pas signalé plusieurs fois est masqué en attendant la décision de l'éditrice. Tu peux aussi écrire à {email}.</p>` },
+
+    cgv: { title: "Conditions générales de vente", html: `
+<p>Les présentes conditions s'appliquent à tout achat sur {site}, entre {name}, {status}, SIRET {siret}, {address}, ci-après « l'éditrice », et toute personne qui ajoute un pas à la marche, ci-après « l'auteur ».</p>
+<h3>1. Ce qui est vendu</h3>
+<p>Un « pas » est une contribution numérique : l'auteur dessine une image en pixel art, qui prend place dans la boucle de marche Mosaic Army, et reçoit en échange un jeton numérique (NFT) qui représente ce pas.</p>
+<h3>2. Prix</h3>
+<p>Un pas coûte <b>{price}</b> TTC. {vat}. Le prix total d'une série est affiché avant le paiement.</p>
+<h3>3. Commande et paiement</h3>
+<p>L'auteur dessine un ou plusieurs pas, indique son e-mail, accepte les présentes conditions, puis paie en ligne par l'intermédiaire de Stripe. L'éditrice n'a jamais accès aux données bancaires. La commande est conclue dès que Stripe confirme le paiement.</p>
+<h3>4. Exécution immédiate</h3>
+<p>Dès le paiement confirmé, le pas est placé dans la marche et le NFT est créé puis envoyé à l'adresse e-mail indiquée, par l'intermédiaire de Crossmint. L'auteur peut le retrouver à tout moment en se connectant avec cet e-mail sur le site de Crossmint.</p>
+<h3>5. Droit de rétractation</h3>
+<p>Il s'agit d'un contenu numérique fourni sans support matériel, dont l'exécution commence immédiatement. Conformément à l'article L221-28, 13° du Code de la consommation, <b>l'auteur demande expressément cette exécution immédiate et renonce à son droit de rétractation</b>, en cochant la case prévue avant le paiement.</p>
+<h3>6. Règles de contenu</h3>
+<p>Sont interdits : les contenus illégaux, haineux, violents, pornographiques, qui portent atteinte aux droits d'autrui (personnages, marques, œuvres protégées) ou à la vie privée. L'éditrice peut retirer de la marche un pas qui enfreint ces règles, sans remboursement ; la case est alors rendue au robot.</p>
+<h3>7. Le NFT</h3>
+<p>Le NFT est un certificat numérique enregistré sur la blockchain Polygon. Il ne constitue ni un investissement ni un produit financier : aucune valeur ni revente n'est garantie. Il donne la propriété du jeton, pas la propriété de l'œuvre Mosaic Army entière. La gestion du portefeuille associé à l'e-mail relève de Crossmint et de ses propres conditions.</p>
+<h3>8. Une œuvre sans fin</h3>
+<p>Mosaic Army est conçue pour durer aussi longtemps que possible, mais l'éditrice ne peut pas garantir la disponibilité permanente du site. Le NFT, lui, reste sur la blockchain indépendamment du site.</p>
+<h3>9. Réclamations et médiation</h3>
+<p>Pour toute question ou réclamation : {email}. En cas de litige non résolu, l'auteur peut recourir gratuitement au médiateur de la consommation : {mediator}.</p>
+<h3>10. Droit applicable</h3>
+<p>Ces conditions sont soumises au droit français.</p>` },
+
+    privacy: { title: "Confidentialité", html: `
+<p>Responsable du traitement : {name}, {address} — {email}.</p>
+<h3>Ce que le site enregistre</h3>
+<ul>
+<li><b>Ta signature</b> (facultative) : affichée publiquement avec ton pas, dans les crédits et sur le NFT.</li>
+<li><b>Ton e-mail</b> : sert uniquement à t'envoyer ton NFT. Il est transmis à Crossmint pour cela et n'est jamais affiché.</li>
+<li><b>Ton pays</b>, déduit de ton adresse IP au moment du paiement : affiché avec ton pas et dans le classement des pays. Ton adresse IP elle-même n'est pas publiée.</li>
+<li><b>Ton adresse IP</b> : utilisée brièvement pour la sécurité (réservation des cases, limites anti-abus), puis effacée.</li>
+<li><b>Le paiement</b> est traité par Stripe : le site ne voit jamais ta carte.</li>
+<li><b>Ton navigateur</b> garde ton brouillon, ta langue et un identifiant anonyme (stockage local), pour que tu retrouves ton dessin.</li>
+</ul>
+<h3>Services utilisés</h3>
+<p>OVH (hébergement, France), Stripe (paiement), Crossmint (NFT), Cloudflare Turnstile (vérification anti-robots), et Google Tag Manager pour les statistiques, seulement si tu acceptes les cookies. Certains de ces services peuvent traiter des données hors de l'Union européenne, avec les garanties prévues par le RGPD.</p>
+<h3>Durées de conservation</h3>
+<p>Les pas, signatures et pays restent liés à l'œuvre tant qu'elle existe. Les e-mails et données de paiement sont conservés le temps nécessaire à l'envoi du NFT et aux obligations comptables (10 ans pour les pièces comptables).</p>
+<h3>Tes droits</h3>
+<p>Tu peux demander l'accès, la rectification ou l'effacement de tes données, ou t'opposer à leur traitement, en écrivant à {email}. Effacer ta signature est toujours possible. Le NFT, inscrit sur la blockchain, ne peut pas être supprimé. Tu peux aussi saisir la CNIL (www.cnil.fr).</p>` },
+  };
+
+  const EN = {
+    mentions: { title: "Legal notice", html: `
+<h3>Publisher</h3>
+<p>{site} is published by <b>{name}</b>, {status}.<br>Address: {address}<br>SIRET: {siret}<br>Contact: {email}</p>
+<p>Publication director: {name}.</p>
+<h3>Hosting</h3>
+<p>OVH SAS — 2 rue Kellermann, 59100 Roubaix, France — www.ovhcloud.com</p>
+<h3>The artwork and rights</h3>
+<p>Mosaic Army is a collective, interactive artwork. The concept, the guide robot, the layout and the website code belong to the publisher.</p>
+<p>Each step remains the creation of the person who drew it. By publishing a step, its author grants the publisher, free of charge and for the full term of copyright, the non-exclusive, worldwide right to display, reproduce and share it as part of the Mosaic Army artwork (website, videos, images, exhibitions, communication about the work). Authors remain free to use their own drawing as they wish.</p>
+<h3>Report content</h3>
+<p>Any step can be reported with the ⚑ button. A step reported several times is hidden until the publisher reviews it. You can also write to {email}.</p>` },
+
+    cgv: { title: "Terms of sale", html: `
+<p>These terms apply to any purchase on {site}, between {name}, {status}, SIRET {siret}, {address}, hereinafter “the publisher”, and anyone who adds a step to the walk, hereinafter “the author”.</p>
+<h3>1. What is sold</h3>
+<p>A “step” is a digital contribution: the author draws a pixel-art image, which takes its place in the Mosaic Army walk cycle, and receives in return a digital token (NFT) representing that step.</p>
+<h3>2. Price</h3>
+<p>One step costs <b>{price}</b>, taxes included. {vat}. The total price of a series is shown before payment.</p>
+<h3>3. Order and payment</h3>
+<p>The author draws one or more steps, enters an email address, accepts these terms, then pays online through Stripe. The publisher never has access to card details. The order is concluded as soon as Stripe confirms the payment.</p>
+<h3>4. Immediate performance</h3>
+<p>As soon as payment is confirmed, the step is placed in the walk and the NFT is created and sent to the email address provided, through Crossmint. The author can access it at any time by signing in to Crossmint with that email.</p>
+<h3>5. Right of withdrawal</h3>
+<p>This is digital content supplied without a physical medium, whose performance begins immediately. In accordance with article L221-28, 13° of the French Consumer Code, <b>the author expressly requests immediate performance and waives the right of withdrawal</b> by ticking the box provided before payment.</p>
+<h3>6. Content rules</h3>
+<p>Prohibited: illegal, hateful, violent or pornographic content, and content that infringes the rights of others (characters, brands, protected works) or their privacy. The publisher may remove a step that breaks these rules from the walk, without refund; the square then goes back to the robot.</p>
+<h3>7. The NFT</h3>
+<p>The NFT is a digital certificate recorded on the Polygon blockchain. It is neither an investment nor a financial product: no value or resale is guaranteed. It grants ownership of the token, not ownership of the whole Mosaic Army artwork. The wallet linked to the email is managed by Crossmint under its own terms.</p>
+<h3>8. A never-ending work</h3>
+<p>Mosaic Army is designed to last as long as possible, but the publisher cannot guarantee that the website will always be available. The NFT remains on the blockchain independently of the website.</p>
+<h3>9. Complaints and mediation</h3>
+<p>For any question or complaint: {email}. If a dispute cannot be resolved, the author may use the consumer mediator free of charge: {mediator}.</p>
+<h3>10. Governing law</h3>
+<p>These terms are governed by French law.</p>` },
+
+    privacy: { title: "Privacy", html: `
+<p>Data controller: {name}, {address} — {email}.</p>
+<h3>What the website records</h3>
+<ul>
+<li><b>Your signature</b> (optional): shown publicly with your step, in the credits and on the NFT.</li>
+<li><b>Your email</b>: used only to send you your NFT. It is passed to Crossmint for this purpose and never displayed.</li>
+<li><b>Your country</b>, derived from your IP address at payment: shown with your step and in the country ranking. Your IP address itself is never published.</li>
+<li><b>Your IP address</b>: used briefly for security (square reservations, anti-abuse limits), then deleted.</li>
+<li><b>Payment</b> is handled by Stripe: the website never sees your card.</li>
+<li><b>Your browser</b> keeps your draft, your language and an anonymous identifier (local storage), so you can find your drawing again.</li>
+</ul>
+<h3>Services used</h3>
+<p>OVH (hosting, France), Stripe (payment), Crossmint (NFTs), Cloudflare Turnstile (bot check), and Google Tag Manager for statistics, only if you accept cookies. Some of these services may process data outside the European Union, with the safeguards required by the GDPR.</p>
+<h3>Retention</h3>
+<p>Steps, signatures and countries stay with the artwork for as long as it exists. Emails and payment data are kept as long as needed to deliver the NFT and for accounting obligations (10 years for accounting records).</p>
+<h3>Your rights</h3>
+<p>You can ask to access, correct or delete your data, or object to its processing, by writing to {email}. Removing your signature is always possible. The NFT, recorded on the blockchain, cannot be deleted. You can also contact the French data protection authority, the CNIL (www.cnil.fr).</p>` },
+  };
+
+  const MISSING = { fr: "[à compléter dans config.php]", en: "[to be completed in config.php]" };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  window.LEGAL = {
+    pages: ["mentions", "cgv", "privacy"],
+    // renvoie { title, html } avec les informations de l'éditrice insérées
+    get(page, lang, info){
+      const set = (lang === "en" ? EN : FR)[page]; if (!set) return null;
+      const html = set.html.replace(/\{(\w+)\}/g, (_, k) => {
+        const v = info && info[k];
+        return v ? esc(v) : `<mark class="todo">${MISSING[lang === "en" ? "en" : "fr"]}</mark>`;
+      });
+      return { title: set.title, html };
+    },
+  };
+})();
+
 </script>
 <script>
 /* Mosaic Army — branchement du SITE EN LIGNE (api.php sur l'hébergement OVH). */
@@ -779,8 +976,8 @@
     myVotes: async () => (await api("/api/votes?clientId=" + clientId)).mine,
     async reserve(n){ const me = await api("/api/reserve", { n }); return me; },
     async release(){ try { await api("/api/release", {}); } catch(e){} },
-    async publish({ frames, name, email, turnstileToken }){
-      const r = await api("/api/checkout", { frames, name, email, turnstileToken });
+    async publish({ frames, name, email, turnstileToken, cgv }){
+      const r = await api("/api/checkout", { frames, name, email, turnstileToken, cgv: !!cgv });
       if (!r.url) setTimeout(pollState, 300);
       return r;
     },
@@ -1224,6 +1421,7 @@
     if ((e.ctrlKey||e.metaKey) && k==="z"){ e.preventDefault(); e.shiftKey?redo():undo(); return; }
     if ((e.ctrlKey||e.metaKey) && k==="y"){ e.preventDefault(); redo(); return; }
     if (document.querySelector(".modal.open")){ if (k==="escape"){ closePay(); closeFiche(); } return; }
+    if (lgPage){ if (k==="escape") closeLegal(); return; }
     if (gOpen){ if (k==="arrowleft"){ e.preventDefault(); gStep(-1); } else if (k==="arrowright"){ e.preventDefault(); gStep(1); } else if (k==="escape") closeGallery(); return; }
     if (e.shiftKey && k.startsWith("arrow")){ e.preventDefault(); shift(k==="arrowleft"?-1:k==="arrowright"?1:0, k==="arrowup"?-1:k==="arrowdown"?1:0); return; }
     if (k==="b") setTool("pen"); else if (k==="e") setTool("eraser"); else if (k==="g") setTool("fill"); else if (k==="i") setTool("pick");
@@ -1448,6 +1646,8 @@
   };
   $("fVideo").onclick = () => makeVideo(ficheSlot, null);
   function handleRoute(){
+    const lg = location.hash.match(/^#(mentions-legales|cgv|confidentialite)$/) || location.pathname.match(/\/(mentions-legales|cgv|confidentialite)\/?$/);
+    if (lg){ openLegal({ "mentions-legales": "mentions", cgv: "cgv", confidentialite: "privacy" }[lg[1]]); return; }
     const g = location.hash.match(/^#galerie(?:-(\d+))?$/) || location.pathname.match(/\/galerie(?:\/(\d+))?\/?$/);
     if (g){ if (!gOpen) openGallery(g[1] ? +g[1] - 1 : null); return; }
     const m = (location.hash.match(/^#pas-(\d+)$/) || location.pathname.match(/\/pas\/(\d+)\/?$/));
@@ -1624,6 +1824,43 @@
     $("gGrid").addEventListener("touchstart", e => { if (e.touches.length === 1){ sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
     $("gGrid").addEventListener("touchend", e => { if (sx === null) return; const t0 = e.changedTouches[0], dx = t0.clientX - sx, dy = t0.clientY - sy; sx = null;
       if (Math.abs(dx) > 60 && Math.abs(dy) < 50) gStep(dx < 0 ? 1 : -1); }, { passive: true }); }
+
+  /* ---------- PAGES LÉGALES (mentions, conditions de vente, confidentialité) ---------- */
+  const LG_SLUG = { mentions: "mentions-legales", cgv: "cgv", privacy: "confidentialite" };
+  let lgPage = null, lgFromPay = false;
+  function legalInfo(){
+    const L = CONF.legal || {}, en = I18N.lang === "en";
+    return Object.assign({}, L, {
+      site: location.hostname && !/claude|localhost|usercontent/.test(location.hostname) ? location.hostname.replace(/^www\./, "") : "mosaic.army",
+      price: euros(1),
+      status: L.status ? (en && /micro-entreprise|entrepreneur individuel/i.test(L.status) ? "sole trader (French micro-enterprise)" : L.status) : (en ? "sole trader (French micro-enterprise)" : "entrepreneur individuel (micro-entreprise)"),
+      vat: L.vatExempt === false ? (en ? "VAT included" : "TVA incluse") : (en ? "VAT not applicable, article 293 B of the French Tax Code" : "TVA non applicable, article 293 B du CGI"),
+    });
+  }
+  function renderLegal(){
+    const p = LEGAL.get(lgPage, I18N.lang, legalInfo()); if (!p) return;
+    $("lgTitle").textContent = p.title; $("lgBody").innerHTML = p.html;
+    document.querySelectorAll("[data-lgtab]").forEach(b => b.classList.toggle("on", b.dataset.lgtab === lgPage));
+  }
+  function openLegal(page){
+    lgPage = page; lgFromPay = $("modal").classList.contains("open");
+    if (lgFromPay) $("modal").classList.remove("open");      // la fenêtre de paiement reste prête derrière
+    $("legalView").classList.remove("hidden"); document.body.classList.add("gLock"); $("legalView").scrollTop = 0;
+    renderLegal();
+    try { history.replaceState(null, "", B.routeFor && B.routeFor(0) === "/" ? "/" + LG_SLUG[page] : "#" + LG_SLUG[page]); } catch(e){}
+    $("lgBack").focus();
+  }
+  function closeLegal(){
+    lgPage = null; $("legalView").classList.add("hidden");
+    if (!gOpen) document.body.classList.remove("gLock");
+    try { history.replaceState(null, "", gOpen ? gRoute() : B.routeFor ? B.routeFor(0) : location.pathname); } catch(e){}
+    if (lgFromPay){ lgFromPay = false; $("modal").classList.add("open"); }
+  }
+  $("lgBack").onclick = closeLegal;
+  document.querySelectorAll("[data-lgtab]").forEach(b => b.onclick = () => { lgPage = b.dataset.lgtab; renderLegal(); $("legalView").scrollTop = 0;
+    try { history.replaceState(null, "", B.routeFor && B.routeFor(0) === "/" ? "/" + LG_SLUG[lgPage] : "#" + LG_SLUG[lgPage]); } catch(e){} });
+  // tous les liens [data-legal], y compris ceux insérés par la traduction
+  document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("[data-legal]"); if (!a) return; e.preventDefault(); openLegal(a.dataset.legal); });
 
   /* ---------- VUE MOSAÏQUE : toute la marche d'un coup d'œil, zoomable comme une carte ----------
      De loin : une image où chaque pas est un point de sa couleur moyenne. De près : les vrais dessins, tranche par tranche. */
@@ -1811,12 +2048,13 @@
     const em = $("email").value.trim();
     if (CONF.nft && !em){ showErr(t("Indique ton e-mail pour recevoir ton NFT.")); $("email").focus(); return; }
     if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ showErr(t("Cet e-mail ne semble pas valide.")); $("email").focus(); return; }
+    if (!$("cgvOk").checked){ showErr(t("Coche la case des conditions de vente pour continuer.")); $("cgvOk").focus(); return; }
     if (CONF.turnstileSiteKey && !tsToken){ showErr(t("Attends la vérification anti-robots juste au-dessus, puis réessaie.")); return; }
     showErr("");
     const btn=$("confirm"), label = btn.textContent; btn.disabled=true; btn.textContent=t("Un instant…");
     const mine = myFrames(), slot = me().start;
     try {
-      const r = await B.publish({ frames: mine.map(enc), name: $("sig").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot });
+      const r = await B.publish({ frames: mine.map(enc), name: $("sig").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot, cgv: $("cgvOk").checked });
       if (r.url){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot })); window.location.href = r.url; return; }
       closePay(); state.me = { status: "none" }; renderResv();
       onPublished(mine.length, r.slot || slot, mine);
@@ -1826,6 +2064,7 @@
     } finally { btn.disabled=false; btn.textContent=label; }
   };
   $("email").addEventListener("input", () => showErr(""));
+  $("cgvOk").addEventListener("change", () => showErr(""));
 
   async function handleReturn(){
     const q = new URLSearchParams(location.search);
@@ -1870,7 +2109,7 @@
     $("playBtn").textContent = playing ? t("❚❚ pause") : t("▶ lecture");
     if (!pvTimer) $("pvBtn").textContent = t("▶ jouer");
     setColor(color);
-    renderBatch(); renderCounters(); drawLoop(); renderResv(); renderTop(); renderCredits(); renderCountries(); refreshEditor(); drawMosaic(); if (gOpen) paintGallery();
+    renderBatch(); renderCounters(); drawLoop(); renderResv(); renderTop(); renderCredits(); renderCountries(); refreshEditor(); drawMosaic(); if (gOpen) paintGallery(); if (lgPage) renderLegal();
     if ($("ficheModal").classList.contains("open")) openFiche(ficheSlot);
   }
   document.querySelectorAll(".langSw button").forEach(x => x.onclick = () => { I18N.set(x.dataset.lang, true); applyLang(); });

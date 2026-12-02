@@ -90,7 +90,7 @@
         <svg viewBox="0 0 10 10"><path fill="currentColor" d="M2 2h1v1h1v1h2V3h1V2h1v1H7v1H6v2h1v1h1v1H7V7H6V6H4v1H3v1H2V7h1V6h1V4H3V3H2z"/></svg><span data-i18n="tool.clear">vider</span></button>
     </div>
 
-    <div>
+    <div class="edCol">
       <div class="canvasWrap" id="canvasWrap"><div id="zoomer"><canvas id="ed" width="540" height="960"></canvas></div>
         <button id="zoomReset" class="hidden" data-i18n="zoom">recentrer</button></div>
       <div class="legend">
@@ -101,44 +101,48 @@
     </div>
 
     <div class="side">
-      <div class="resv" id="resv"></div>
-      <div>
-        <h3 data-i18n="h.pal">Palette · 64 couleurs</h3>
-        <div class="pal" id="pal"></div>
-        <div class="curcol"><i id="curSw"></i><span id="curName"></span></div>
-      </div>
-      <div>
-        <h3 data-i18n="h.size">Taille du pinceau</h3>
-        <div class="sizes" id="sizes">
-          <button data-s="1" class="on">1</button><button data-s="2">2</button><button data-s="3">3</button>
+      <div class="sideA">
+        <div>
+          <h3 data-i18n="h.pal">Palette · 64 couleurs</h3>
+          <div class="pal" id="pal"></div>
+          <div class="curcol"><i id="curSw"></i><span id="curName"></span></div>
+        </div>
+        <div>
+          <h3 data-i18n="h.size">Taille du pinceau</h3>
+          <div class="sizes" id="sizes">
+            <button data-s="1" class="on">1</button><button data-s="2">2</button><button data-s="3">3</button>
+          </div>
+        </div>
+        <div>
+          <h3 data-i18n="h.view">Affichage</h3>
+          <div class="note"><span data-i18n="onion.l">calque des pas précédents</span> <span class="note">(O)</span></div>
+          <div class="onionSel" id="onionSel"><button data-o="0" data-i18n="onion.none">aucun</button><button data-o="1">1</button><button data-o="2" class="on">2</button><button data-o="3">3</button></div>
+          <label class="toggle" style="margin-top:8px"><input type="checkbox" id="guide" checked> <span><span data-i18n="guide.l">guide · pose</span> <b id="poseNum" style="font-weight:500">1</b>/8</span> <span class="note">(M)</span></label>
+          <label class="toggle" style="margin-top:6px"><input type="checkbox" id="grid" checked> <span data-i18n="grid.l">grille</span> <span class="note">(#)</span></label>
         </div>
       </div>
-      <div>
-        <h3 data-i18n="h.view">Affichage</h3>
-        <div class="note"><span data-i18n="onion.l">calque des pas précédents</span> <span class="note">(O)</span></div>
-        <div class="onionSel" id="onionSel"><button data-o="0" data-i18n="onion.none">aucun</button><button data-o="1">1</button><button data-o="2" class="on">2</button><button data-o="3">3</button></div>
-        <label class="toggle" style="margin-top:8px"><input type="checkbox" id="guide" checked> <span><span data-i18n="guide.l">guide · pose</span> <b id="poseNum" style="font-weight:500">1</b>/8</span> <span class="note">(M)</span></label>
-        <label class="toggle" style="margin-top:6px"><input type="checkbox" id="grid" checked> <span data-i18n="grid.l">grille</span> <span class="note">(#)</span></label>
-      </div>
-      <div>
-        <h3 data-i18n="h.pv">Aperçu du mouvement</h3>
-        <div class="pv"><canvas id="pvCanvas" width="54" height="96"></canvas>
-          <div><button class="ghostbtn" id="pvBtn">▶ jouer</button><p class="note" style="margin:6px 0 0" data-i18n="pv.n">les 7 pas d'avant, puis les tiens</p></div></div>
-      </div>
-      <div class="field">
-        <h3 data-i18n="h.sig">Signature</h3>
-        <input id="sig" maxlength="24" placeholder="ton nom ou pseudo" data-i18n-ph="sig.ph">
-      </div>
-      <div>
-        <h3><span data-i18n="h.series">Ta série</span> <span id="batchCount"></span></h3>
-        <div class="batch" id="batch"></div>
-        <button class="ghostbtn" id="nextBtn" data-i18n="nextBtn">＋ dessiner le pas suivant</button>
-        <div class="free hidden" id="freeNote"></div>
-        <p class="note" id="seriesNote" style="margin:6px 0 0" data-i18n="series.n">Enchaîne plusieurs pas et paie tout en une fois. Dès 3 pas, le mode libre se débloque.</p>
-      </div>
-      <div>
-        <button class="pay" id="payBtn">Ajouter mon pas · 2 €</button>
-        <p class="note" id="payNote" style="margin:8px 0 0" data-i18n="pay.n">Tes pas prennent la place réservée dans la boucle, après le paiement.</p>
+      <div class="sideB">
+        <div class="resv" id="resv"></div>
+        <div>
+          <h3 data-i18n="h.pv">Aperçu du mouvement</h3>
+          <div class="pv"><canvas id="pvCanvas" width="54" height="96"></canvas>
+            <div><button class="ghostbtn" id="pvBtn">▶ jouer</button><p class="note" style="margin:6px 0 0" data-i18n="pv.n">les 7 pas d'avant, puis les tiens</p></div></div>
+        </div>
+        <div class="field">
+          <h3 data-i18n="h.sig">Signature</h3>
+          <input id="sig" maxlength="24" placeholder="ton nom ou pseudo" data-i18n-ph="sig.ph">
+        </div>
+        <div>
+          <h3><span data-i18n="h.series">Ta série</span> <span id="batchCount"></span></h3>
+          <div class="batch" id="batch"></div>
+          <button class="ghostbtn" id="nextBtn" data-i18n="nextBtn">＋ dessiner le pas suivant</button>
+          <div class="free hidden" id="freeNote"></div>
+          <p class="note" id="seriesNote" style="margin:6px 0 0" data-i18n="series.n">Enchaîne plusieurs pas et paie tout en une fois. Dès 3 pas, le mode libre se débloque.</p>
+        </div>
+        <div class="payBox">
+          <button class="pay" id="payBtn">Ajouter mon pas · 2 €</button>
+          <p class="note" id="payNote" style="margin:8px 0 0" data-i18n="pay.n">Tes pas prennent la place réservée dans la boucle, après le paiement.</p>
+        </div>
       </div>
     </div>
   </div>
@@ -228,7 +232,19 @@
   </div>
 </div>
 
-<footer><span data-i18n="footer">Mosaic Army — chaque pas est dessiné par une personne différente.</span> <span id="cookieLink" class="hidden">· <a href="#" id="cookieBtn" style="color:inherit">cookies</a></span></footer>
+<footer><span data-i18n="footer">Mosaic Army — chaque pas est dessiné par une personne différente.</span>
+  <nav class="legalLinks"><a href="/mentions-legales" data-legal="mentions" data-i18n="lg.mentions">mentions légales</a> · <a href="/cgv" data-legal="cgv" data-i18n="lg.cgv">conditions de vente</a> · <a href="/confidentialite" data-legal="privacy" data-i18n="lg.privacy">confidentialité</a><span id="cookieLink" class="hidden"> · <a href="#" id="cookieBtn">cookies</a></span></nav></footer>
+
+<div class="gallery legalView hidden" id="legalView" role="dialog" aria-modal="true" aria-labelledby="lgTitle">
+  <div class="gInner lgInner">
+    <div class="gTop">
+      <button class="chip" id="lgBack">← <span data-i18n="g.back">retour à la marche</span></button>
+      <div class="gModes" role="tablist"><button class="chip" data-lgtab="mentions"><span data-i18n="lg.mentions">mentions légales</span></button><button class="chip" data-lgtab="cgv"><span data-i18n="lg.cgv">conditions de vente</span></button><button class="chip" data-lgtab="privacy"><span data-i18n="lg.privacy">confidentialité</span></button></div>
+    </div>
+    <h2 class="px" id="lgTitle"></h2>
+    <div class="legalText" id="lgBody"></div>
+  </div>
+</div>
 
 <div class="consent hidden" id="consent" role="dialog" aria-label="Cookies">
   <p data-i18n="consent.p">Mosaic Army utilise Google Tag Manager pour compter ses visites. Tu acceptes ces cookies de mesure d'audience ?</p>
@@ -247,6 +263,7 @@
     <div class="price"><span><span id="mNum">Frame n°1</span> · <span data-i18n="m.signed">signée</span> <b id="mSig">anonyme</b></span><span class="px" id="mPrice">2 €</span></div>
     <div class="field" id="emailField"><input id="email" type="email" placeholder="ton e-mail, pour recevoir ton NFT" data-i18n-ph="email.ph" autocomplete="email" aria-describedby="emailNote">
       <p class="note" id="emailNote" style="margin:6px 0 0" data-i18n="email.n">Ton NFT est envoyé à cette adresse (via Crossmint). Elle ne sert qu'à ça et n'est jamais affichée.</p></div>
+    <label class="cgvBox"><input type="checkbox" id="cgvOk"> <span data-i18n="cgv.ok">J'accepte les <a href="/cgv" data-legal="cgv">conditions générales de vente</a> et je demande que mon pas et mon NFT me soient fournis tout de suite : je renonce donc à mon droit de rétractation.</span></label>
     <div id="ts" style="margin-top:12px"></div>
     <p class="err hidden" id="mErr" role="alert"></p>
     <div class="proto hidden" id="mockNote" data-i18n="mock.n"><b>Mode test —</b> le paiement est simulé, rien n'est encaissé.</div>
