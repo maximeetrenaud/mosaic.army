@@ -259,6 +259,7 @@
   /** Langue au premier affichage : choix mémorisé > pays de la connexion > langue du navigateur. */
   function detect(country){
     try { const s = localStorage.getItem("mosaic-lang"); if (s === "fr" || s === "en") return s; } catch(e){}
+    if (/^\/en(\/|$)/.test(location.pathname)) return "en";   // lien partagé en anglais : mosaic.army/en
     if (country) return FR_TERRITORIES.includes(String(country).toUpperCase()) ? "fr" : "en";
     return /^fr\b/i.test(navigator.language || "") ? "fr" : "en";
   }

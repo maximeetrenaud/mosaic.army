@@ -15,7 +15,7 @@
 <meta property="og:site_name" content="mosaic.army">
 <meta property="og:url" content="https://mosaic.army/">
 <meta property="og:title" content="mosaic.army — l'œuvre qui ne sera jamais finie">
-<meta property="og:description" content="Un robot marche sans fin, et chacun de ses pas est dessiné par une personne différente. Dessine le tien.">
+<meta property="og:description" content="mosaic.army est une œuvre d'art interactive et collective. Un personnage marche, et chacun de ses pas est dessiné par une personne différente.">
 <meta property="og:image" content="https://mosaic.army/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -1022,6 +1022,7 @@
   /** Langue au premier affichage : choix mémorisé > pays de la connexion > langue du navigateur. */
   function detect(country){
     try { const s = localStorage.getItem("mosaic-lang"); if (s === "fr" || s === "en") return s; } catch(e){}
+    if (/^\/en(\/|$)/.test(location.pathname)) return "en";   // lien partagé en anglais : mosaic.army/en
     if (country) return FR_TERRITORIES.includes(String(country).toUpperCase()) ? "fr" : "en";
     return /^fr\b/i.test(navigator.language || "") ? "fr" : "en";
   }
@@ -1240,7 +1241,7 @@
     },
     permalink: slot => `${location.origin}/pas/${slot}`,
     routeFor: slot => slot ? `/pas/${slot}` : "/",
-    siteUrl: () => location.origin,
+    siteUrl: () => location.origin + (window.I18N && I18N.lang === "en" ? "/en" : ""),   // en anglais : l'aperçu du lien est en anglais
     galleryRoute: page => page ? `/galerie/${page}` : "/galerie",
   };
 })();
@@ -2680,7 +2681,7 @@
     catch(e){ $("status").textContent = t("La marche ne répond pas pour l'instant…"); }
     loadMyVotes(); loadTop(); loadCountries(); loadCredits(true); renderAdmin();
     setInterval(() => { if (!document.hidden) loadTop(); }, 60000);
-    if (!I18N.remembered() && CONF.country) I18N.set(I18N.detect(CONF.country));
+    if (!I18N.remembered() && CONF.country && !/^\/en(\/|$)/.test(location.pathname)) I18N.set(I18N.detect(CONF.country));
     setupConsent(); applyLang();
     handleReturn(); handleRoute();
     if (hasDrawing() && !store.get("mosaic-pending") && !/[?&](paid|annule)=/.test(location.search) && me().status !== "reserved") setTimeout(() => { if (!keepMode && !$("modal").classList.contains("open")) askKeep("resume"); }, 600);

@@ -70,7 +70,7 @@
     },
     permalink: slot => `${location.origin}/pas/${slot}`,
     routeFor: slot => slot ? `/pas/${slot}` : "/",
-    siteUrl: () => location.origin,
+    siteUrl: () => location.origin + (window.I18N && I18N.lang === "en" ? "/en" : ""),   // en anglais : l'aperçu du lien est en anglais
     galleryRoute: page => page ? `/galerie/${page}` : "/galerie",
   };
 })();

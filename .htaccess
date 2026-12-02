@@ -18,6 +18,8 @@ AddDefaultCharset utf-8
   RewriteRule ^frames/([a-f0-9]{12})\.png$ api.php?r=png/$1 [QSA,L]
   RewriteRule ^chunks/([0-9]+)-([0-9]+)\.png$ api.php?r=sheet/$1-$2 [QSA,L]
   RewriteRule ^admin/?$ admin.html [L]
+  # version anglaise (mêmes pages, aperçus de lien en anglais)
+  RewriteRule ^en/?$ index-en.html [L]
   RewriteRule ^favicon\.ico$ favicon-32.png [L]
   # fiche d'un pas : /pas/124
   RewriteRule ^pas/[0-9]+/?$ index.html [L]

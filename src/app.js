@@ -1431,7 +1431,7 @@
     catch(e){ $("status").textContent = t("La marche ne répond pas pour l'instant…"); }
     loadMyVotes(); loadTop(); loadCountries(); loadCredits(true); renderAdmin();
     setInterval(() => { if (!document.hidden) loadTop(); }, 60000);
-    if (!I18N.remembered() && CONF.country) I18N.set(I18N.detect(CONF.country));
+    if (!I18N.remembered() && CONF.country && !/^\/en(\/|$)/.test(location.pathname)) I18N.set(I18N.detect(CONF.country));
     setupConsent(); applyLang();
     handleReturn(); handleRoute();
     if (hasDrawing() && !store.get("mosaic-pending") && !/[?&](paid|annule)=/.test(location.search) && me().status !== "reserved") setTimeout(() => { if (!keepMode && !$("modal").classList.contains("open")) askKeep("resume"); }, 600);
