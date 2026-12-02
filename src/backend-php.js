@@ -58,16 +58,17 @@
     submissionStatus: id => api("/api/submission/" + id),
     async vote(id){ return api("/api/vote", { frameId: id }); },
     async report(id){ const r = await api("/api/report", { frameId: id }); if (r.hidden) setTimeout(pollState, 300); return r; },
-    async saveFile(blob, filename, title){
+    async saveFile(blob, filename, title, text){
       const file = new File([blob], filename, { type: blob.type });
       if (navigator.canShare && navigator.canShare({ files: [file] })){
-        try { await navigator.share({ files: [file], title }); return; } catch(e){ if (e.name === "AbortError") return; }
+        try { await navigator.share(Object.assign({ files: [file], title }, text ? { text } : {})); return; } catch(e){ if (e.name === "AbortError") return; }
       }
       const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: filename });
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     },
     permalink: slot => `${location.origin}/pas/${slot}`,
     routeFor: slot => slot ? `/pas/${slot}` : "/",
+    siteUrl: () => location.origin,
     galleryRoute: page => page ? `/galerie/${page}` : "/galerie",
   };
 })();

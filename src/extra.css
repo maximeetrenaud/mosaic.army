@@ -167,3 +167,15 @@
   #fullCanvas{height:min(80vh, calc((100vw - 40px) * 16 / 9));aspect-ratio:9/16;image-rendering:pixelated;background:#fff;border:2px solid var(--paper)}
   .fullBar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
   .fullBar .note{min-width:70px;text-align:center}
+
+  /* partage (image ou vidéo) */
+  .share{max-width:520px}
+  .shRow{display:flex;gap:16px;align-items:flex-start;margin:12px 0 6px}
+  #shCanvas{width:110px;aspect-ratio:9/16;image-rendering:pixelated;background:#fff;border:1px solid var(--line);flex:0 0 auto}
+  .shOpts{flex:1;display:flex;flex-direction:column;gap:10px;min-width:0}
+  .shChoices{display:flex;flex-wrap:wrap;gap:6px}
+  .shChoices button{border:1px solid var(--line);background:var(--ink2);padding:6px 10px;font-size:12px}
+  .shChoices button.on{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+  .shOpts .pay{font-size:13px;padding:12px 8px;white-space:normal}
+  .shOpts .note{margin:0}
+  @media (max-width:520px){ .shRow{flex-direction:column;align-items:center} .shOpts{width:100%} }

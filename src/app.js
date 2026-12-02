@@ -466,6 +466,7 @@
     const k=e.key.toLowerCase();
     if ((e.ctrlKey||e.metaKey) && k==="z"){ e.preventDefault(); e.shiftKey?redo():undo(); return; }
     if ((e.ctrlKey||e.metaKey) && k==="y"){ e.preventDefault(); redo(); return; }
+    if ($("shareModal").classList.contains("open")){ if (k==="escape") closeShare(); return; }
     if ($("pvFull").classList.contains("open")){ if (k==="escape") closeFullPv(); else if (k===" "){ e.preventDefault(); playFull(!fullTimer); } else if (k==="arrowleft") $("fullPrev").click(); else if (k==="arrowright") $("fullNext").click(); return; }
     if (document.querySelector(".modal.open")){ if (k==="escape"){ if (keepMode) $("kKeep").click(); closePay(); closeFiche(); } return; }
     if (lgPage){ if (k==="escape") closeLegal(); return; }
@@ -711,7 +712,7 @@
     renderFiche();
     $("fVideo").disabled = false;
     $("fNote").classList.add("hidden"); $("vidProg").classList.add("hidden");
-    $("fLoop").textContent = t("▶ voir le mouvement"); $("fFlag").textContent = t("⚑ signaler"); $("fVideo").textContent = t("vidéo pour Instagram");
+    $("fLoop").textContent = t("▶ voir le mouvement"); $("fFlag").textContent = t("⚑ signaler"); $("fVideo").textContent = t("⤴ partager (image ou vidéo)");
     $("ficheModal").classList.add("open");
     try { if (location.hash !== "#pas-"+slot) history.replaceState(null, "", B.routeFor ? B.routeFor(slot) : "#pas-"+slot); } catch(e){}
   }
@@ -743,7 +744,6 @@
     if (!ficheFlagArmed){ ficheFlagArmed = true; $("fFlag").textContent = t("⚑ confirmer le signalement"); setTimeout(()=>{ ficheFlagArmed=false; $("fFlag").textContent=t("⚑ signaler"); }, 3000); return; }
     ficheFlagArmed = false; $("fFlag").textContent = t("⚑ signaler"); report(f);
   };
-  $("fVideo").onclick = () => makeVideo(ficheSlot, null);
   function handleRoute(){
     const lg = location.hash.match(/^#(mentions-legales|cgv|confidentialite)$/) || location.pathname.match(/\/(mentions-legales|cgv|confidentialite)\/?$/);
     if (lg){ openLegal({ "mentions-legales": "mentions", cgv: "cgv", confidentialite: "privacy" }[lg[1]]); return; }
@@ -758,8 +758,8 @@
 
   /* ---------- VIDÉO VERTICALE 1080 × 1920 (stories Instagram) ---------- */
   // enregistre une suite d'images en vidéo verticale 1080 × 1920, avec un bandeau « MOSAIC ARMY » + une ligne de légende
-  async function recordVideo(seq, caption, onProgress){
-    const loops = Math.max(2, Math.ceil(40 / seq.length));
+  async function recordVideo(seq, caption, onProgress, loopsWanted){
+    const loops = loopsWanted || Math.max(2, Math.ceil(40 / seq.length));
     const W2 = 1080, H2 = 1920, cv = el("canvas",{width:W2,height:H2}), c = cv.getContext("2d");
     const small = el("canvas",{width:W,height:H}), sc = small.getContext("2d");
     try { await document.fonts.load("40px Silkscreen"); } catch(e){}
@@ -792,44 +792,103 @@
   const noVideo = () => typeof MediaRecorder === "undefined" && (toast(t("Ton navigateur ne sait pas créer de vidéo. Essaie avec Chrome, Safari ou Firefox récents.")), true);
   const webmNote = t2 => t2 === "webm" ? t("Vidéo au format WebM : pour Instagram, ouvre-la depuis ton téléphone ou convertis-la en MP4.") : "";
 
-  // vidéo d'un pas publié (depuis sa fiche), avec les 7 pas qui le précèdent
-  async function makeVideo(slot, mineOverride){
-    if (noVideo()) return;
-    const btn = $("fVideo"); btn.disabled = true; btn.textContent = t("création de la vidéo…");
-    const prog = $("vidProg"); prog.classList.remove("hidden"); prog.firstChild.style.width = "0";
-    try {
-      const from = Math.max(1, slot - 7), to = mineOverride ? slot - 1 : slot;
-      await ensureRange(from, to);
-      const f = frameAt(slot);
-      const seq = [];
-      for (let s = from; s <= to; s++) seq.push(slotImage(s));
-      if (mineOverride) mineOverride.forEach(p => seq.push(pxImage(p)));
-      const name = f ? (f.name || anon()) : ($("sig").value.trim() || anon());
-      const { blob, ext } = await recordVideo(seq, t("pas n°{s} · par {name}", { s: slot, name }), r => prog.firstChild.style.width = Math.round(100 * r) + "%");
-      await B.saveFile(blob, `mosaic-army-pas-${slot}.${ext}`, `Mosaic Army — pas n°${slot}`);
-      if (webmNote(ext)){ $("fNote").textContent = webmNote(ext); $("fNote").classList.remove("hidden"); }
-    } catch(e){
-      if (e && e.name !== "AbortError") toast(t("La vidéo n'a pas pu être créée : {e}", { e: e.message || e }));
-    } finally { btn.disabled = false; btn.textContent = t("vidéo pour Instagram"); prog.classList.add("hidden"); }
+  /* ---------- PARTAGER : une image ou une vidéo, de ta série ou de n'importe quel moment de la marche ---------- */
+  const W2 = 1080, H2 = 1920;
+  function bigFrame(img, caption){   // une image 1080 × 1920 avec le bandeau Mosaic Army
+    const cv = el("canvas",{width:W2,height:H2}), c = cv.getContext("2d"), small = el("canvas",{width:W,height:H});
+    small.getContext("2d").putImageData(img,0,0); c.imageSmoothingEnabled = false; c.drawImage(small, 0, 0, W2, H2);
+    c.fillStyle = "rgba(20,17,26,.88)"; c.fillRect(0, H2-190, W2, 190);
+    c.fillStyle = "#f4efe6"; c.font = "56px Silkscreen, monospace"; c.textBaseline = "middle"; c.fillText("MOSAIC ARMY", 60, H2-125);
+    c.fillStyle = "#ffc825"; c.font = "34px Silkscreen, monospace"; c.fillText(caption.slice(0, 40), 60, H2-62);
+    return cv;
   }
-
-  // vidéo de ta propre série, sans payer : le site sert aussi de bac à sable
-  let draftVideoBusy = false;
-  async function makeDraftVideo(btn){
-    if (draftVideoBusy || noVideo()) return;
-    const frames = myFrames(); if (frames.length < 2){ toast(t("Dessine au moins 2 pas pour créer une vidéo.")); return; }
-    draftVideoBusy = true; const label = btn.textContent; btn.disabled = true;
+  const siteUrl = () => B.siteUrl ? B.siteUrl() : location.origin;
+  let sh = null;   // { kind: "walk" | "mine", slot, choice, blob, name }
+  function shChoices(){
+    return sh.kind === "walk"
+      ? [["img", t("image")], ["10", t("vidéo 10 s")], ["20", t("vidéo 20 s")], ["30", t("vidéo 30 s")]]
+      : [["img", t("image")], ["vid", t("vidéo")]];
+  }
+  function openShare(kind, slot){
+    setPlaying(false); closeFullPv();
+    if (kind === "mine" && !myFrames().length){ toast(t("Dessine d'abord ton pas.")); return; }
+    sh = { kind, slot, choice: kind === "walk" ? "10" : (myFrames().length > 1 ? "vid" : "img"), blob: null };
+    $("shTitle").textContent = kind === "walk" ? t("Partager ce moment de la marche") : t("Partager ma série");
+    $("shSub").textContent = kind === "walk" ? t("À partir du pas n°{s}. Une image de ce pas, ou une vidéo de la marche telle qu'elle défile.", { s: nf(slot) })
+                                           : t("Ton dessin, même sans l'avoir publié : la marche est aussi un bac à sable.");
+    renderShare(); $("shareModal").classList.add("open");
+  }
+  function renderShare(){
+    const box = $("shChoices"); box.innerHTML = "";
+    for (const [k, label] of shChoices()){
+      const b = el("button",{textContent:label, className: k === sh.choice ? "on" : ""});
+      b.disabled = sh.kind === "mine" && k === "vid" && myFrames().length < 2;
+      b.onclick = () => { sh.choice = k; sh.blob = null; renderShare(); };
+      box.append(b);
+    }
+    const img = sh.kind === "walk" ? slotImage(sh.slot) : pxImage(!isEmpty(px) ? px : myFrames().slice(-1)[0]);
+    $("shCanvas").getContext("2d").putImageData(img, 0, 0);
+    $("shMake").textContent = sh.choice === "img" ? t("Créer l'image") : t("Créer la vidéo");
+    $("shMake").classList.toggle("hidden", !!sh.blob); $("shGo").classList.toggle("hidden", !sh.blob);
+    $("shGo").textContent = canShareFiles() ? t("Partager (Instagram, TikTok, Facebook…)") : t("Enregistrer le fichier");
+    $("shHint").textContent = sh.blob ? (canShareFiles() ? t("Choisis l'application dans la liste qui s'ouvre.") : t("Pour Instagram ou TikTok : envoie le fichier sur ton téléphone, puis publie-le depuis l'application. Facebook accepte aussi le lien du site."))
+                                      : (sh.choice === "img" ? t("Une image 1080 × 1920, au format story.") : t("Vertical 1080 × 1920, à 8 images par seconde. La création prend le temps de la vidéo."));
+  }
+  const canShareFiles = () => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File([""], "a.mp4", { type: "video/mp4" })] })); } catch(e){ return false; } };
+  async function makeShare(){
+    const btn = $("shMake"), prog = $("shProg");
+    btn.disabled = true; prog.classList.remove("hidden"); prog.firstChild.style.width = "0";
     try {
+      try { await document.fonts.load("40px Silkscreen"); } catch(e){}
       const name = $("sig").value.trim() || anon();
-      const { blob, ext } = await recordVideo(frames.map(pxImage), t("par {name} · mosaic.army", { name }), r => btn.textContent = t("vidéo… {p} %", { p: Math.round(100 * r) }));
-      await B.saveFile(blob, `mosaic-army-${(name || "animation").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.${ext}`, "Mosaic Army");
-      toast(webmNote(ext) || t("Ta vidéo est prête ! Partage-la où tu veux."), 5000);
-    } catch(e){
-      if (e && e.name !== "AbortError") toast(t("La vidéo n'a pas pu être créée : {e}", { e: e.message || e }));
-    } finally { draftVideoBusy = false; btn.disabled = false; btn.textContent = label; }
+      if (sh.kind === "walk"){
+        const s0 = sh.slot;
+        if (sh.choice === "img"){
+          await ensureRange(s0, s0);
+          const f = frameAt(s0), cap = f ? t("pas n°{s} · par {name}", { s: s0, name: f.name || anon() }) : t("pas n°{s} · mosaic.army", { s: s0 });
+          sh.blob = await new Promise(r => bigFrame(slotImage(s0), cap).toBlob(r, "image/png")); sh.name = `mosaic-army-pas-${s0}.png`;
+        } else {
+          const count = (+sh.choice) * FPS, slots = [];
+          for (let k = 0; k < count; k++) slots.push(((s0 - 1 + k) % maxSlot) + 1);
+          btn.textContent = t("Chargement des pas…");
+          const end = s0 + Math.min(count, maxSlot) - 1;
+          await ensureRange(s0, Math.min(end, maxSlot)); if (end > maxSlot) await ensureRange(1, end - maxSlot);
+          btn.textContent = t("Création de la vidéo…");
+          const last = slots[slots.length - 1];
+          const { blob, ext } = await recordVideo(slots.map(slotImage), t("pas {a} à {b} · mosaic.army", { a: nf(s0), b: nf(last) }), r => prog.firstChild.style.width = Math.round(100 * r) + "%", 1);
+          sh.blob = blob; sh.name = `mosaic-army-${s0}-${last}.${ext}`;
+        }
+      } else {
+        const frames = myFrames();
+        if (sh.choice === "img"){
+          sh.blob = await new Promise(r => bigFrame(pxImage(!isEmpty(px) ? px : frames.slice(-1)[0]), t("par {name} · mosaic.army", { name })).toBlob(r, "image/png"));
+          sh.name = "mosaic-army-mon-pas.png";
+        } else {
+          btn.textContent = t("Création de la vidéo…");
+          const { blob, ext } = await recordVideo(frames.map(pxImage), t("par {name} · mosaic.army", { name }), r => prog.firstChild.style.width = Math.round(100 * r) + "%");
+          sh.blob = blob; sh.name = `mosaic-army-ma-serie.${ext}`;
+        }
+      }
+    } catch(e){ toast(t("La vidéo n'a pas pu être créée : {e}", { e: e.message || e })); }
+    finally { btn.disabled = false; prog.classList.add("hidden"); if ($("shareModal").classList.contains("open")) renderShare(); }
   }
-  $("pvVideoBtn").onclick = e => makeDraftVideo(e.currentTarget);
-  $("fullVideo").onclick = e => { playFull(false); makeDraftVideo(e.currentTarget); };
+  async function sendShare(){
+    if (!sh || !sh.blob) return;
+    const text = t("Mosaic Army — une marche infinie dessinée pas à pas par des inconnus. Ajoute le tien : {u}", { u: siteUrl() });
+    try { await B.saveFile(sh.blob, sh.name, "Mosaic Army", text); }
+    catch(e){ if (e && e.name !== "AbortError") toast(e.message || String(e)); }
+    if (/webm$/.test(sh.name)) toast(webmNote("webm"), 6000);
+  }
+  function closeShare(){ $("shareModal").classList.remove("open"); sh = null; }
+  $("shMake").onclick = makeShare; $("shGo").onclick = sendShare; $("shClose").onclick = closeShare;
+  $("shareModal").addEventListener("click", e => { if (e.target.id === "shareModal") closeShare(); });
+  const shareLink = () => sh && sh.kind === "walk" ? B.permalink(sh.slot) : siteUrl();
+  $("shFb").onclick = () => window.open("https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(shareLink()), "_blank", "noopener,width=640,height=560");
+  $("shCopy").onclick = async () => { const u = shareLink(); try { await navigator.clipboard.writeText(u); toast(t("Lien copié : {u}", { u })); } catch(e){ $("shHint").textContent = u; } };
+  $("shareBtn").onclick = () => { if (maxSlot) openShare("walk", idx + 1); };
+  $("fVideo").onclick = () => { const s = ficheSlot; closeFiche(); openShare("walk", s); };
+  $("pvVideoBtn").onclick = () => openShare("mine");
+  $("fullVideo").onclick = () => openShare("mine");
 
   /* ---------- PAYS : qui fait marcher la marche ---------- */
   let countries = { countries: 0, top: [] };

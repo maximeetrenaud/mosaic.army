@@ -213,6 +213,7 @@
       await dl.save({ filename, data: blob });
     },
     permalink: slot => `${ARTIFACT_URL}#pas-${slot}`,
+    siteUrl: () => ARTIFACT_URL,
     routeFor: slot => slot ? `#pas-${slot}` : location.pathname + location.search,
     galleryRoute: page => page ? `#galerie-${page}` : "#galerie",
   };
