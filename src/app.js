@@ -225,7 +225,7 @@
       const left = Math.max(0, m.until - B.now()), mm = Math.floor(left/60000), ss = String(Math.floor(left/1000)%60).padStart(2,"0");
       const a = m.start, z = m.start + Math.max(m.n, batch.length + 1) - 1;
       box.className = "resv ok";
-      box.append(z > a ? t("Cases n°{a} à {z} réservées pour toi", { a, z }) : t("Case n°{a} réservée pour toi", { a }));
+      box.append(z > a ? t("Tes {n} places sont réservées dans la marche", { n: z - a + 1 }) : t("Ta place est réservée dans la marche"));
       box.append(el("span",{className:"px",textContent:`${mm}:${ss}`}));
       box.append(left > 6 * 60 * 1000 ? t("Ta place est gardée pendant le paiement.") : t("Elle reste à toi tant que tu dessines (pause de 5 min max)."));
     } else if (m.status === "queued"){
@@ -254,7 +254,7 @@
     const txt = $("kText"); txt.textContent = "";
     if (mode === "soon"){
       $("kTitle").textContent = t("Tu es toujours là ?");
-      txt.append(t(z > a ? "Tes cases n°{a} à {z} sont gardées encore " : "Ta case n°{a} est gardée encore ", { a, z }), el("b",{id:"kLeft",textContent:mmss}), t(". Tu continues ton dessin, ou tu libères la case pour quelqu'un d'autre ?"));
+      txt.append(z > a ? t("Tes {n} places sont gardées encore ", { n: z - a + 1 }) : t("Ta place est gardée encore "), el("b",{id:"kLeft",textContent:mmss}), t(". Tu continues ton dessin, ou tu libères la case pour quelqu'un d'autre ?"));
     } else if (mode === "expired"){
       $("kTitle").textContent = t("Ta case a expiré");
       txt.append(t("Tu n'as pas dessiné depuis un moment, ta case a été libérée. Ton dessin est gardé : si tu continues, une nouvelle case t'est réservée."));
@@ -624,7 +624,6 @@
     if (online){
       const r = await reserve(batch.length + 2, "user", true);
       if (r && (r.moved || r.extendFailed)) told = true;
-      if (r && r.moved) toast(t("La case suivante était déjà prise : ta série a été déplacée aux cases n°{a} et suivantes, avec les mêmes poses.", { a: r.start }), 6500);
       else if (r && r.extendFailed) toast(t("Pas de place à la suite pour l'instant : continue ta série, une place lui sera trouvée au moment de payer."), 6500);
       if (r && r.status === "queued"){ toast(t("Tu es dans la file d'attente : tu pourras continuer ta série dès qu'une place se libère."), 5000); }
     }
@@ -1236,7 +1235,7 @@
     if (m.status !== "reserved" || m.n < mine.length){ toast(m.extendFailed ? t("Les cases qui suivent la tienne ont été prises : retire un pas de ta série ou publie-la en plusieurs fois.") : t("Impossible de réserver ta case pour l'instant, réessaie.")); return; }
     const a = m.start, z = a + mine.length - 1;
     $("mTitle").textContent = mine.length > 1 ? t("Tes pas dans la marche") : t("Ton pas dans la marche");
-    $("mNum").textContent = mine.length > 1 ? t("Cases n°{a} à {z}", { a, z }) : t("Case n°{a}", { a });
+    $("mNum").textContent = mine.length > 1 ? t("Tes {n} pas", { n: mine.length }) : t("Ton pas");
     $("mPrice").textContent = euros(mine.length);
     $("mSigIn").value = sigName.trim();
     $("confirm").textContent = CONF.payment === "mock" ? t("Simuler le paiement") : t("Payer {p}", { p: euros(mine.length) });

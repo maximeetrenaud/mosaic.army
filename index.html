@@ -265,7 +265,8 @@
     .legend{max-width:calc(var(--edH) * 9 / 16);gap:4px 12px;font-size:11px}
     .side{display:block;height:calc(var(--edH) + 4px)}
     .sideA{width:max(190px, calc(var(--sw) * 5 + 8px));height:100%;gap:14px}
-    .pal{grid-template-columns:repeat(5,var(--sw));gap:2px}
+    .pal{grid-template-columns:repeat(5,1fr);grid-auto-rows:var(--sw);gap:2px}
+    .pal .sw{aspect-ratio:auto;height:100%}
     .sw{border-width:1px}
     .sideA .curcol{margin-top:6px}
     .sideA > div:last-child{margin-top:auto}
@@ -297,7 +298,7 @@
   .cgvBox a{color:var(--paper)}
   .belowEd h3{margin:0 0 8px;font-size:12px;color:var(--muted);font-weight:400;text-transform:uppercase;letter-spacing:.08em;font-family:inherit}
   /* écrans peu hauts (ordinateurs portables) : palette sur 7 colonnes pour tenir dans la hauteur du dessin */
-  @media (min-width:901px) and (max-height:820px){ .sideA{width:230px;gap:10px} .pal{grid-template-columns:repeat(13,1fr)} }
+  @media (min-width:901px) and (max-height:820px){ .sideA{width:230px;gap:10px} .pal{grid-template-columns:repeat(13,1fr);grid-auto-rows:auto} .pal .sw{aspect-ratio:1;height:auto} }
   .belowEd .pay{white-space:normal;line-height:1.35}
   .actBox{display:flex;flex-direction:column;gap:8px}
   .actBox .pay{white-space:nowrap;font-size:12px;padding:13px 4px;overflow:hidden;text-overflow:ellipsis}
@@ -754,7 +755,7 @@
     "pas {s} / {m} · par {name}": "step {s} / {m} · by {name}", "pas {s} / {m} · en attente d'un dessin": "step {s} / {m} · waiting for a drawing",
     "anonyme": "anonymous", "❚❚ pause": "❚❚ pause", "▶ lecture": "▶ play",
     "Connexion à la marche…": "Connecting to the walk…",
-    "Cases n°{a} à {z} réservées pour toi": "Squares #{a} to #{z} are reserved for you", "Case n°{a} réservée pour toi": "Square #{a} is reserved for you",
+    "Tes {n} places sont réservées dans la marche": "Your {n} spots in the walk are reserved", "Ta place est réservée dans la marche": "Your spot in the walk is reserved",
     "Ta place est gardée pendant le paiement.": "Your place is held during payment.",
     "Elle reste à toi tant que tu dessines (pause de 5 min max).": "It stays yours while you draw (5-minute break max).",
     "La marche est pleine pour l'instant :": "The walk is full right now:", "tu es le prochain": "you're next", "tu es {n}e": "you're #{n}",
@@ -802,7 +803,7 @@
     "@cgv.ok": "I accept the <a href=\"/cgv\" data-legal=\"cgv\">terms of sale</a> and ask for my step and my NFT to be delivered right away: I therefore waive my right of withdrawal.",
     "@m.p": "Preview: your steps in motion.",
     "Tu es toujours là ?": "Still there?", "Ta case a expiré": "Your square has expired", "Tu reprends ton dessin ?": "Pick up your drawing?",
-    "Tes cases n°{a} à {z} sont gardées encore ": "Your squares #{a} to #{z} are held for another ", "Ta case n°{a} est gardée encore ": "Your square #{a} is held for another ",
+    "Tes {n} places sont gardées encore ": "Your {n} spots are held for another ", "Ta place est gardée encore ": "Your spot is held for another ",
     ". Tu continues ton dessin, ou tu libères la case pour quelqu'un d'autre ?": ". Will you keep drawing, or free the square for someone else?",
     "Tu n'as pas dessiné depuis un moment, ta case a été libérée. Ton dessin est gardé : si tu continues, une nouvelle case t'est réservée.": "You haven't drawn for a while, so your square was freed. Your drawing is kept: if you carry on, a new square is reserved for you.",
     "Tu as une série de {n} pas en cours.": "You have a series of {n} steps in progress.", "Tu as un dessin en cours.": "You have a drawing in progress.",
@@ -819,7 +820,6 @@
     "par {name}": "by {name}", "vidéo… {p} %": "video… {p}%",
     "Ta vidéo est prête ! Partage-la où tu veux.": "Your video is ready! Share it wherever you like.",
     "@pv.video": "⬇ download the video",
-    "La case suivante était déjà prise : ta série a été déplacée aux cases n°{a} et suivantes, avec les mêmes poses.": "The next square was already taken: your series has been moved to squares #{a} onwards, with the same poses.",
     "Pas de place à la suite pour l'instant : continue ta série, une place lui sera trouvée au moment de payer.": "No room right after yours for now: keep drawing your series, a place will be found for it at payment.",
     "image": "image", "vidéo": "video", "vidéo 10 s": "10 s video", "vidéo 20 s": "20 s video", "vidéo 30 s": "30 s video",
     "Partager ce moment de la marche": "Share this moment of the walk", "Partager ma série": "Share my series",
@@ -877,7 +877,7 @@
     "Les cases qui suivent la tienne ont été prises : retire un pas de ta série ou publie-la en plusieurs fois.": "The squares after yours have been taken: remove a step from your series or publish it in several goes.",
     "Impossible de réserver ta case pour l'instant, réessaie.": "Couldn't reserve your square right now, please try again.",
     "Tes pas dans la marche": "Your steps in the walk", "Ton pas dans la marche": "Your step in the walk",
-    "Cases n°{a} à {z}": "Squares #{a} to #{z}", "Case n°{a}": "Square #{a}",
+    "Tes {n} pas": "Your {n} steps", "Ton pas": "Your step",
     "Simuler le paiement": "Simulate payment", "Payer {p}": "Pay {p}", "Un instant…": "One moment…",
     "Ton dernier pas reprend-il la pose {p}/8 (en bleu) ?": "Does your last step return to pose {p}/8 (in blue)?",
     "Merci ! Tes {n} pas sont dans la marche.": "Thank you! Your {n} steps are in the walk.", "Merci ! Ton pas est dans la marche.": "Thank you! Your step is in the walk.",
@@ -1392,7 +1392,7 @@
       const left = Math.max(0, m.until - B.now()), mm = Math.floor(left/60000), ss = String(Math.floor(left/1000)%60).padStart(2,"0");
       const a = m.start, z = m.start + Math.max(m.n, batch.length + 1) - 1;
       box.className = "resv ok";
-      box.append(z > a ? t("Cases n°{a} à {z} réservées pour toi", { a, z }) : t("Case n°{a} réservée pour toi", { a }));
+      box.append(z > a ? t("Tes {n} places sont réservées dans la marche", { n: z - a + 1 }) : t("Ta place est réservée dans la marche"));
       box.append(el("span",{className:"px",textContent:`${mm}:${ss}`}));
       box.append(left > 6 * 60 * 1000 ? t("Ta place est gardée pendant le paiement.") : t("Elle reste à toi tant que tu dessines (pause de 5 min max)."));
     } else if (m.status === "queued"){
@@ -1421,7 +1421,7 @@
     const txt = $("kText"); txt.textContent = "";
     if (mode === "soon"){
       $("kTitle").textContent = t("Tu es toujours là ?");
-      txt.append(t(z > a ? "Tes cases n°{a} à {z} sont gardées encore " : "Ta case n°{a} est gardée encore ", { a, z }), el("b",{id:"kLeft",textContent:mmss}), t(". Tu continues ton dessin, ou tu libères la case pour quelqu'un d'autre ?"));
+      txt.append(z > a ? t("Tes {n} places sont gardées encore ", { n: z - a + 1 }) : t("Ta place est gardée encore "), el("b",{id:"kLeft",textContent:mmss}), t(". Tu continues ton dessin, ou tu libères la case pour quelqu'un d'autre ?"));
     } else if (mode === "expired"){
       $("kTitle").textContent = t("Ta case a expiré");
       txt.append(t("Tu n'as pas dessiné depuis un moment, ta case a été libérée. Ton dessin est gardé : si tu continues, une nouvelle case t'est réservée."));
@@ -1791,7 +1791,6 @@
     if (online){
       const r = await reserve(batch.length + 2, "user", true);
       if (r && (r.moved || r.extendFailed)) told = true;
-      if (r && r.moved) toast(t("La case suivante était déjà prise : ta série a été déplacée aux cases n°{a} et suivantes, avec les mêmes poses.", { a: r.start }), 6500);
       else if (r && r.extendFailed) toast(t("Pas de place à la suite pour l'instant : continue ta série, une place lui sera trouvée au moment de payer."), 6500);
       if (r && r.status === "queued"){ toast(t("Tu es dans la file d'attente : tu pourras continuer ta série dès qu'une place se libère."), 5000); }
     }
@@ -2403,7 +2402,7 @@
     if (m.status !== "reserved" || m.n < mine.length){ toast(m.extendFailed ? t("Les cases qui suivent la tienne ont été prises : retire un pas de ta série ou publie-la en plusieurs fois.") : t("Impossible de réserver ta case pour l'instant, réessaie.")); return; }
     const a = m.start, z = a + mine.length - 1;
     $("mTitle").textContent = mine.length > 1 ? t("Tes pas dans la marche") : t("Ton pas dans la marche");
-    $("mNum").textContent = mine.length > 1 ? t("Cases n°{a} à {z}", { a, z }) : t("Case n°{a}", { a });
+    $("mNum").textContent = mine.length > 1 ? t("Tes {n} pas", { n: mine.length }) : t("Ton pas");
     $("mPrice").textContent = euros(mine.length);
     $("mSigIn").value = sigName.trim();
     $("confirm").textContent = CONF.payment === "mock" ? t("Simuler le paiement") : t("Payer {p}", { p: euros(mine.length) });

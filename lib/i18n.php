@@ -31,8 +31,8 @@ function tr(string $fr, array $p = []): string {
         "Vérification anti-robots échouée, réessaie." => "Anti-bot check failed, please try again.",
         "Tu es dans la file d'attente : tu pourras publier dès qu'une case se libère." => "You're in the queue: you can publish as soon as a square frees up.",
         "Les cases qui suivent la tienne ont été prises : retire un pas de ta série ou publie-la en plusieurs fois." => "The squares after yours have been taken: remove a step from your series or publish it in several goes.",
-        "mosaic.army — pas n°{s}" => "mosaic.army — step #{s}",
-        "mosaic.army — pas n°{a} à {z}" => "mosaic.army — steps #{a} to #{z}",
+        "mosaic.army — ton pas dans la marche" => "mosaic.army — your step in the walk",
+        "mosaic.army — pas suivant de ta série" => "mosaic.army — next step of your series",
         "Accepte les conditions générales de vente pour continuer." => "Please accept the terms of sale to continue.",
         "Signe ton pas avec ton nom ou un pseudo : il apparaîtra dans la marche." => "Sign your step with your name or a nickname: it will appear in the walk.",
     ];

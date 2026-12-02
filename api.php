@@ -218,8 +218,8 @@ try {
                 'mode' => 'payment',
                 // un seul paiement pour toute la série : le premier pas, puis les pas suivants à prix réduit
                 'line_items' => array_values(array_filter([
-                    ['quantity' => 1, 'price_data' => ['currency' => 'eur', 'unit_amount' => price_cents(), 'product_data' => ['name' => tr('mosaic.army — pas n°{s}', ['s' => $slot])]]],
-                    count($frames) > 1 && price_next_cents() > 0 ? ['quantity' => count($frames) - 1, 'price_data' => ['currency' => 'eur', 'unit_amount' => price_next_cents(), 'product_data' => ['name' => count($frames) > 2 ? tr('mosaic.army — pas n°{a} à {z}', ['a' => $slot + 1, 'z' => $last]) : tr('mosaic.army — pas n°{s}', ['s' => $last])]]] : null,
+                    ['quantity' => 1, 'price_data' => ['currency' => 'eur', 'unit_amount' => price_cents(), 'product_data' => ['name' => tr('mosaic.army — ton pas dans la marche')]]],
+                    count($frames) > 1 && price_next_cents() > 0 ? ['quantity' => count($frames) - 1, 'price_data' => ['currency' => 'eur', 'unit_amount' => price_next_cents(), 'product_data' => ['name' => tr('mosaic.army — pas suivant de ta série')]]] : null,
                 ])),
                 'success_url' => "$base/?paid=$id", 'cancel_url' => "$base/?annule=1#dessiner",
                 'customer_email' => $email ?: null, 'client_reference_id' => $id, 'metadata' => ['submissionId' => $id],
