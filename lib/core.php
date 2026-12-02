@@ -236,9 +236,27 @@ function run_nft(int $max = 12): int {
 }
 
 /* ---------- ménage ---------- */
+/** Filet de sécurité : demande directement à Stripe si des paiements en attente ont abouti (au cas où le webhook n'arrive pas). */
+function reconcile_stripe(int $max = 10, ?string $only = null): int {
+    if (payment_mode() !== 'stripe') return 0;
+    $rows = $only !== null
+        ? q("SELECT id, stripe_session, client_id FROM ma_submissions WHERE id = ? AND status = 'awaiting_payment' AND stripe_session IS NOT NULL AND stripe_session <> ''", [$only])->fetchAll()
+        : q("SELECT id, stripe_session, client_id FROM ma_submissions WHERE status = 'awaiting_payment' AND stripe_session IS NOT NULL AND stripe_session <> '' AND created_at > ? ORDER BY created_at LIMIT " . (int) $max, [now_ms() - 48 * 3600 * 1000])->fetchAll();
+    $done = 0;
+    foreach ($rows as $r) {
+        try {
+            $s = stripe_session($r['stripe_session']);
+            if (($s['payment_status'] ?? '') === 'paid' || ($s['payment_status'] ?? '') === 'no_payment_required') { if (finalize($r['id'], 'stripe-check')) $done++; }
+            elseif (($s['status'] ?? '') === 'expired') { q("UPDATE ma_submissions SET status = 'expired', frames = NULL, email = NULL WHERE id = ? AND status = 'awaiting_payment'", [$r['id']]); release($r['client_id']); }
+        } catch (Throwable $e) { log_line('Vérification Stripe ' . $r['id'] . ' : ' . $e->getMessage()); }
+    }
+    return $done;
+}
 function cleanup(): void {
     $now = now_ms();
-    q("UPDATE ma_submissions SET status = 'expired', frames = NULL, email = NULL WHERE status = 'awaiting_payment' AND created_at < ?", [$now - 2 * 3600 * 1000]);
+    // sans paiement Stripe ouvert : abandon après 2 h ; avec une session Stripe : on attend 48 h, le temps que reconcile_stripe vérifie
+    q("UPDATE ma_submissions SET status = 'expired', frames = NULL, email = NULL WHERE status = 'awaiting_payment' AND created_at < ? AND (stripe_session IS NULL OR stripe_session = '')", [$now - 2 * 3600 * 1000]);
+    q("UPDATE ma_submissions SET status = 'expired', frames = NULL, email = NULL WHERE status = 'awaiting_payment' AND created_at < ?", [$now - 48 * 3600 * 1000]);
     q('DELETE FROM ma_resv WHERE until_ms <= ?', [$now - 60000]);
     q('DELETE FROM ma_limits WHERE reset_ms < ?', [$now]);
 }

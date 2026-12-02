@@ -178,6 +178,7 @@
     reserve,
     async release(){ if (db && uid){ try { await db.doc("resv/" + uid).delete(); resvDocs.delete(uid); emitState(); } catch(e){} } },
     async publish({ frames, name }){
+      if (!(name || "").trim()) throw err("Signe ton pas avec ton nom ou un pseudo : il apparaîtra dans la marche.");
       const m = myState();
       if (m.status !== "reserved" || m.n < frames.length) throw err("Ta case n'est plus réservée : reprends ton dessin pour en obtenir une nouvelle.");
       const live = liveSlots();

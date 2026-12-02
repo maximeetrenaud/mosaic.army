@@ -60,6 +60,7 @@
   <div class="err" id="err" role="alert"></div>
 
   <div id="panel" hidden>
+    <div class="nftAlert" id="whAlert" hidden><div id="whAlertTxt"></div></div>
     <div class="nftAlert" id="nftAlert" hidden>
       <div><b id="nftAlertN"></b> <span id="nftAlertTxt"></span></div>
       <div class="small" id="nftAlertErr"></div>
@@ -123,6 +124,11 @@
       .forEach(([k,v]) => { const d=document.createElement("div"); d.className="stat"; d.append(Object.assign(document.createElement("b"),{textContent:v}), k); $("stats").append(d); });
     $("cfg").textContent = `Paiement : ${data.config.payment} · NFT : ${data.config.nft} · adresse publique : ${data.config.publicUrl} · ${data.config.window} personnes à la fois · masqué après ${data.config.reportHide} signalements`;
     $("resetBox").hidden = !data.config.resetAllowed;
+    const wh = data.stats.webhook;
+    $("whAlert").hidden = !(data.config.payment === "stripe" && (!wh || !wh.ok));
+    $("whAlertTxt").textContent = !wh
+      ? "Stripe n'a encore jamais prévenu le site d'un paiement (webhook). Si tu as déjà payé, le site vérifie directement auprès de Stripe en ouvrant cette page — mais vérifie l'adresse et le secret du webhook dans Stripe (Workbench → Webhooks)."
+      : `Le dernier message de Stripe a été refusé (${new Date(wh.at).toLocaleString("fr-FR")}) : ${wh.error}. Vérifie le secret whsec_… dans config.php : il doit correspondre à la destination du webhook (mode test ou réel).`;
     const st = data.stats.nftStuck || 0;
     $("nftAlert").hidden = !st;
     if (st){

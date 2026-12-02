@@ -3,8 +3,19 @@
 declare(strict_types=1);
 
 function stripe_checkout(array $params): array {
-    [$code, $body] = http_post('https://api.stripe.com/v1/checkout/sessions', http_build_query($params),
+    [$code, $body] = http_post((cfg('stripe.base_url') ?: 'https://api.stripe.com') . '/v1/checkout/sessions', http_build_query($params),
         ['Authorization: Bearer ' . cfg('stripe.secret_key'), 'Content-Type: application/x-www-form-urlencoded']);
+    if ($code < 200 || $code >= 300) throw new RuntimeException('Stripe ' . $code . ' : ' . ($body['error']['message'] ?? 'erreur inconnue'));
+    return $body;
+}
+
+/** Lit une session de paiement chez Stripe (pour vérifier un paiement sans attendre le webhook). */
+function stripe_session(string $id): array {
+    $ch = curl_init((cfg('stripe.base_url') ?: 'https://api.stripe.com') . '/v1/checkout/sessions/' . rawurlencode($id));
+    curl_setopt_array($ch, [CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . cfg('stripe.secret_key')], CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_CONNECTTIMEOUT => 6]);
+    $out = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE); $err = curl_error($ch); curl_close($ch);
+    if ($out === false) throw new RuntimeException('Stripe injoignable : ' . $err);
+    $body = json_decode((string) $out, true) ?? [];
     if ($code < 200 || $code >= 300) throw new RuntimeException('Stripe ' . $code . ' : ' . ($body['error']['message'] ?? 'erreur inconnue'));
     return $body;
 }

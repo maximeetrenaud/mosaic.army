@@ -34,6 +34,7 @@ function tr(string $fr, array $p = []): string {
         "mosaic.army — un pas de la marche" => "mosaic.army — one step of the walk",
         "mosaic.army — pas suivant de la série" => "mosaic.army — next step of the series",
         "Accepte les conditions générales de vente pour continuer." => "Please accept the terms of sale to continue.",
+        "Signe ton pas avec ton nom ou un pseudo : il apparaîtra dans la marche." => "Sign your step with your name or a nickname: it will appear in the walk.",
     ];
     $s = lang() === 'en' && isset($EN[$fr]) ? $EN[$fr] : $fr;
     foreach ($p as $k => $v) $s = str_replace('{' . $k . '}', (string) $v, $s);

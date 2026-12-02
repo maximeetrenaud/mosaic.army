@@ -1211,7 +1211,7 @@
     $("mTitle").textContent = mine.length > 1 ? t("Tes pas dans la marche") : t("Ton pas dans la marche");
     $("mNum").textContent = mine.length > 1 ? t("Cases n°{a} à {z}", { a, z }) : t("Case n°{a}", { a });
     $("mPrice").textContent = euros(mine.length);
-    $("mSig").textContent = $("sig").value.trim() || anon();
+    $("mSigIn").value = $("sig").value.trim();
     $("confirm").textContent = CONF.payment === "mock" ? t("Simuler le paiement") : t("Payer {p}", { p: euros(mine.length) });
     const seq = mine.map(pxImage); let k=0;   // seulement tes pas : ceux des autres peuvent encore changer
     clearInterval(prevTimer); pctx.putImageData(seq[0],0,0);
@@ -1225,7 +1225,7 @@
       $("lastLbl").textContent = t("Ton dernier pas reprend-il la pose {p}/8 (en bleu) ?", { p: poseOf(z)+1 });
     }
     showErr("");
-    $("modal").classList.add("open"); (CONF.nft ? $("email") : $("confirm")).focus();
+    $("modal").classList.add("open"); (!$("mSigIn").value.trim() ? $("mSigIn") : CONF.nft ? $("email") : $("confirm")).focus();
     const ts = await loadTurnstile();
     if (ts && tsWidget === null) tsWidget = ts.render("#ts", { sitekey: CONF.turnstileSiteKey, theme: "dark", callback: t => { tsToken = t; }, "expired-callback": () => { tsToken = ""; } });
   };
@@ -1245,6 +1245,8 @@
   }
   $("confirm").onclick = async () => {
     const em = $("email").value.trim();
+    const sigName = $("mSigIn").value.trim();
+    if (!sigName){ showErr(t("Signe ton pas avec ton nom ou un pseudo : il apparaîtra dans la marche.")); $("mSigIn").focus(); return; }
     if (CONF.nft && !em){ showErr(t("Indique ton e-mail pour recevoir ton NFT.")); $("email").focus(); return; }
     if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ showErr(t("Cet e-mail ne semble pas valide.")); $("email").focus(); return; }
     if (!$("cgvOk").checked){ showErr(t("Coche la case des conditions de vente pour continuer.")); $("cgvOk").focus(); return; }
@@ -1253,7 +1255,7 @@
     const btn=$("confirm"), label = btn.textContent; btn.disabled=true; btn.textContent=t("Un instant…");
     const mine = myFrames(), slot = me().start;
     try {
-      const r = await B.publish({ frames: mine.map(enc), name: $("sig").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot, cgv: $("cgvOk").checked });
+      const r = await B.publish({ frames: mine.map(enc), name: $("mSigIn").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot, cgv: $("cgvOk").checked });
       if (r.url){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot })); window.location.href = r.url; return; }
       closePay(); state.me = { status: "none" }; renderResv();
       onPublished(mine.length, r.slot || slot, mine);
@@ -1264,6 +1266,8 @@
   };
   $("email").addEventListener("input", () => showErr(""));
   $("cgvOk").addEventListener("change", () => showErr(""));
+  // la signature saisie dans la fenêtre de paiement et celle du panneau restent identiques
+  $("mSigIn").addEventListener("input", () => { showErr(""); $("sig").value = $("mSigIn").value; store.set("mosaic-sig", $("sig").value); });
 
   async function handleReturn(){
     const q = new URLSearchParams(location.search);

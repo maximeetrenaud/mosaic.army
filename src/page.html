@@ -135,7 +135,7 @@
         <div class="resv" id="resv"></div>
         <div class="field">
           <h3 data-i18n="h.sig">Signature</h3>
-          <input id="sig" maxlength="24" placeholder="ton nom ou pseudo" data-i18n-ph="sig.ph">
+          <input id="sig" maxlength="24" placeholder="ton nom ou pseudo (obligatoire pour publier)" data-i18n-ph="sig.ph">
         </div>
         <p class="note" id="payNote" style="margin:0" data-i18n="pay.n">Tes pas prennent la place réservée dans la boucle, après le paiement.</p>
     </div>
@@ -267,8 +267,10 @@
       <canvas id="prev" width="54" height="96"></canvas>
       <div id="lastWrap" class="hidden"><canvas id="lastCheck" width="54" height="96"></canvas><div class="lastLbl" id="lastLbl"></div></div>
     </div>
-    <div class="price"><span><span id="mNum">Frame n°1</span> · <span data-i18n="m.signed">signée</span> <b id="mSig">anonyme</b></span><span class="px" id="mPrice">2 €</span></div>
-    <div class="field" id="emailField"><input id="email" type="email" placeholder="ton e-mail, pour recevoir ton NFT" data-i18n-ph="email.ph" autocomplete="email" aria-describedby="emailNote">
+    <div class="price"><span id="mNum">Frame n°1</span><span class="px" id="mPrice">2 €</span></div>
+    <div class="field"><input id="mSigIn" maxlength="24" placeholder="ta signature : nom ou pseudo (obligatoire)" data-i18n-ph="msig.ph" autocomplete="nickname" aria-label="Ta signature, obligatoire">
+      <p class="note" style="margin:6px 0 0" data-i18n="msig.n">Elle apparaît avec ton pas, dans les crédits et sur ton NFT.</p></div>
+    <div class="field" id="emailField" style="margin-top:10px"><input id="email" type="email" placeholder="ton e-mail, pour recevoir ton NFT" data-i18n-ph="email.ph" autocomplete="email" aria-describedby="emailNote">
       <p class="note" id="emailNote" style="margin:6px 0 0" data-i18n="email.n">Ton NFT est envoyé à cette adresse (via Crossmint). Elle ne sert qu'à ça et n'est jamais affichée.</p></div>
     <label class="cgvBox"><input type="checkbox" id="cgvOk"> <span data-i18n="cgv.ok">J'accepte les <a href="/cgv" data-legal="cgv">conditions générales de vente</a> et je demande que mon pas et mon NFT me soient fournis tout de suite : je renonce donc à mon droit de rétractation.</span></label>
     <div id="ts" style="margin-top:12px"></div>

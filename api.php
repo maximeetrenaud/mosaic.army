@@ -191,6 +191,7 @@ try {
         $b = body_json(); $cid = $b['clientId'] ?? null;
         if (!is_client_id($cid)) send(400, ['error' => 'Identifiant invalide']);
         if (empty($b['cgv'])) send(400, ['error' => 'Accepte les conditions générales de vente pour continuer.']);
+        if (clean_name($b['name'] ?? '') === '') send(400, ['error' => 'Signe ton pas avec ton nom ou un pseudo : il apparaîtra dans la marche.']);
         $list = $b['frames'] ?? null;
         if (!is_array($list) || !$list || count($list) > max_series()) send(400, ['error' => tr('Entre 1 et {n} pas par envoi.', ['n' => max_series()])]);
         $frames = [];
@@ -236,7 +237,8 @@ try {
         if (payment_mode() !== 'stripe') send(404, ['error' => 'Stripe non configuré']);
         $raw = (string) file_get_contents('php://input', false, null, 0, 1_000_000);
         try { $ev = stripe_verify($raw, $_SERVER['HTTP_STRIPE_SIGNATURE'] ?? null, (string) cfg('stripe.webhook_secret')); }
-        catch (Throwable $e) { log_line('Webhook refusé : ' . $e->getMessage()); send(400, ['error' => $e->getMessage()]); }
+        catch (Throwable $e) { log_line('Webhook refusé : ' . $e->getMessage()); @file_put_contents(data_dir() . '/webhook-status.json', json_encode(['ok' => false, 'at' => now_ms(), 'error' => $e->getMessage()])); send(400, ['error' => $e->getMessage()]); }
+        @file_put_contents(data_dir() . '/webhook-status.json', json_encode(['ok' => true, 'at' => now_ms()]));
         $obj = $ev['data']['object'] ?? []; $type = $ev['type'] ?? '';
         $subId = (string) ($obj['metadata']['submissionId'] ?? $obj['client_reference_id'] ?? '');
         if (($type === 'checkout.session.completed' && ($obj['payment_status'] ?? '') === 'paid') || $type === 'checkout.session.async_payment_succeeded') {
@@ -254,6 +256,11 @@ try {
     if (preg_match('#^submission/([a-f0-9]{24})$#', $r, $m) && method('GET')) {
         $row = q('SELECT status, slot FROM ma_submissions WHERE id = ?', [$m[1]])->fetch();
         if (!$row) send(404, ['error' => 'Introuvable']);
+        // au retour de Stripe : si le webhook n'est pas encore passé, on demande directement à Stripe
+        if ($row['status'] === 'awaiting_payment' && !limited('subcheck:' . $m[1], 30, 600000)) {
+            reconcile_stripe(1, $m[1]);
+            $row = q('SELECT status, slot FROM ma_submissions WHERE id = ?', [$m[1]])->fetch();
+        }
         send(200, ['status' => $row['status'] === 'paid_orphan' ? 'paid' : $row['status'], 'slot' => (int) $row['slot']]);
     }
 
@@ -297,10 +304,12 @@ try {
         // NFT qui n'arrivent pas à partir (ex. plus de crédits Crossmint) : toujours à jour, pas mis en cache
         $nftStuck = (int) q("SELECT COUNT(*) FROM ma_frames WHERE status <> 'removed' AND nft_status IN ('retry','failed')")->fetchColumn();
         $nftErr = $nftStuck ? (string) (q("SELECT nft_error FROM ma_frames WHERE status <> 'removed' AND nft_status IN ('retry','failed') ORDER BY seq DESC LIMIT 1")->fetchColumn() ?: '') : '';
+        $wh = @json_decode((string) @file_get_contents(data_dir() . '/webhook-status.json'), true) ?: null;
+        $stats['webhook'] = $wh; $stats['awaitingNow'] = (int) q("SELECT COUNT(*) FROM ma_submissions WHERE status = 'awaiting_payment'")->fetchColumn();
         $stats['nftStuck'] = $nftStuck; $stats['nftFailed'] = $nftStuck ? (int) q("SELECT COUNT(*) FROM ma_frames WHERE status <> 'removed' AND nft_status = 'failed'")->fetchColumn() : 0; $stats['nftError'] = $nftErr;
-        send(200, ['frames' => $frames, 'page' => $page, 'more' => $more, 'stats' => $stats,
+        send_then(200, ['frames' => $frames, 'page' => $page, 'more' => $more, 'stats' => $stats,
             'config' => ['payment' => payment_mode(), 'nft' => nft_on() ? (cfg('crossmint.env', 'staging') . ' · ' . (cfg('crossmint.chain') ?: (cfg('crossmint.env') === 'production' ? 'polygon' : 'polygon-amoy'))) : 'désactivé',
-                'publicUrl' => public_url() ?: '(non défini)', 'window' => window_size(), 'reportHide' => report_hide(), 'resetAllowed' => reset_allowed()]]);
+                'publicUrl' => public_url() ?: '(non défini)', 'window' => window_size(), 'reportHide' => report_hide(), 'resetAllowed' => reset_allowed()]], fn() => reconcile_stripe(10));
     }
     // remise à zéro de la marche (phase de test uniquement : refusée dès que Stripe ou Crossmint sont en réel)
     if ($r === 'admin/reset' && method('POST')) {

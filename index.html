@@ -466,7 +466,7 @@
         <div class="resv" id="resv"></div>
         <div class="field">
           <h3 data-i18n="h.sig">Signature</h3>
-          <input id="sig" maxlength="24" placeholder="ton nom ou pseudo" data-i18n-ph="sig.ph">
+          <input id="sig" maxlength="24" placeholder="ton nom ou pseudo (obligatoire pour publier)" data-i18n-ph="sig.ph">
         </div>
         <p class="note" id="payNote" style="margin:0" data-i18n="pay.n">Tes pas prennent la place réservée dans la boucle, après le paiement.</p>
     </div>
@@ -598,8 +598,10 @@
       <canvas id="prev" width="54" height="96"></canvas>
       <div id="lastWrap" class="hidden"><canvas id="lastCheck" width="54" height="96"></canvas><div class="lastLbl" id="lastLbl"></div></div>
     </div>
-    <div class="price"><span><span id="mNum">Frame n°1</span> · <span data-i18n="m.signed">signée</span> <b id="mSig">anonyme</b></span><span class="px" id="mPrice">2 €</span></div>
-    <div class="field" id="emailField"><input id="email" type="email" placeholder="ton e-mail, pour recevoir ton NFT" data-i18n-ph="email.ph" autocomplete="email" aria-describedby="emailNote">
+    <div class="price"><span id="mNum">Frame n°1</span><span class="px" id="mPrice">2 €</span></div>
+    <div class="field"><input id="mSigIn" maxlength="24" placeholder="ta signature : nom ou pseudo (obligatoire)" data-i18n-ph="msig.ph" autocomplete="nickname" aria-label="Ta signature, obligatoire">
+      <p class="note" style="margin:6px 0 0" data-i18n="msig.n">Elle apparaît avec ton pas, dans les crédits et sur ton NFT.</p></div>
+    <div class="field" id="emailField" style="margin-top:10px"><input id="email" type="email" placeholder="ton e-mail, pour recevoir ton NFT" data-i18n-ph="email.ph" autocomplete="email" aria-describedby="emailNote">
       <p class="note" id="emailNote" style="margin:6px 0 0" data-i18n="email.n">Ton NFT est envoyé à cette adresse (via Crossmint). Elle ne sert qu'à ça et n'est jamais affichée.</p></div>
     <label class="cgvBox"><input type="checkbox" id="cgvOk"> <span data-i18n="cgv.ok">J'accepte les <a href="/cgv" data-legal="cgv">conditions générales de vente</a> et je demande que mon pas et mon NFT me soient fournis tout de suite : je renonce donc à mon droit de rétractation.</span></label>
     <div id="ts" style="margin-top:12px"></div>
@@ -827,6 +829,11 @@
     "⤴ partager (image ou vidéo)": "⤴ share (image or video)",
     "@share.short": "share", "@pv.share": "⤴ share my series",
     "title:Partager ce moment de la marche": "Share this moment of the walk",
+    "Signe ton pas avec ton nom ou un pseudo : il apparaîtra dans la marche.": "Sign your step with your name or a nickname: it will appear in the walk.",
+    "ph:ta signature : nom ou pseudo (obligatoire)": "your signature: name or nickname (required)",
+    "ph:ton nom ou pseudo (obligatoire pour publier)": "your name or nickname (required to publish)",
+    "@msig.n": "It appears with your step, in the credits and on your NFT.",
+    "title:Ta signature, obligatoire": "Your signature, required",
     "n°{a}": "#{a}", "n°{a}–{z}": "#{a}–{z}", "Aucun résultat.": "No results.",
     "pas {s} / {m} · chargement…": "step {s} / {m} · loading…", "Chargement…": "Loading…",
     "La mosaïque apparaîtra avec les premiers pas.": "The mosaic will appear with the first steps.",
@@ -2356,7 +2363,7 @@
     $("mTitle").textContent = mine.length > 1 ? t("Tes pas dans la marche") : t("Ton pas dans la marche");
     $("mNum").textContent = mine.length > 1 ? t("Cases n°{a} à {z}", { a, z }) : t("Case n°{a}", { a });
     $("mPrice").textContent = euros(mine.length);
-    $("mSig").textContent = $("sig").value.trim() || anon();
+    $("mSigIn").value = $("sig").value.trim();
     $("confirm").textContent = CONF.payment === "mock" ? t("Simuler le paiement") : t("Payer {p}", { p: euros(mine.length) });
     const seq = mine.map(pxImage); let k=0;   // seulement tes pas : ceux des autres peuvent encore changer
     clearInterval(prevTimer); pctx.putImageData(seq[0],0,0);
@@ -2370,7 +2377,7 @@
       $("lastLbl").textContent = t("Ton dernier pas reprend-il la pose {p}/8 (en bleu) ?", { p: poseOf(z)+1 });
     }
     showErr("");
-    $("modal").classList.add("open"); (CONF.nft ? $("email") : $("confirm")).focus();
+    $("modal").classList.add("open"); (!$("mSigIn").value.trim() ? $("mSigIn") : CONF.nft ? $("email") : $("confirm")).focus();
     const ts = await loadTurnstile();
     if (ts && tsWidget === null) tsWidget = ts.render("#ts", { sitekey: CONF.turnstileSiteKey, theme: "dark", callback: t => { tsToken = t; }, "expired-callback": () => { tsToken = ""; } });
   };
@@ -2390,6 +2397,8 @@
   }
   $("confirm").onclick = async () => {
     const em = $("email").value.trim();
+    const sigName = $("mSigIn").value.trim();
+    if (!sigName){ showErr(t("Signe ton pas avec ton nom ou un pseudo : il apparaîtra dans la marche.")); $("mSigIn").focus(); return; }
     if (CONF.nft && !em){ showErr(t("Indique ton e-mail pour recevoir ton NFT.")); $("email").focus(); return; }
     if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ showErr(t("Cet e-mail ne semble pas valide.")); $("email").focus(); return; }
     if (!$("cgvOk").checked){ showErr(t("Coche la case des conditions de vente pour continuer.")); $("cgvOk").focus(); return; }
@@ -2398,7 +2407,7 @@
     const btn=$("confirm"), label = btn.textContent; btn.disabled=true; btn.textContent=t("Un instant…");
     const mine = myFrames(), slot = me().start;
     try {
-      const r = await B.publish({ frames: mine.map(enc), name: $("sig").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot, cgv: $("cgvOk").checked });
+      const r = await B.publish({ frames: mine.map(enc), name: $("mSigIn").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot, cgv: $("cgvOk").checked });
       if (r.url){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot })); window.location.href = r.url; return; }
       closePay(); state.me = { status: "none" }; renderResv();
       onPublished(mine.length, r.slot || slot, mine);
@@ -2409,6 +2418,8 @@
   };
   $("email").addEventListener("input", () => showErr(""));
   $("cgvOk").addEventListener("change", () => showErr(""));
+  // la signature saisie dans la fenêtre de paiement et celle du panneau restent identiques
+  $("mSigIn").addEventListener("input", () => { showErr(""); $("sig").value = $("mSigIn").value; store.set("mosaic-sig", $("sig").value); });
 
   async function handleReturn(){
     const q = new URLSearchParams(location.search);
