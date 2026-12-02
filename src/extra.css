@@ -35,8 +35,10 @@
 
   /* vue mosaïque + recherche dans les crédits */
   .mvTools{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
-  .mosaic{display:block;width:100%;height:min(70vh,680px);background:var(--ink2);border:1px solid var(--line);touch-action:none;cursor:grab;image-rendering:pixelated}
-  .mosaic:active{cursor:grabbing}
+  .frise{display:block;width:100%;height:230px;background:var(--ink2);border:1px solid var(--line);touch-action:pan-y;cursor:grab;user-select:none}
+  .frise:active{cursor:grabbing}
+  .frRange{width:100%;margin:10px 0 0;accent-color:var(--yellow)}
+  @media (max-width:640px){.frise{height:180px}}
   .credFind{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 18px}
   .credFind input{flex:1 1 220px;max-width:320px;background:transparent;border:1px solid var(--line);color:var(--paper);padding:7px 10px;font:inherit}
   .credits li a{color:var(--yellow);text-decoration:none}

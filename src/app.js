@@ -1061,133 +1061,127 @@
   // tous les liens [data-legal], y compris ceux insérés par la traduction
   document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("[data-legal]"); if (!a) return; e.preventDefault(); openLegal(a.dataset.legal); });
 
-  /* ---------- VUE MOSAÏQUE : toute la marche d'un coup d'œil, zoomable comme une carte ----------
-     De loin : une image où chaque pas est un point de sa couleur moyenne. De près : les vrais dessins, tranche par tranche. */
-  const mv = $("mosaic"), mctx = mv.getContext("2d");
-  const CW = 9, CH = 16, ROWS_PER_CHUNK = CHUNK / SHEET_COLS;          // un pas = 9 × 16 unités (les proportions du dessin)
-  let mImg = null, mImgAt = 0, mView = null, mVisible = false, mHover = 0;
-  const lastK = () => chunkOf(Math.max(1, maxSlot));
-  const usedCols = () => Math.min(MOSAIC_COLS, lastK() + 1) * SHEET_COLS;           // largeur utile, en pas
-  const usedRows = () => Math.ceil((lastK() + 1) / MOSAIC_COLS) * ROWS_PER_CHUNK;   // hauteur utile, en pas
+  // noms gardés pour le reste de l'interface (appelables avant que la frise soit prête)
+  var frReady = false;
+  function drawMosaic(){ if (frReady) drawFrise(); }
+  function refreshMosaicImage(){}
+  /* ---------- LA FRISE : tous les pas à la suite, du premier au dernier, qui défilent tout seuls ----------
+     Glisser pour remonter le temps, cliquer sur un pas pour ouvrir sa fiche. Au bout : une case « ton pas ici ». */
+  const fr = $("frise"), fctx = fr.getContext("2d");
   const dpr = () => Math.min(2, window.devicePixelRatio || 1);
-  function mvResize(){
-    const r = mv.getBoundingClientRect(), w = Math.round(r.width * dpr()), h = Math.round(r.height * dpr());
-    if (w && h && (mv.width !== w || mv.height !== h)){ mv.width = w; mv.height = h; return true; }
-    return false;
+  const FR_LABEL = 30, FR_SPEED = 0.7;                       // hauteur de la légende (px css) · vitesse (pas par seconde)
+  let frPos = 0, frVisible = false, frHover = 0, frAuto = true, frPausedUntil = 0, frLast = performance.now(), frUserPaused = false;
+  const frTiles = () => (maxSlot || 8) + 1;                   // les pas (ou 8 robots si la marche est vide) + « ton pas ici »
+  function frGeom(){
+    const r = fr.getBoundingClientRect(), d = dpr(), w = Math.round(r.width * d), h = Math.round(r.height * d);
+    if (w && h && (fr.width !== w || fr.height !== h)){ fr.width = w; fr.height = h; }
+    const th = fr.height - FR_LABEL * d, tw = th * W / H;     // une case = un dessin entier, sans déformation
+    return { d, tw, th, per: fr.width / tw };
   }
-  const minScale = () => Math.min(mv.width / (usedCols() * CW), mv.height / (usedRows() * CH)) * .9;
-  const maxScale = () => 12 * dpr();
-  function mvFit(toEnd){
-    const s = Math.min(mv.width / (usedCols() * CW), maxScale()), totalH = usedRows() * CH * s;
-    mView = { s, x: (mv.width - usedCols() * CW * s) / 2, y: totalH > mv.height && toEnd ? mv.height - totalH : Math.max(0, (mv.height - totalH) / 2) };
+  const frMax = g => Math.max(0, frTiles() - g.per + 0.4);
+  function frClamp(g){ frPos = Math.min(frMax(g), Math.max(0, frPos)); }
+  function frTileAt(clientX){
+    const g = frGeom(), r = fr.getBoundingClientRect(), x = (clientX - r.left) * g.d;
+    const i = Math.floor(frPos + x / g.tw); return i >= 0 && i < frTiles() ? i : -1;
   }
-  function mvClamp(){
-    const v = mView; v.s = Math.min(maxScale(), Math.max(minScale(), v.s));
-    const tw = usedCols() * CW * v.s, th = usedRows() * CH * v.s;
-    v.x = Math.min(mv.width / 2, Math.max(mv.width / 2 - tw, v.x));
-    v.y = Math.min(mv.height / 2, Math.max(mv.height / 2 - th, v.y));
-  }
-  // position d'un pas dans la mosaïque (en pas)
-  function cellOf(slot){ const k = chunkOf(slot), i = (slot - 1) % CHUNK;
-    return [(k % MOSAIC_COLS) * SHEET_COLS + i % SHEET_COLS, Math.floor(k / MOSAIC_COLS) * ROWS_PER_CHUNK + Math.floor(i / SHEET_COLS)]; }
-  function slotAt(px, py){
-    const v = mView; const cx = Math.floor((px - v.x) / (CW * v.s)), cy = Math.floor((py - v.y) / (CH * v.s));
-    if (cx < 0 || cy < 0 || cx >= usedCols()) return 0;
-    const k = Math.floor(cy / ROWS_PER_CHUNK) * MOSAIC_COLS + Math.floor(cx / SHEET_COLS), i = (cy % ROWS_PER_CHUNK) * SHEET_COLS + cx % SHEET_COLS;
-    const slot = k * CHUNK + i + 1;
-    return slot <= maxSlot ? slot : 0;
-  }
-  function drawMosaic(){
-    if (!mVisible || !maxSlot) { if (mVisible) { mctx.clearRect(0, 0, mv.width, mv.height); $("mvInfo").textContent = t("La mosaïque apparaîtra avec les premiers pas."); } return; }
-    if (mvResize() || !mView) mvFit(true);
-    mvClamp();
-    const v = mView, cw = CW * v.s, ch = CH * v.s;
-    mctx.clearRect(0, 0, mv.width, mv.height);
-    mctx.imageSmoothingEnabled = false;
-    mctx.fillStyle = "rgba(244,239,230,.06)";
-    mctx.fillRect(v.x, v.y, usedCols() * cw, usedRows() * ch);
-    if (mImg){
-      const sh = Math.min(mImg.height, usedRows()), sw = Math.min(mImg.width, usedCols());
-      mctx.drawImage(mImg, 0, 0, sw, sh, v.x, v.y, sw * cw, sh * ch);
-    }
-    // assez près : les vrais dessins, pour les tranches visibles (24 au plus, les plus proches du centre)
-    if (cw / dpr() >= 27){
-      const kw = SHEET_COLS * cw, kh = ROWS_PER_CHUNK * ch;
-      const c0 = Math.max(0, Math.floor(-v.x / kw)), c1 = Math.min(MOSAIC_COLS - 1, Math.floor((mv.width - v.x) / kw));
-      const r0 = Math.max(0, Math.floor(-v.y / kh)), r1 = Math.floor((mv.height - v.y) / kh);
-      const ks = [];
-      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++){ const k = r * MOSAIC_COLS + c; if (k <= lastK()) ks.push(k); }
-      const mx = mv.width / 2, my = mv.height / 2;
-      ks.sort((a, b) => Math.hypot(v.x + (a % MOSAIC_COLS + .5) * kw - mx, v.y + (Math.floor(a / MOSAIC_COLS) + .5) * kh - my)
-                      - Math.hypot(v.x + (b % MOSAIC_COLS + .5) * kw - mx, v.y + (Math.floor(b / MOSAIC_COLS) + .5) * kh - my));
-      for (const k of ks.slice(0, 24)){
-        const c = cache.get(k); want(k);
-        if (!c || !c.img) continue;
-        const x = v.x + (k % MOSAIC_COLS) * kw, y = v.y + Math.floor(k / MOSAIC_COLS) * kh;
-        for (const slot of c.frames.keys()){ const i = (slot - 1) % CHUNK;
-          mctx.fillStyle = "#fff"; mctx.fillRect(x + (i % SHEET_COLS) * cw, y + Math.floor(i / SHEET_COLS) * ch, cw, ch); }
-        mctx.drawImage(c.img, x, y, kw, kh);
+  const frIsGhost = i => i === frTiles() - 1;
+  function drawFrise(){
+    if (!frVisible) return;
+    const g = frGeom(); frClamp(g);
+    const { d, tw, th } = g, i0 = Math.floor(frPos), off = -(frPos - i0) * tw;
+    fctx.clearRect(0, 0, fr.width, fr.height); fctx.imageSmoothingEnabled = false;
+    fctx.font = `${11 * d}px "IBM Plex Mono", monospace`; fctx.textBaseline = "middle";
+    for (let k = 0; ; k++){
+      const i = i0 + k, x = Math.round(off + k * tw); if (x >= fr.width || i >= frTiles()) break;
+      const xw = Math.round(off + (k + 1) * tw) - x;
+      if (frIsGhost(i)){                                     // la case vide au bout : la prochaine, c'est la tienne
+        fctx.fillStyle = "rgba(255,200,37,.08)"; fctx.fillRect(x, 0, xw, th);
+        fctx.setLineDash([6 * d, 5 * d]); fctx.strokeStyle = "#ffc825"; fctx.lineWidth = 2 * d;
+        fctx.strokeRect(x + 4 * d, 4 * d, xw - 8 * d, th - 8 * d); fctx.setLineDash([]);
+        fctx.fillStyle = "#ffc825"; fctx.textAlign = "center";
+        fctx.fillText(t("ton pas ici"), x + xw / 2, th / 2 - 9 * d); fctx.fillText(t("dessiner →"), x + xw / 2, th / 2 + 9 * d);
+        continue;
       }
+      const slot = i + 1, live = maxSlot > 0;
+      if (live) want(chunkOf(slot));
+      const img = live ? slotImage(slot) : robotImgs[i % 8];
+      sctx.putImageData(img, 0, 0); fctx.drawImage(scratch, x, 0, xw, th);
+      if (frHover === slot && live){ fctx.fillStyle = "rgba(255,255,255,.12)"; fctx.fillRect(x, 0, xw, th); }
+      fctx.fillStyle = "rgba(20,17,26,.12)"; fctx.fillRect(x, 0, Math.max(1, d), th * .82);   // fine séparation entre deux pas
+      if (live && slot === idx + 1){ fctx.strokeStyle = "#ffc825"; fctx.lineWidth = 3 * d; fctx.strokeRect(x + 1.5 * d, 1.5 * d, xw - 3 * d, th - 3 * d); }
+      // légende sous le dessin : numéro et auteur
+      const f = live ? frameAt(slot) : null;
+      fctx.textAlign = "left"; fctx.save(); fctx.beginPath(); fctx.rect(x, th, xw - 4 * d, FR_LABEL * d); fctx.clip();
+      fctx.fillStyle = live && slot === idx + 1 ? "#ffc825" : "#a59cae";
+      fctx.fillText(live ? "n°" + nf(slot) : "", x + 5 * d, th + 9 * d);
+      fctx.fillStyle = "#f4efe6"; fctx.fillText(f ? (f.name || anon()) + (f.c ? " " + flag(f.c) : "") : "", x + 5 * d, th + 22 * d);
+      fctx.restore();
     }
-    // le pas qui joue en ce moment dans le header, et celui sous la souris
-    const mark = (slot, color, lw) => { const [cx, cy] = cellOf(slot); mctx.strokeStyle = color; mctx.lineWidth = lw * dpr();
-      mctx.strokeRect(v.x + cx * cw - lw, v.y + cy * ch - lw, cw + 2 * lw, ch + 2 * lw); };
-    mark(idx + 1, "#ffc825", 2);
-    if (mHover) mark(mHover, "#f4efe6", 1);
-    mvInfo();
+    const rg = $("frRange"); rg.max = Math.max(1, Math.ceil(frMax(g)) + 1); if (document.activeElement !== rg) rg.value = Math.round(frPos) + 1;
+    frInfo();
   }
-  function mvInfo(){
+  function frInfo(){
     const info = $("mvInfo");
-    if (mHover){ const f = frameAt(mHover);
-      info.textContent = f ? t("pas n°{s} · par {name} — clique pour ouvrir sa fiche", { s: nf(mHover), name: f.name || anon() })
-                           : f === null ? t("pas n°{s} · en attente d'un dessin", { s: nf(mHover) }) : t("pas n°{s}", { s: nf(mHover) }); }
-    else info.textContent = t("{n} pas · glisse pour te déplacer, molette ou deux doigts pour zoomer", { n: nf(maxSlot) });
+    if (!maxSlot){ info.textContent = t("La frise se remplira pas à pas. Le prochain dessin, ce peut être le tien."); return; }
+    if (frHover){ const f = frameAt(frHover);
+      info.textContent = f ? t("pas n°{s} · par {name} — clique pour ouvrir sa fiche", { s: nf(frHover), name: f.name || anon() })
+                           : f === null ? t("pas n°{s} · en attente d'un dessin", { s: nf(frHover) }) : t("pas n°{s}", { s: nf(frHover) }); }
+    else info.textContent = t("{n} pas · fais glisser pour remonter le temps", { n: nf(maxSlot) });
   }
-  async function refreshMosaicImage(force){
-    if (!mVisible || !maxSlot) return;
-    if (!force && Date.now() - mImgAt < 60000) return;
-    mImgAt = Date.now();
-    try { mImg = await B.mosaicImage(); drawMosaic(); } catch(e){ mImgAt = 0; }
+  function frGoto(pos, smooth){
+    const g = frGeom(), target = Math.min(frMax(g), Math.max(0, pos));
+    frPausedUntil = performance.now() + 6000;
+    if (!smooth){ frPos = target; drawFrise(); return; }
+    const from = frPos, t0 = performance.now();
+    const step = now => { const k = Math.min(1, (now - t0) / 450), e = 1 - Math.pow(1 - k, 3); frPos = from + (target - from) * e; drawFrise(); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
   }
-  new IntersectionObserver(es => { mVisible = es.some(e => e.isIntersecting); if (mVisible){ drawMosaic(); refreshMosaicImage(!mImg); } }, { rootMargin: "200px" }).observe(mv);
-  window.addEventListener("resize", () => { if (mVisible) drawMosaic(); });
-  // déplacement, zoom à la molette, au pincement, et clic pour ouvrir la fiche
-  const mPtrs = new Map(); let mDrag = null, mPinch = null, mMoved = 0;
-  const mPos = e => { const r = mv.getBoundingClientRect(); return [(e.clientX - r.left) * dpr(), (e.clientY - r.top) * dpr()]; };
-  function mZoomAt(px, py, f){ const v = mView, s = Math.min(maxScale(), Math.max(minScale(), v.s * f)); v.x = px - (px - v.x) * s / v.s; v.y = py - (py - v.y) * s / v.s; v.s = s; drawMosaic(); }
-  mv.addEventListener("pointerdown", e => {
-    if (!mView) return; e.preventDefault(); mv.setPointerCapture(e.pointerId);
-    mPtrs.set(e.pointerId, mPos(e)); mMoved = 0;
-    if (mPtrs.size === 2){ const [a, b] = [...mPtrs.values()]; mPinch = { d: Math.hypot(a[0]-b[0], a[1]-b[1]), s: mView.s, x: mView.x, y: mView.y, mx: (a[0]+b[0])/2, my: (a[1]+b[1])/2 }; mDrag = null; }
-    else { const [x, y] = mPos(e); mDrag = { x, y, vx: mView.x, vy: mView.y }; }
-  });
-  mv.addEventListener("pointermove", e => {
-    if (!mView) return;
-    const [x, y] = mPos(e);
-    if (mPtrs.has(e.pointerId)) mPtrs.set(e.pointerId, [x, y]);
-    if (mPinch && mPtrs.size === 2){
-      const [a, b] = [...mPtrs.values()], s = Math.min(maxScale(), Math.max(minScale(), mPinch.s * Math.hypot(a[0]-b[0], a[1]-b[1]) / mPinch.d));
-      const mx = (a[0]+b[0])/2, my = (a[1]+b[1])/2;
-      mView.s = s; mView.x = mx - (mPinch.mx - mPinch.x) * s / mPinch.s; mView.y = my - (mPinch.my - mPinch.y) * s / mPinch.s;
-      mMoved = 99; drawMosaic(); return;
+  function frTick(now){
+    const dt = Math.min(0.1, (now - frLast) / 1000); frLast = now;
+    if (frVisible && !document.hidden){
+      if (frAuto && !frUserPaused && !frDrag && !frHover && now > frPausedUntil){
+        const g = frGeom();
+        if (frPos >= frMax(g) - 0.01){ frPausedUntil = now + 3500; frPos = 0; }   // au bout : petite pause, puis on repart du début
+        else frPos += FR_SPEED * dt;
+      }
+      drawFrise();
     }
-    if (mDrag){ mMoved = Math.max(mMoved, Math.hypot(x - mDrag.x, y - mDrag.y)); mView.x = mDrag.vx + x - mDrag.x; mView.y = mDrag.vy + y - mDrag.y; drawMosaic(); return; }
-    const s = slotAt(x, y); if (s !== mHover){ mHover = s; if (s) want(chunkOf(s)); drawMosaic(); }
+    requestAnimationFrame(frTick);
+  }
+  requestAnimationFrame(frTick);
+  new IntersectionObserver(es => { frVisible = es.some(e => e.isIntersecting); if (frVisible) drawFrise(); }, { rootMargin: "100px" }).observe(fr);
+  window.addEventListener("resize", () => drawFrise());
+  // glisser (souris ou doigt), molette horizontale, clic pour ouvrir une fiche
+  let frDrag = null;
+  fr.addEventListener("pointerdown", e => { frDrag = { x: e.clientX, y: e.clientY, pos: frPos, moved: 0, id: e.pointerId, horiz: e.pointerType === "mouse" }; });
+  fr.addEventListener("pointermove", e => {
+    if (frDrag && e.pointerId === frDrag.id){
+      const dx = e.clientX - frDrag.x, dy = e.clientY - frDrag.y; frDrag.moved = Math.max(frDrag.moved, Math.hypot(dx, dy));
+      if (!frDrag.horiz && frDrag.moved > 6){ frDrag.horiz = Math.abs(dx) > Math.abs(dy); if (frDrag.horiz) try { fr.setPointerCapture(e.pointerId); } catch(_){} }
+      if (frDrag.horiz){ const g = frGeom(); frPos = frDrag.pos - dx * g.d / g.tw; frPausedUntil = performance.now() + 6000; drawFrise(); }
+      return;
+    }
+    if (e.pointerType === "mouse"){ const i = frTileAt(e.clientX), s = i >= 0 && !frIsGhost(i) && maxSlot ? i + 1 : 0; if (s !== frHover){ frHover = s; drawFrise(); } }
   });
-  const mEnd = e => {
-    const wasTap = mPtrs.size === 1 && mDrag && mMoved < 6 * dpr();
-    mPtrs.delete(e.pointerId); if (mPtrs.size < 2) mPinch = null;
-    if (!mPtrs.size){ mDrag = null; if (wasTap && e.type === "pointerup"){ const s = slotAt(...mPos(e)); if (s) openFiche(s); } }
+  const frEnd = e => {
+    if (!frDrag || e.pointerId !== frDrag.id) return;
+    const tap = frDrag.moved < 6; frDrag = null;
+    if (tap && e.type === "pointerup"){ const i = frTileAt(e.clientX); if (i < 0) return;
+      if (frIsGhost(i)) $("dessiner").scrollIntoView({ behavior: "smooth", block: "start" });
+      else if (maxSlot) openFiche(i + 1); }
   };
-  mv.addEventListener("pointerup", mEnd); mv.addEventListener("pointercancel", mEnd);
-  mv.addEventListener("pointerleave", () => { if (mHover && !mDrag){ mHover = 0; drawMosaic(); } });
-  mv.addEventListener("wheel", e => { if (!mView) return; e.preventDefault(); const [x, y] = mPos(e); mZoomAt(x, y, Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015))); }, { passive: false });
-  $("mvIn").onclick = () => mView && mZoomAt(mv.width / 2, mv.height / 2, 1.6);
-  $("mvOut").onclick = () => mView && mZoomAt(mv.width / 2, mv.height / 2, 1 / 1.6);
-  $("mvAll").onclick = () => { if (!maxSlot) return; mView = { s: minScale(), x: 0, y: 0 }; const v = mView; v.x = (mv.width - usedCols() * CW * v.s) / 2; v.y = (mv.height - usedRows() * CH * v.s) / 2; drawMosaic(); };
-  $("mvNow").onclick = () => { if (!maxSlot) return;   // zoome sur le pas qui joue dans le header
-    const [cx, cy] = cellOf(idx + 1); mView.s = Math.max(mView.s, 40 / CW * dpr()); mView.x = mv.width / 2 - (cx + .5) * CW * mView.s; mView.y = mv.height / 2 - (cy + .5) * CH * mView.s; drawMosaic(); };
-  setInterval(() => { if (mVisible && maxSlot) drawMosaic(); }, 500);   // suit le pas qui joue
+  fr.addEventListener("pointerup", frEnd); fr.addEventListener("pointercancel", frEnd);
+  fr.addEventListener("pointerleave", () => { if (frHover){ frHover = 0; drawFrise(); } });
+  fr.addEventListener("wheel", e => { const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0; if (!dx) return;
+    e.preventDefault(); const g = frGeom(); frPos += dx * (e.deltaMode ? 20 : 1) / g.tw; frPausedUntil = performance.now() + 6000; drawFrise(); }, { passive: false });
+  const frPage = dir => { const g = frGeom(); frGoto(frPos + dir * Math.max(1, Math.floor(g.per) - 1), true); };
+  $("frPrev").onclick = () => frPage(-1); $("frNext").onclick = () => frPage(1);
+  $("frStart").onclick = () => frGoto(0, true);
+  $("frEnd").onclick = () => frGoto(1e9, true);
+  $("mvNow").onclick = () => { if (!maxSlot) return; const g = frGeom(); frGoto(idx - g.per / 2 + 0.5, true); };
+  $("frPlay").onclick = () => { frUserPaused = !frUserPaused; frPausedUntil = 0; $("frPlay").firstChild.textContent = frUserPaused ? "▶︎" : "❚❚"; $("frPlay").setAttribute("aria-label", frUserPaused ? "Lecture" : "Pause"); };
+  $("frRange").addEventListener("input", e => frGoto(+e.target.value - 1, false));
+  frReady = true;
 
   /* ---------- PAIEMENT ---------- */
   const prev = $("prev"), pctx = prev.getContext("2d"); let prevTimer=null, tsToken = "", tsWidget = null;
