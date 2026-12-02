@@ -7,5 +7,6 @@ require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/services.php';
 require __DIR__ . '/lib/core.php';
 cleanup();
+backfill_avg(30000); // couleurs moyennes des anciens pas (vue mosaïque)
 $n = run_nft(50);
 echo date('c') . " — ménage fait, $n NFT créés\n";

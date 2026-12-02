@@ -188,6 +188,15 @@
   .langSw button{background:transparent;border:0;padding:4px 9px;font-size:12px;color:var(--muted)}
   .langSw button.on{background:var(--paper);color:var(--ink)}
 
+  /* vue mosaïque + recherche dans les crédits */
+  .mvTools{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+  .mosaic{display:block;width:100%;height:min(70vh,680px);background:var(--ink2);border:1px solid var(--line);touch-action:none;cursor:grab;image-rendering:pixelated}
+  .mosaic:active{cursor:grabbing}
+  .credFind{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 18px}
+  .credFind input{flex:1 1 220px;max-width:320px;background:transparent;border:1px solid var(--line);color:var(--paper);padding:7px 10px;font:inherit}
+  .credits li a{color:var(--yellow);text-decoration:none}
+  .credits li a:hover{text-decoration:underline}
+
 </style>
 </head>
 <body>
@@ -326,6 +335,14 @@
   <div class="top" id="top"></div>
 </section>
 
+<section class="block" id="mosaique">
+  <h2 class="px" data-i18n="mv.h">La marche entière</h2>
+  <p class="note" data-i18n="mv.p">Tous les pas d'un coup d'œil, rangés par paquets de 64. De loin, chaque pas est un point de sa couleur ; rapproche-toi pour voir les dessins. Le pas encadré en jaune est celui qui joue en haut de la page.</p>
+  <div class="mvTools"><button class="chip" id="mvIn" aria-label="Zoomer" title="Zoomer">＋</button><button class="chip" id="mvOut" aria-label="Dézoomer" data-i18n-title="mv.out" title="Dézoomer">－</button><button class="chip" id="mvAll"><span data-i18n="mv.all">tout voir</span></button><button class="chip" id="mvNow"><span data-i18n="mv.now">aller au pas en cours</span></button></div>
+  <canvas id="mosaic" class="mosaic" aria-label="Mosaïque de toute la marche"></canvas>
+  <p class="note" id="mvInfo" style="margin-top:8px"></p>
+</section>
+
 <section class="block" id="a-propos">
   <div class="about">
     <div>
@@ -353,7 +370,9 @@
 <section class="block" id="credits">
   <h2 class="px" data-i18n="cred.h">Crédits</h2>
   <p class="note" data-i18n="cred.p">Toutes les mains de la marche, dans l'ordre.</p>
+  <form class="credFind" id="credFind" role="search"><input id="credQ" type="search" maxlength="24" placeholder="un nom ou un numéro de pas" data-i18n-ph="cred.ph" aria-label="Chercher un nom ou un numéro de pas"><button class="chip" data-i18n="cred.go">chercher</button><button class="chip hidden" type="button" id="credClear" data-i18n="cred.clear">tout afficher</button></form>
   <ul class="credits" id="creditList"><li>Personne pour l'instant.</li></ul>
+  <button class="chip hidden" id="credMore" style="margin-top:16px" data-i18n="cred.more">voir la suite</button>
 </section>
 
 <section class="block hidden" id="admin">
@@ -501,7 +520,19 @@
     "Signaler ce pas comme choquant ? Clique encore sur ⚑ pour confirmer.": "Report this step as offensive? Click ⚑ again to confirm.",
     "Pas encore de coup de cœur. Mets la marche en pause et clique sur ♡ sous l'animation.": "No favourites yet. Pause the walk and click ♡ under the animation.",
     "pas {s} · ♥ {v}": "step {s} · ♥ {v}", "Personne pour l'instant.": "No one yet.",
-    "n°{a} · ": "#{a} · ", "n°{a}–{z} · ": "#{a}–{z} · ",
+    "n°{a}": "#{a}", "n°{a}–{z}": "#{a}–{z}", "Aucun résultat.": "No results.",
+    "pas {s} / {m} · chargement…": "step {s} / {m} · loading…", "Chargement…": "Loading…",
+    "La mosaïque apparaîtra avec les premiers pas.": "The mosaic will appear with the first steps.",
+    "pas n°{s} · par {name} — clique pour ouvrir sa fiche": "step #{s} · by {name} — click to open its page",
+    "pas n°{s} · en attente d'un dessin": "step #{s} · waiting for a drawing", "pas n°{s}": "step #{s}",
+    "{n} pas · glisse pour te déplacer, molette ou deux doigts pour zoomer": "{n} steps · drag to move around, scroll or pinch to zoom",
+    "@mv.h": "The whole walk",
+    "@mv.p": "Every step at a glance, grouped in packs of 64. From afar, each step is a dot of its colour; move closer to see the drawings. The step framed in yellow is the one playing at the top of the page.",
+    "@mv.all": "see everything", "@mv.now": "go to the current step",
+    "@cred.go": "search", "@cred.clear": "show all", "@cred.more": "show more",
+    "ph:un nom ou un numéro de pas": "a name or a step number",
+    "title:Zoomer": "Zoom in", "title:Dézoomer": "Zoom out", "title:Mosaïque de toute la marche": "Mosaic of the whole walk",
+    "title:Chercher un nom ou un numéro de pas": "Search for a name or a step number",
     "Pas n°{s}": "Step #{s}", "dessiné par ": "drawn by ", " · {d} · pose {p}/8 · ♥ {v}": " · {d} · pose {p}/8 · ♥ {v}",
     "Ce pas est un NFT qui appartient à son auteur.": "This step is an NFT owned by its author.",
     "Cette case attend encore son dessin (pose {p}/8) : c'est le robot qui marche à sa place.": "This square is still waiting for its drawing (pose {p}/8): the robot walks in its place.",
@@ -599,49 +630,29 @@
 <script>
 /* Mosaic Army — branchement du SITE EN LIGNE (api.php sur l'hébergement OVH). */
 (() => {
-  const STATE_MS = 10000, VOTES_MS = 60000, PAGE = 1000;
-  let skew = 0, H = null, epoch = null, seq = 0, loading = false;
+  const STATE_MS = 10000;
+  let skew = 0, H = null, rev = 0;
   const clientId = (() => {
     let c = null; try { c = localStorage.getItem("mosaic-client"); } catch(e){}
     if (!/^[a-zA-Z0-9]{16,40}$/.test(c || "")){ c = [...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,"0")).join(""); try { localStorage.setItem("mosaic-client", c); } catch(e){} }
     return c;
   })();
-  async function api(path, body){
+  async function api(path, body, cacheable){
     const lang = window.I18N ? I18N.lang : "fr";
-    const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json", "X-Lang": lang }, body: JSON.stringify(Object.assign({ clientId, lang }, body)) } : { cache: "no-store", headers: { "X-Lang": lang } });
+    const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json", "X-Lang": lang }, body: JSON.stringify(Object.assign({ clientId, lang }, body)) } : { cache: cacheable ? "default" : "no-store", headers: { "X-Lang": lang } });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(j.error || (window.I18N ? I18N.t("La marche ne répond pas pour l'instant.") : "La marche ne répond pas pour l'instant.")), { status: r.status });
     return j;
   }
-  const mapFrame = f => ({ id: f.id, slot: f.slot, t: f.t, name: f.name || "", rle: f.px, sub: f.sub });
+  const loadImg = url => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error("image")); i.src = url; });
 
-  // téléchargement progressif : par pages de 1000, seulement ce qui est nouveau
-  async function loadFrames(full){
-    if (loading) return; loading = true;
-    try {
-      let after = full ? 0 : seq, first = true;
-      for (;;){
-        const r = await api(`/api/frames?epoch=${full ? "" : epoch}&after=${after}&limit=${PAGE}`);
-        const replace = (full || r.full) && first;
-        if (r.full && !full){ full = true; }
-        epoch = r.epoch;
-        H.onFrames(r.frames.map(mapFrame), replace);
-        if (r.frames.length) after = Math.max(after, ...r.frames.map(f => f.seq));
-        first = false;
-        if (!r.more) { seq = Math.max(after, seq); break; }
-      }
-    } finally { loading = false; }
-  }
   async function pollState(){
     try {
       const s = await api("/api/state?clientId=" + clientId);
-      skew = (s.now || Date.now()) - Date.now();
-      H.onState({ me: s.me, drawing: s.drawing, queueLen: s.queueLen, artists: s.artists });
-      if (epoch === null || s.epoch !== epoch) await loadFrames(true);
-      else if (s.seq > seq) await loadFrames(false);
+      skew = (s.now || Date.now()) - Date.now(); rev = s.rev;
+      H.onState({ me: s.me, drawing: s.drawing, queueLen: s.queueLen, artists: s.artists, live: s.live, maxSlot: s.maxSlot, rev: s.rev, nextSlot: s.nextSlot });
     } catch(e){ /* nouvel essai au prochain tour */ }
   }
-  async function pollVotes(){ try { H.onVotes(await api("/api/votes?clientId=" + clientId)); } catch(e){} }
 
   window.MosaicBackend = {
     now: () => Date.now() + skew,
@@ -649,12 +660,22 @@
     async start(handlers){
       H = handlers;
       const conf = await api("/api/config");
-      await pollState(); pollVotes();
+      await pollState();
       setInterval(() => { if (!document.hidden) pollState(); }, STATE_MS);
-      setInterval(() => { if (!document.hidden) pollVotes(); }, VOTES_MS);
       document.addEventListener("visibilitychange", () => { if (!document.hidden) pollState(); });
       return conf;
     },
+    // une tranche de 64 pas : leurs infos + la planche d'images (gardée en cache par le navigateur et Cloudflare)
+    async getChunk(k, have){
+      const j = await api(`/api/chunk/${k}?v=${rev}`, null, true);
+      let img = null;
+      if (j.frames.length) img = have && have.rev === j.rev && have.img ? have.img : await loadImg(`/chunks/${k}-${j.rev}.png`);
+      return { rev: j.rev, img, frames: j.frames.map(f => ({ slot: f.slot, id: f.id, name: f.name || "", t: f.t, sub: f.sub, v: f.v || 0 })) };
+    },
+    mosaicImage: () => loadImg(`/api/mosaic?v=${rev}`),
+    top: async () => (await api("/api/top", null, true)).top,
+    credits: ({ after, q }) => api(`/api/credits?after=${after || 0}&q=${encodeURIComponent(q || "")}`),
+    myVotes: async () => (await api("/api/votes?clientId=" + clientId)).mine,
     async reserve(n){ const me = await api("/api/reserve", { n }); return me; },
     async release(){ try { await api("/api/release", {}); } catch(e){} },
     async publish({ frames, name, email, turnstileToken }){
@@ -664,7 +685,7 @@
     },
     submissionStatus: id => api("/api/submission/" + id),
     async vote(id){ return api("/api/vote", { frameId: id }); },
-    async report(id){ const r = await api("/api/report", { frameId: id }); if (r.hidden) setTimeout(() => loadFrames(true), 300); return r; },
+    async report(id){ const r = await api("/api/report", { frameId: id }); if (r.hidden) setTimeout(pollState, 300); return r; },
     async saveFile(blob, filename, title){
       const file = new File([blob], filename, { type: blob.type });
       if (navigator.canShare && navigator.canShare({ files: [file] })){
@@ -708,55 +729,100 @@
     for (let i=0;i<N;i++){ const v = g[i]===1 ? 150 : g[i]===2 ? 228 : 255; d.data[i*4]=v; d.data[i*4+1]=v; d.data[i*4+2]=v; d.data[i*4+3]=255; }
     return d; }
   const robotImgs = GUIDE.map((_, k) => robotImage(k));
-  // les dessins restent compressés ; on ne décode que ce qu'on affiche (petit cache)
-  const pxCache = new Map();
-  function framePx(f){
-    let p = pxCache.get(f.id);
-    if (!p){ p = dec(f.rle); if (!p) p = new Uint8Array(N); pxCache.set(f.id, p); if (pxCache.size > 160) pxCache.delete(pxCache.keys().next().value); }
-    return p;
-  }
-  function slotImage(slot){ const f = bySlot.get(slot); return f ? pxImage(framePx(f)) : robotImgs[poseOf(slot)]; }
-  function slotPx(slot){ const f = bySlot.get(slot); return f ? framePx(f) : null; }
   const canvasOf = (img, cls) => { const c = el("canvas", { width: W, height: H }); if (cls) c.className = cls; c.getContext("2d").putImageData(img, 0, 0); return c; };
 
-  /* ---------- données ---------- */
-  const frames = new Map();              // id -> frame (publiées, y compris masquées)
-  let bySlot = new Map(), maxSlot = 0, liveCount = 0;
-  let state = { me: { status: "none" }, drawing: 0, queueLen: 0, artists: 0 };
-  let votes = new Map(), myVotes = new Set();
-  let started = false, online = false;
-
-  function rebuild(){
-    bySlot = new Map(); maxSlot = 0;
-    for (const f of frames.values()){
-      if (f.hidden) continue;
-      const cur = bySlot.get(f.slot);
-      if (!cur || f.t < cur.t) bySlot.set(f.slot, f);
-      if (f.slot > maxSlot) maxSlot = f.slot;
-    }
-    liveCount = bySlot.size;
+  /* ---------- LA MARCHE EN FLUX ----------
+     On ne charge jamais toute la marche : seulement des tranches de 64 pas (une planche d'images + leurs infos),
+     gardées dans un petit cache. Un million de pas ne pèse donc pas plus lourd que quelques centaines. */
+  const { CHUNK, SHEET_COLS, MOSAIC_COLS } = window.Mosaic;
+  const chunkOf = slot => Math.floor((slot - 1) / CHUNK);
+  const CACHE_MAX = 32;
+  const cache = new Map(), loadingK = new Map(), failedAt = new Map();   // k -> { k, rev, gen, frames: Map(slot -> pas), img }
+  let gen = 0;                                                          // révision globale de la marche (change à chaque ajout / retrait)
+  const peek = k => { const c = cache.get(k); if (c){ cache.delete(k); cache.set(k, c); } return c || null; };
+  function loadChunk(k){
+    if (loadingK.has(k)) return loadingK.get(k);
+    const old = cache.get(k), g = gen;
+    const p = B.getChunk(k, old ? { rev: old.rev, img: old.img } : null).then(r => {
+      const e = { k, rev: r.rev, gen: g, frames: new Map(r.frames.map(f => [f.slot, f])), img: r.img };
+      cache.delete(k); cache.set(k, e); failedAt.delete(k);
+      while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+      scheduleRedraw();
+      return e;
+    }, e => { failedAt.set(k, Date.now()); throw e; }).finally(() => loadingK.delete(k));
+    loadingK.set(k, p);
+    return p;
   }
-  function onFrames(list, replace){
-    if (replace){ frames.clear(); pxCache.clear(); }
-    for (const f of list){ if (f.removed) { frames.delete(f.id); pxCache.delete(f.id); } else frames.set(f.id, f); }
+  // demande une tranche sans attendre (déjà là et à jour : rien ; périmée : on la recharge en arrière-plan)
+  function want(k){
+    if (k < 0 || !maxSlot || k > chunkOf(maxSlot)) return;
+    const c = cache.get(k);
+    if (c && c.gen === gen) return;
+    if (Date.now() - (failedAt.get(k) || 0) < 4000) return;
+    loadChunk(k).catch(() => {});
+  }
+  // attend que les pas a..b soient chargés et à jour
+  async function ensureRange(a, b){
+    a = Math.max(1, a); b = Math.min(b, maxSlot); const ks = [];
+    for (let k = chunkOf(a); a <= b && k <= chunkOf(b); k++){ const c = cache.get(k); if (!c || c.gen !== gen) ks.push(loadChunk(k).catch(() => null)); }
+    await Promise.all(ks);
+  }
+  // undefined = tranche pas encore chargée · null = case vide (le robot) · sinon le pas
+  function frameAt(slot){ const c = peek(chunkOf(slot)); return c ? (c.frames.get(slot) || null) : undefined; }
+  const scratch = el("canvas", { width: W, height: H }), sctx = scratch.getContext("2d", { willReadFrequently: true });
+  const imgLRU = new Map();
+  function slotImage(slot){
+    const c = peek(chunkOf(slot));
+    if (!c || !c.img || !c.frames.has(slot)) return robotImgs[poseOf(slot)];
+    const key = slot + ":" + c.rev, hit = imgLRU.get(key);
+    if (hit){ imgLRU.delete(key); imgLRU.set(key, hit); return hit; }
+    const i = (slot - 1) % CHUNK;
+    sctx.fillStyle = "#fff"; sctx.fillRect(0, 0, W, H);
+    sctx.drawImage(c.img, (i % SHEET_COLS) * W, Math.floor(i / SHEET_COLS) * H, W, H, 0, 0, W, H);
+    const d = sctx.getImageData(0, 0, W, H);
+    imgLRU.set(key, d); if (imgLRU.size > 200) imgLRU.delete(imgLRU.keys().next().value);
+    return d;
+  }
+  let redrawQueued = false;
+  function scheduleRedraw(){
+    if (redrawQueued) return; redrawQueued = true;
+    requestAnimationFrame(() => { redrawQueued = false; drawLoop(); refreshEditor(); if ($("ficheModal").classList.contains("open")) renderFiche(); drawMosaic(); });
+  }
+
+  /* ---------- données ---------- */
+  let maxSlot = 0, liveCount = 0;
+  let state = { me: { status: "none" }, drawing: 0, queueLen: 0, artists: 0 };
+  let myVotes = new Set();
+  let started = false, online = false, routed = false;
+
+  function onState(s){
     const before = maxSlot;
-    rebuild();
+    state = Object.assign(state, s);
+    online = true;
+    if (typeof s.maxSlot === "number") maxSlot = s.maxSlot;
+    if (typeof s.live === "number") liveCount = s.live;
+    if (s.rev !== undefined && s.rev !== gen){
+      const first = gen === 0; gen = s.rev;
+      if (!first) onRevChange();
+    }
     if (!started && maxSlot){ idx = Math.max(0, maxSlot - 64); started = true; }
     if (before === 0 && maxSlot) idx = Math.max(0, maxSlot - 64);
     $("empty").style.display = maxSlot ? "none" : "flex";
     $("scrub").max = Math.max(1, maxSlot);
-    drawLoop(); renderCounters(); renderTop(); renderCredits(); renderAdmin(); refreshEditor(); handleRoute();
+    renderCounters(); renderResv(); refreshEditor(); drawLoop();
+    if (!routed && maxSlot){ routed = true; handleRoute(); }
   }
-  function onState(s){
-    state = Object.assign(state, s);
-    online = true;
-    renderCounters(); renderResv(); refreshEditor();
+  // la marche a changé : on rafraîchit ce qui est affiché (les autres tranches le seront à la demande)
+  let lastListsRefresh = 0, listsTimer = null;
+  function refreshLists(){ listsTimer = null; lastListsRefresh = Date.now(); loadTop(); if (!credits.q && !credits.next) loadCredits(true); }
+  function onRevChange(){
+    imgLRU.clear();
+    scheduleRedraw();
+    // coups de cœur et crédits : au plus une mise à jour toutes les 15 s, mais jamais oubliée
+    if (!listsTimer) listsTimer = setTimeout(refreshLists, Math.max(300, 15000 - (Date.now() - lastListsRefresh)));
+    renderAdmin(); refreshMosaicImage();
   }
-  function onVotes(v){
-    votes = new Map(Object.entries(v.counts || {}));
-    myVotes = new Set(v.mine || []);
-    drawLoop(); renderTop(); renderAdmin();
-  }
+  async function loadMyVotes(){ try { myVotes = new Set(await B.myVotes()); drawLoop(); } catch(e){} }
 
   /* ---------- compteurs ---------- */
   function renderCounters(){
@@ -774,12 +840,14 @@
   function drawLoop(){
     if (!maxSlot){ lctx.putImageData(robotImgs[idx % 8], 0, 0); $("status").textContent = online ? t("Aucun pas pour l'instant.") : t("Chargement de la marche…"); return; }
     idx = ((idx % maxSlot) + maxSlot) % maxSlot;
-    const slot = idx + 1, f = bySlot.get(slot);
+    const slot = idx + 1, k = chunkOf(slot), f = frameAt(slot);
+    want(k);
+    if (idx % CHUNK >= 40) want(slot + CHUNK > maxSlot ? 0 : k + 1);      // on prépare la tranche suivante
+    const st = $("status"); $("scrub").value = slot;
+    if (f === undefined){ st.textContent = t("pas {s} / {m} · chargement…", { s: slot, m: maxSlot }); $("heart").disabled = true; $("flagBtn").disabled = true; return; }
     lctx.putImageData(slotImage(slot), 0, 0);
-    const st = $("status"); st.textContent = "";
     st.textContent = f ? t("pas {s} / {m} · par {name}", { s: slot, m: maxSlot, name: f.name || anon() }) : t("pas {s} / {m} · en attente d'un dessin", { s: slot, m: maxSlot });
-    $("scrub").value = slot;
-    $("heartN").textContent = f ? (votes.get(f.id) || 0) : 0;
+    $("heartN").textContent = f ? (f.v || 0) : 0;
     const mine = f && myVotes.has(f.id);
     $("heart").classList.toggle("on", !!mine); $("heart").firstChild.textContent = mine ? "♥ " : "♡ ";
     $("heart").disabled = !f; $("flagBtn").disabled = !f;
@@ -787,7 +855,11 @@
   function tick(t){
     const dt = t - last; last = t;
     if (playing){ acc += dt; const step = 1000/FPS;
-      if (acc >= step){ acc %= step; idx = (idx+1) % (maxSlot || 8); drawLoop(); } }
+      if (acc >= step){ acc %= step;
+        const nx = (idx + 1) % (maxSlot || 8);
+        // la tranche suivante n'est pas encore arrivée : on attend sur place plutôt que d'afficher un trou
+        if (maxSlot && frameAt(nx + 1) === undefined){ want(chunkOf(nx + 1)); }
+        else { idx = nx; drawLoop(); } } }
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
@@ -810,10 +882,7 @@
     if (m) return m.start + batch.length;
     return null;
   }
-  function guessSlot(){ // estimation quand on n'a pas encore de case : premier trou
-    for (let s = 1; s <= maxSlot + 1; s++) if (!bySlot.has(s)) return s;
-    return maxSlot + 1;
-  }
+  const guessSlot = () => state.nextSlot || maxSlot + 1;   // estimation quand on n'a pas encore de case : premier trou
   async function reserve(n, why){
     if (!online || resvBusy) return null;
     resvBusy = true;
@@ -879,8 +948,10 @@
   function prevPx(k){ // k = 1, 2, 3 pas en arrière
     if (batch.length - k >= 0) return batch[batch.length - k];
     const s = editSlot() - k;
-    if (s < 1) return null;
-    return slotPx(s) || "robot:" + poseOf(s);
+    if (s < 1 || s > maxSlot) return s < 1 ? null : "robot:" + poseOf(s);
+    const f = frameAt(s);
+    if (f === undefined) return null;                // pas encore chargé : il apparaîtra dès que sa tranche arrive
+    return f ? slotImage(s) : "robot:" + poseOf(s);
   }
   function renderEd(){
     const d = pxImage(px);
@@ -891,7 +962,12 @@
       if (typeof g === "string"){ const rob = GUIDE[+g.split(":")[1]];
         for (let i=0;i<N;i++) if (px[i]===0 && rob[i]===1){ d.data[i*4]=Math.round(d.data[i*4]*(1-a)+r*a); d.data[i*4+1]=Math.round(d.data[i*4+1]*(1-a)+gg*a); d.data[i*4+2]=Math.round(d.data[i*4+2]*(1-a)+b*a); }
         continue; }
-      for (let i=0;i<N;i++) if (px[i]===0 && g[i]!==0){ const c=RGB[g[i]];
+      const img = g.data;   // un pas de la marche (image) ou un de mes pas (indices de couleur)
+      for (let i=0;i<N;i++){
+        if (px[i]!==0) continue;
+        let c;
+        if (img){ const o=i*4; if (img[o]===255 && img[o+1]===255 && img[o+2]===255) continue; c=[img[o],img[o+1],img[o+2]]; }
+        else { if (g[i]===0) continue; c=RGB[g[i]]; }
         d.data[i*4]   = Math.round(d.data[i*4]*(1-a)   + (c[0]*.4+r*.6)*a);
         d.data[i*4+1] = Math.round(d.data[i*4+1]*(1-a) + (c[1]*.4+gg*.6)*a);
         d.data[i*4+2] = Math.round(d.data[i*4+2]*(1-a) + (c[2]*.4+b*.6)*a); }
@@ -918,6 +994,7 @@
   }
   function refreshEditor(){
     const s = editSlot(), approx = !currentSlot();
+    if (maxSlot){ want(chunkOf(Math.max(1, s - 7))); want(chunkOf(Math.max(1, s - 1))); }   // seulement les 7 pas d'avant
     $("nextNum").textContent = (approx ? "~" : "") + s;
     $("poseNum").textContent = poseOf(s) + 1;
     renderEd();
@@ -1050,18 +1127,19 @@
   /* ---------- APERÇU DU MOUVEMENT ---------- */
   const isEmpty = p => !p.some(v=>v!==0);
   const myFrames = () => isEmpty(px) ? batch.slice() : [...batch, px.slice()];
-  function contextSeq(firstSlot, count, extra){ // images : `count` cases avant firstSlot, puis `extra`
+  async function contextSeq(firstSlot, count, extra){ // images : `count` cases avant firstSlot, puis `extra`
+    await ensureRange(firstSlot - count, firstSlot - 1);
     const seq = [];
     for (let s = Math.max(1, firstSlot - count); s < firstSlot; s++) seq.push(slotImage(s));
     for (const p of extra) seq.push(pxImage(p));
     return seq;
   }
   let pvTimer = null;
-  $("pvBtn").onclick = () => {
+  $("pvBtn").onclick = async () => {
     const pctx = $("pvCanvas").getContext("2d");
     if (pvTimer){ clearInterval(pvTimer); pvTimer = null; $("pvBtn").textContent = t("▶ jouer"); renderPvStill(); return; }
     const mine = [...batch, px.slice()], first = editSlot() - batch.length;
-    const seq = contextSeq(first, 7, mine); let k = 0;
+    $("pvBtn").disabled = true; const seq = await contextSeq(first, 7, mine); $("pvBtn").disabled = false; let k = 0;
     pctx.putImageData(seq[0],0,0);
     pvTimer = setInterval(() => { k=(k+1)%seq.length; pctx.putImageData(seq[k],0,0); }, 1000/FPS);
     $("pvBtn").textContent = t("■ arrêter");
@@ -1104,13 +1182,14 @@
   async function vote(f){
     const was = myVotes.has(f.id);
     if (was) myVotes.delete(f.id); else myVotes.add(f.id);
-    votes.set(f.id, Math.max(0, (votes.get(f.id)||0) + (was ? -1 : 1)));
+    f.v = Math.max(0, (f.v||0) + (was ? -1 : 1));
     drawLoop();
-    try { const r = await B.vote(f.id); votes.set(f.id, r.count); if (r.on) myVotes.add(f.id); else myVotes.delete(f.id); }
-    catch(e){ toast(e.message); if (was) myVotes.add(f.id); else myVotes.delete(f.id); }
-    drawLoop(); renderTop();
+    try { const r = await B.vote(f.id); f.v = r.count; if (r.on) myVotes.add(f.id); else myVotes.delete(f.id); }
+    catch(e){ toast(e.message); if (was) myVotes.add(f.id); else myVotes.delete(f.id); f.v = Math.max(0, (f.v||0) + (was ? 1 : -1)); }
+    drawLoop(); if ($("ficheModal").classList.contains("open")) renderFiche();
+    clearTimeout(vote.t); vote.t = setTimeout(loadTop, 1500);
   }
-  $("heart").onclick = () => { setPlaying(false); const f = bySlot.get(idx+1); if (f) vote(f); };
+  $("heart").onclick = () => { setPlaying(false); const f = frameAt(idx+1); if (f) vote(f); };
   const flagged = new Set(JSON.parse(store.get("mosaic-flags") || "[]"));
   async function report(f){
     if (flagged.has(f.id)){ toast(t("Tu as déjà signalé ce pas, merci.")); return; }
@@ -1123,49 +1202,77 @@
   let flagArmed = false;
   $("flagBtn").onclick = () => {
     setPlaying(false);
-    const f = bySlot.get(idx+1); if (!f) return;
+    const f = frameAt(idx+1); if (!f) return;
     if (!flagArmed){ flagArmed = true; toast(t("Signaler ce pas comme choquant ? Clique encore sur ⚑ pour confirmer.")); setTimeout(()=>flagArmed=false, 3000); return; }
     flagArmed = false; report(f);
   };
+  // petite vignette d'un pas, dessinée dès que sa tranche est chargée
+  function slotThumb(slot){
+    const c = canvasOf(robotImgs[poseOf(slot)]);
+    const paint = () => c.getContext("2d").putImageData(slotImage(slot), 0, 0);
+    if (frameAt(slot) !== undefined) paint(); else ensureRange(slot, slot).then(paint);
+    return c;
+  }
+
+  /* ---------- COUPS DE CŒUR (calculés par le serveur) ---------- */
+  let topList = [];
+  async function loadTop(){ try { topList = await B.top(); renderTop(); } catch(e){} }
   function renderTop(){
     const box = $("top"); box.innerHTML = "";
-    const ranked = [...bySlot.values()].map(f=>({f,v:votes.get(f.id)||0})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v||a.f.slot-b.f.slot).slice(0,12);
-    if (!ranked.length){ box.append(el("p",{className:"note",textContent:t("Pas encore de coup de cœur. Mets la marche en pause et clique sur ♡ sous l'animation.")})); return; }
-    ranked.forEach((x,r) => {
-      const info = el("div",{}, el("span",{className:"rk",textContent:`#${r+1} `}), t("pas {s} · ♥ {v}", { s: x.f.slot, v: x.v }), el("br"), el("b",{textContent:x.f.name||anon()}));
-      const b = el("button",{className:"card-f"}, canvasOf(pxImage(framePx(x.f))), info);
-      b.onclick = () => openFiche(x.f.slot);
+    if (!topList.length){ box.append(el("p",{className:"note",textContent:t("Pas encore de coup de cœur. Mets la marche en pause et clique sur ♡ sous l'animation.")})); return; }
+    topList.forEach((x,r) => {
+      const info = el("div",{}, el("span",{className:"rk",textContent:`#${r+1} `}), t("pas {s} · ♥ {v}", { s: x.slot, v: x.v }), el("br"), el("b",{textContent:x.name||anon()}));
+      const b = el("button",{className:"card-f"}, slotThumb(x.slot), info);
+      b.onclick = () => openFiche(x.slot);
       box.appendChild(b);
     });
   }
 
-  /* ---------- CRÉDITS ---------- */
+  /* ---------- CRÉDITS (par pages, avec recherche) ---------- */
+  const credits = { items: [], next: null, q: "", busy: false };
+  async function loadCredits(reset){
+    if (credits.busy) return; credits.busy = true;
+    try {
+      const r = await B.credits({ after: reset ? 0 : (credits.next || 0), q: credits.q });
+      credits.items = reset ? r.items : credits.items.concat(r.items); credits.next = r.next;
+      renderCredits();
+    } catch(e){ toast(e.message); }
+    finally { credits.busy = false; }
+  }
   function renderCredits(){
     const box = $("creditList"); box.innerHTML = "";
-    const list = [...bySlot.values()].sort((a,b)=>a.slot-b.slot);
-    if (!list.length){ box.append(el("li",{textContent:t("Personne pour l'instant.")})); return; }
+    const list = credits.items;
+    $("credMore").classList.toggle("hidden", !credits.next);
+    $("credClear").classList.toggle("hidden", !credits.q);
+    if (!list.length){ box.append(el("li",{textContent: credits.q ? t("Aucun résultat.") : t("Personne pour l'instant.")})); return; }
     let i = 0;
     while (i < list.length){
       const f = list[i]; let j = i;
       while (j+1 < list.length && list[j+1].sub===f.sub && list[j+1].slot===list[j].slot+1) j++;
-      box.appendChild(el("li",{}, i===j ? t("n°{a} · ", { a: f.slot }) : t("n°{a}–{z} · ", { a: f.slot, z: list[j].slot }), el("b",{textContent:f.name||anon()}), ` · ${fmtDate(f.t)}`));
+      const num = el("a",{href: B.routeFor ? B.routeFor(f.slot) : "#pas-"+f.slot, textContent: i===j ? t("n°{a}", { a: f.slot }) : t("n°{a}–{z}", { a: f.slot, z: list[j].slot })});
+      num.onclick = (s => e => { e.preventDefault(); openFiche(s); })(f.slot);
+      box.appendChild(el("li",{}, num, " · ", el("b",{textContent:f.name||anon()}), ` · ${fmtDate(f.t)}`));
       i = j+1;
     }
   }
+  $("credMore").onclick = () => loadCredits(false);
+  $("credFind").onsubmit = e => { e.preventDefault(); credits.q = $("credQ").value.trim().slice(0, 24); credits.next = null; loadCredits(true); };
+  $("credClear").onclick = () => { credits.q = ""; $("credQ").value = ""; credits.next = null; loadCredits(true); };
 
   /* ---------- ADMIN (prototype : la propriétaire, directement dans la page) ---------- */
-  function renderAdmin(){
+  async function renderAdmin(){
     const A = B.admin;
     $("admin").classList.toggle("hidden", !(A && A.isOwner));
     if (!(A && A.isOwner)) return;
+    let all = [];
+    try { all = await A.list(); } catch(e){ return; }
     const box = $("adminList"); box.innerHTML = "";
-    const all = [...frames.values()].sort((a,b)=>(b.hidden?1:0)-(a.hidden?1:0) || (b.reports||0)-(a.reports||0) || b.t-a.t);
     if (!all.length){ box.append(el("p",{className:"note",textContent:"Aucun pas pour l'instant."})); return; }
     for (const f of all){
       const info = el("div",{className:"note"}, el("b",{textContent:`Pas n°${f.slot}`,style:"color:var(--paper);font-weight:500"}));
       if (f.hidden) info.append(el("span",{className:"tagr",textContent:"masqué"}));
       else if (f.reports) info.append(el("span",{className:"tagr",textContent:`⚑ ${f.reports}`}));
-      info.append(el("br"), `${f.name||"anonyme"} · ${fmtDate(f.t)} · ♥ ${votes.get(f.id)||0}`);
+      info.append(el("br"), `${f.name||"anonyme"} · ${fmtDate(f.t)} · ♥ ${f.v||0}`);
       const acts = el("div",{style:"display:flex;flex-direction:column;gap:6px"});
       if (f.reports || f.hidden){ const ok = el("button",{className:"ghostbtn",textContent:"Garder"}); ok.onclick = async () => { ok.disabled = true; try { await A.restore(f.id); toast("Pas rétabli, signalements effacés."); } catch(e){ toast(e.message); ok.disabled=false; } }; acts.append(ok); }
       const del = el("button",{className:"del",textContent:"Retirer"}); let armed = false;
@@ -1174,23 +1281,29 @@
         del.disabled = true; try { await A.remove(f.id); toast(`Pas n°${f.slot} retiré : le robot reprend sa case.`); } catch(e){ toast(e.message); del.disabled=false; }
       };
       acts.append(del);
-      box.appendChild(el("div",{className:"admin-row"}, canvasOf(pxImage(framePx(f))), info, acts));
+      box.appendChild(el("div",{className:"admin-row"}, canvasOf(pxImage(dec(f.rle) || new Uint8Array(N))), info, acts));
     }
   }
 
   /* ---------- FICHE D'UN PAS ---------- */
   let ficheSlot = 0, ficheTimer = null;
-  function openFiche(slot){
-    ficheSlot = slot; setPlaying(false);
-    const f = bySlot.get(slot);
-    $("fTitle").textContent = t("Pas n°{s}", { s: slot });
-    $("fCanvas").getContext("2d").putImageData(slotImage(slot),0,0);
+  function renderFiche(){
+    const slot = ficheSlot, f = frameAt(slot);
+    want(chunkOf(slot));
+    if (!ficheTimer) $("fCanvas").getContext("2d").putImageData(slotImage(slot),0,0);
     const meta = $("fMeta"); meta.textContent = "";
-    if (f){
-      meta.append(t("dessiné par "), el("b",{textContent:f.name||anon()}), t(" · {d} · pose {p}/8 · ♥ {v}", { d: fmtDate(f.t), p: poseOf(slot)+1, v: votes.get(f.id)||0 }), el("br"),
+    if (f === undefined) meta.append(t("Chargement…"));
+    else if (f){
+      meta.append(t("dessiné par "), el("b",{textContent:f.name||anon()}), t(" · {d} · pose {p}/8 · ♥ {v}", { d: fmtDate(f.t), p: poseOf(slot)+1, v: f.v||0 }), el("br"),
         CONF.nft ? t("Ce pas est un NFT qui appartient à son auteur.") : "");
     } else meta.append(t("Cette case attend encore son dessin (pose {p}/8) : c'est le robot qui marche à sa place.", { p: poseOf(slot)+1 }));
-    $("fFlag").classList.toggle("hidden", !f); $("fVideo").disabled = false;
+    $("fFlag").classList.toggle("hidden", !f);
+  }
+  function openFiche(slot){
+    ficheSlot = slot; setPlaying(false); clearInterval(ficheTimer); ficheTimer = null;
+    $("fTitle").textContent = t("Pas n°{s}", { s: slot });
+    renderFiche();
+    $("fVideo").disabled = false;
     $("fNote").classList.add("hidden"); $("vidProg").classList.add("hidden");
     $("fLoop").textContent = t("▶ voir le mouvement"); $("fFlag").textContent = t("⚑ signaler"); $("fVideo").textContent = t("vidéo pour Instagram");
     $("ficheModal").classList.add("open");
@@ -1203,10 +1316,13 @@
   $("fClose").onclick = closeFiche;
   $("ficheModal").addEventListener("click", e => { if (e.target.id==="ficheModal") closeFiche(); });
   $("fGo").onclick = () => { idx = ficheSlot - 1; drawLoop(); closeFiche(); window.scrollTo({top:0,behavior:"smooth"}); };
-  $("fLoop").onclick = () => {
+  $("fLoop").onclick = async () => {
     const c = $("fCanvas").getContext("2d");
     if (ficheTimer){ clearInterval(ficheTimer); ficheTimer = null; c.putImageData(slotImage(ficheSlot),0,0); $("fLoop").textContent = t("▶ voir le mouvement"); return; }
-    const seq = []; for (let s = Math.max(1, ficheSlot-4); s <= Math.min(Math.max(maxSlot, ficheSlot), ficheSlot+3); s++) seq.push(slotImage(s));
+    const a = Math.max(1, ficheSlot-4), z = Math.min(Math.max(maxSlot, ficheSlot), ficheSlot+3);
+    $("fLoop").disabled = true; await ensureRange(a, z); $("fLoop").disabled = false;
+    if (ficheTimer) return;
+    const seq = []; for (let s = a; s <= z; s++) seq.push(slotImage(s));
     let k = 0; ficheTimer = setInterval(() => { k=(k+1)%seq.length; c.putImageData(seq[k],0,0); }, 1000/FPS);
     $("fLoop").textContent = t("■ arrêter");
   };
@@ -1217,7 +1333,7 @@
   };
   let ficheFlagArmed = false;
   $("fFlag").onclick = () => {
-    const f = bySlot.get(ficheSlot); if (!f) return;
+    const f = frameAt(ficheSlot); if (!f) return;
     if (!ficheFlagArmed){ ficheFlagArmed = true; $("fFlag").textContent = t("⚑ confirmer le signalement"); setTimeout(()=>{ ficheFlagArmed=false; $("fFlag").textContent=t("⚑ signaler"); }, 3000); return; }
     ficheFlagArmed = false; $("fFlag").textContent = t("⚑ signaler"); report(f);
   };
@@ -1236,9 +1352,10 @@
     const btn = $("fVideo"); btn.disabled = true; btn.textContent = t("création de la vidéo…");
     const prog = $("vidProg"); prog.classList.remove("hidden"); prog.firstChild.style.width = "0";
     try {
-      const f = bySlot.get(slot);
-      const seq = [];
       const from = Math.max(1, slot - 7), to = mineOverride ? slot - 1 : slot;
+      await ensureRange(from, to);
+      const f = frameAt(slot);
+      const seq = [];
       for (let s = from; s <= to; s++) seq.push(slotImage(s));
       if (mineOverride) mineOverride.forEach(p => seq.push(pxImage(p)));
       const loops = Math.max(2, Math.ceil(40 / seq.length));
@@ -1278,6 +1395,134 @@
     } finally { btn.disabled = false; btn.textContent = t("vidéo pour Instagram"); prog.classList.add("hidden"); }
   }
 
+  /* ---------- VUE MOSAÏQUE : toute la marche d'un coup d'œil, zoomable comme une carte ----------
+     De loin : une image où chaque pas est un point de sa couleur moyenne. De près : les vrais dessins, tranche par tranche. */
+  const mv = $("mosaic"), mctx = mv.getContext("2d");
+  const CW = 9, CH = 16, ROWS_PER_CHUNK = CHUNK / SHEET_COLS;          // un pas = 9 × 16 unités (les proportions du dessin)
+  let mImg = null, mImgAt = 0, mView = null, mVisible = false, mHover = 0;
+  const lastK = () => chunkOf(Math.max(1, maxSlot));
+  const usedCols = () => Math.min(MOSAIC_COLS, lastK() + 1) * SHEET_COLS;           // largeur utile, en pas
+  const usedRows = () => Math.ceil((lastK() + 1) / MOSAIC_COLS) * ROWS_PER_CHUNK;   // hauteur utile, en pas
+  const dpr = () => Math.min(2, window.devicePixelRatio || 1);
+  function mvResize(){
+    const r = mv.getBoundingClientRect(), w = Math.round(r.width * dpr()), h = Math.round(r.height * dpr());
+    if (w && h && (mv.width !== w || mv.height !== h)){ mv.width = w; mv.height = h; return true; }
+    return false;
+  }
+  const minScale = () => Math.min(mv.width / (usedCols() * CW), mv.height / (usedRows() * CH)) * .9;
+  const maxScale = () => 12 * dpr();
+  function mvFit(toEnd){
+    const s = Math.min(mv.width / (usedCols() * CW), maxScale()), totalH = usedRows() * CH * s;
+    mView = { s, x: (mv.width - usedCols() * CW * s) / 2, y: totalH > mv.height && toEnd ? mv.height - totalH : Math.max(0, (mv.height - totalH) / 2) };
+  }
+  function mvClamp(){
+    const v = mView; v.s = Math.min(maxScale(), Math.max(minScale(), v.s));
+    const tw = usedCols() * CW * v.s, th = usedRows() * CH * v.s;
+    v.x = Math.min(mv.width / 2, Math.max(mv.width / 2 - tw, v.x));
+    v.y = Math.min(mv.height / 2, Math.max(mv.height / 2 - th, v.y));
+  }
+  // position d'un pas dans la mosaïque (en pas)
+  function cellOf(slot){ const k = chunkOf(slot), i = (slot - 1) % CHUNK;
+    return [(k % MOSAIC_COLS) * SHEET_COLS + i % SHEET_COLS, Math.floor(k / MOSAIC_COLS) * ROWS_PER_CHUNK + Math.floor(i / SHEET_COLS)]; }
+  function slotAt(px, py){
+    const v = mView; const cx = Math.floor((px - v.x) / (CW * v.s)), cy = Math.floor((py - v.y) / (CH * v.s));
+    if (cx < 0 || cy < 0 || cx >= usedCols()) return 0;
+    const k = Math.floor(cy / ROWS_PER_CHUNK) * MOSAIC_COLS + Math.floor(cx / SHEET_COLS), i = (cy % ROWS_PER_CHUNK) * SHEET_COLS + cx % SHEET_COLS;
+    const slot = k * CHUNK + i + 1;
+    return slot <= maxSlot ? slot : 0;
+  }
+  function drawMosaic(){
+    if (!mVisible || !maxSlot) { if (mVisible) { mctx.clearRect(0, 0, mv.width, mv.height); $("mvInfo").textContent = t("La mosaïque apparaîtra avec les premiers pas."); } return; }
+    if (mvResize() || !mView) mvFit(true);
+    mvClamp();
+    const v = mView, cw = CW * v.s, ch = CH * v.s;
+    mctx.clearRect(0, 0, mv.width, mv.height);
+    mctx.imageSmoothingEnabled = false;
+    mctx.fillStyle = "rgba(244,239,230,.06)";
+    mctx.fillRect(v.x, v.y, usedCols() * cw, usedRows() * ch);
+    if (mImg){
+      const sh = Math.min(mImg.height, usedRows()), sw = Math.min(mImg.width, usedCols());
+      mctx.drawImage(mImg, 0, 0, sw, sh, v.x, v.y, sw * cw, sh * ch);
+    }
+    // assez près : les vrais dessins, pour les tranches visibles (24 au plus, les plus proches du centre)
+    if (cw / dpr() >= 27){
+      const kw = SHEET_COLS * cw, kh = ROWS_PER_CHUNK * ch;
+      const c0 = Math.max(0, Math.floor(-v.x / kw)), c1 = Math.min(MOSAIC_COLS - 1, Math.floor((mv.width - v.x) / kw));
+      const r0 = Math.max(0, Math.floor(-v.y / kh)), r1 = Math.floor((mv.height - v.y) / kh);
+      const ks = [];
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++){ const k = r * MOSAIC_COLS + c; if (k <= lastK()) ks.push(k); }
+      const mx = mv.width / 2, my = mv.height / 2;
+      ks.sort((a, b) => Math.hypot(v.x + (a % MOSAIC_COLS + .5) * kw - mx, v.y + (Math.floor(a / MOSAIC_COLS) + .5) * kh - my)
+                      - Math.hypot(v.x + (b % MOSAIC_COLS + .5) * kw - mx, v.y + (Math.floor(b / MOSAIC_COLS) + .5) * kh - my));
+      for (const k of ks.slice(0, 24)){
+        const c = cache.get(k); want(k);
+        if (!c || !c.img) continue;
+        const x = v.x + (k % MOSAIC_COLS) * kw, y = v.y + Math.floor(k / MOSAIC_COLS) * kh;
+        for (const slot of c.frames.keys()){ const i = (slot - 1) % CHUNK;
+          mctx.fillStyle = "#fff"; mctx.fillRect(x + (i % SHEET_COLS) * cw, y + Math.floor(i / SHEET_COLS) * ch, cw, ch); }
+        mctx.drawImage(c.img, x, y, kw, kh);
+      }
+    }
+    // le pas qui joue en ce moment dans le header, et celui sous la souris
+    const mark = (slot, color, lw) => { const [cx, cy] = cellOf(slot); mctx.strokeStyle = color; mctx.lineWidth = lw * dpr();
+      mctx.strokeRect(v.x + cx * cw - lw, v.y + cy * ch - lw, cw + 2 * lw, ch + 2 * lw); };
+    mark(idx + 1, "#ffc825", 2);
+    if (mHover) mark(mHover, "#f4efe6", 1);
+    mvInfo();
+  }
+  function mvInfo(){
+    const info = $("mvInfo");
+    if (mHover){ const f = frameAt(mHover);
+      info.textContent = f ? t("pas n°{s} · par {name} — clique pour ouvrir sa fiche", { s: nf(mHover), name: f.name || anon() })
+                           : f === null ? t("pas n°{s} · en attente d'un dessin", { s: nf(mHover) }) : t("pas n°{s}", { s: nf(mHover) }); }
+    else info.textContent = t("{n} pas · glisse pour te déplacer, molette ou deux doigts pour zoomer", { n: nf(maxSlot) });
+  }
+  async function refreshMosaicImage(force){
+    if (!mVisible || !maxSlot) return;
+    if (!force && Date.now() - mImgAt < 60000) return;
+    mImgAt = Date.now();
+    try { mImg = await B.mosaicImage(); drawMosaic(); } catch(e){ mImgAt = 0; }
+  }
+  new IntersectionObserver(es => { mVisible = es.some(e => e.isIntersecting); if (mVisible){ drawMosaic(); refreshMosaicImage(!mImg); } }, { rootMargin: "200px" }).observe(mv);
+  window.addEventListener("resize", () => { if (mVisible) drawMosaic(); });
+  // déplacement, zoom à la molette, au pincement, et clic pour ouvrir la fiche
+  const mPtrs = new Map(); let mDrag = null, mPinch = null, mMoved = 0;
+  const mPos = e => { const r = mv.getBoundingClientRect(); return [(e.clientX - r.left) * dpr(), (e.clientY - r.top) * dpr()]; };
+  function mZoomAt(px, py, f){ const v = mView, s = Math.min(maxScale(), Math.max(minScale(), v.s * f)); v.x = px - (px - v.x) * s / v.s; v.y = py - (py - v.y) * s / v.s; v.s = s; drawMosaic(); }
+  mv.addEventListener("pointerdown", e => {
+    if (!mView) return; e.preventDefault(); mv.setPointerCapture(e.pointerId);
+    mPtrs.set(e.pointerId, mPos(e)); mMoved = 0;
+    if (mPtrs.size === 2){ const [a, b] = [...mPtrs.values()]; mPinch = { d: Math.hypot(a[0]-b[0], a[1]-b[1]), s: mView.s, x: mView.x, y: mView.y, mx: (a[0]+b[0])/2, my: (a[1]+b[1])/2 }; mDrag = null; }
+    else { const [x, y] = mPos(e); mDrag = { x, y, vx: mView.x, vy: mView.y }; }
+  });
+  mv.addEventListener("pointermove", e => {
+    if (!mView) return;
+    const [x, y] = mPos(e);
+    if (mPtrs.has(e.pointerId)) mPtrs.set(e.pointerId, [x, y]);
+    if (mPinch && mPtrs.size === 2){
+      const [a, b] = [...mPtrs.values()], s = Math.min(maxScale(), Math.max(minScale(), mPinch.s * Math.hypot(a[0]-b[0], a[1]-b[1]) / mPinch.d));
+      const mx = (a[0]+b[0])/2, my = (a[1]+b[1])/2;
+      mView.s = s; mView.x = mx - (mPinch.mx - mPinch.x) * s / mPinch.s; mView.y = my - (mPinch.my - mPinch.y) * s / mPinch.s;
+      mMoved = 99; drawMosaic(); return;
+    }
+    if (mDrag){ mMoved = Math.max(mMoved, Math.hypot(x - mDrag.x, y - mDrag.y)); mView.x = mDrag.vx + x - mDrag.x; mView.y = mDrag.vy + y - mDrag.y; drawMosaic(); return; }
+    const s = slotAt(x, y); if (s !== mHover){ mHover = s; if (s) want(chunkOf(s)); drawMosaic(); }
+  });
+  const mEnd = e => {
+    const wasTap = mPtrs.size === 1 && mDrag && mMoved < 6 * dpr();
+    mPtrs.delete(e.pointerId); if (mPtrs.size < 2) mPinch = null;
+    if (!mPtrs.size){ mDrag = null; if (wasTap && e.type === "pointerup"){ const s = slotAt(...mPos(e)); if (s) openFiche(s); } }
+  };
+  mv.addEventListener("pointerup", mEnd); mv.addEventListener("pointercancel", mEnd);
+  mv.addEventListener("pointerleave", () => { if (mHover && !mDrag){ mHover = 0; drawMosaic(); } });
+  mv.addEventListener("wheel", e => { if (!mView) return; e.preventDefault(); const [x, y] = mPos(e); mZoomAt(x, y, Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015))); }, { passive: false });
+  $("mvIn").onclick = () => mView && mZoomAt(mv.width / 2, mv.height / 2, 1.6);
+  $("mvOut").onclick = () => mView && mZoomAt(mv.width / 2, mv.height / 2, 1 / 1.6);
+  $("mvAll").onclick = () => { if (!maxSlot) return; mView = { s: minScale(), x: 0, y: 0 }; const v = mView; v.x = (mv.width - usedCols() * CW * v.s) / 2; v.y = (mv.height - usedRows() * CH * v.s) / 2; drawMosaic(); };
+  $("mvNow").onclick = () => { if (!maxSlot) return;   // zoome sur le pas qui joue dans le header
+    const [cx, cy] = cellOf(idx + 1); mView.s = Math.max(mView.s, 40 / CW * dpr()); mView.x = mv.width / 2 - (cx + .5) * CW * mView.s; mView.y = mv.height / 2 - (cy + .5) * CH * mView.s; drawMosaic(); };
+  setInterval(() => { if (mVisible && maxSlot) drawMosaic(); }, 500);   // suit le pas qui joue
+
   /* ---------- PAIEMENT ---------- */
   const prev = $("prev"), pctx = prev.getContext("2d"); let prevTimer=null, tsToken = "", tsWidget = null;
   function loadTurnstile(){
@@ -1302,7 +1547,7 @@
     $("mPrice").textContent = euros(mine.length);
     $("mSig").textContent = $("sig").value.trim() || anon();
     $("confirm").textContent = CONF.payment === "mock" ? t("Simuler le paiement") : t("Payer {p}", { p: euros(mine.length) });
-    const seq = contextSeq(a, 3, mine); let k=0;
+    const seq = await contextSeq(a, 3, mine); let k=0;
     clearInterval(prevTimer); pctx.putImageData(seq[0],0,0);
     prevTimer = setInterval(()=>{ k=(k+1)%seq.length; pctx.putImageData(seq[k],0,0); }, 1000/FPS);
     const free = mine.length >= 3;
@@ -1325,6 +1570,7 @@
   function onPublished(n, slot, mine){
     snapshot(); px.fill(0); batch = []; saveBatch(); store.set("mosaic-draft", enc(px)); renderBatch(); refreshEditor();
     store.del("mosaic-pending");
+    clearTimeout(listsTimer); listsTimer = setTimeout(refreshLists, 2500);
     if (slot){ idx = Math.max(0, slot - 1); }
     setPlaying(true);
     toast(n > 1 ? t("Merci ! Tes {n} pas sont dans la marche.", { n }) + (CONF.nft ? t(" Tes NFT arrivent par e-mail.") : "")
@@ -1394,7 +1640,7 @@
     $("playBtn").textContent = playing ? t("❚❚ pause") : t("▶ lecture");
     if (!pvTimer) $("pvBtn").textContent = t("▶ jouer");
     setColor(color);
-    renderBatch(); renderCounters(); drawLoop(); renderResv(); renderTop(); renderCredits(); refreshEditor();
+    renderBatch(); renderCounters(); drawLoop(); renderResv(); renderTop(); renderCredits(); refreshEditor(); drawMosaic();
     if ($("ficheModal").classList.contains("open")) openFiche(ficheSlot);
   }
   document.querySelectorAll(".langSw button").forEach(x => x.onclick = () => { I18N.set(x.dataset.lang, true); applyLang(); });
@@ -1402,8 +1648,10 @@
   /* ---------- DÉMARRAGE ---------- */
   applyLang();
   (async () => {
-    try { CONF = Object.assign(CONF, await B.start({ onFrames, onState, onVotes })); }
+    try { CONF = Object.assign(CONF, await B.start({ onState })); }
     catch(e){ $("status").textContent = t("La marche ne répond pas pour l'instant…"); }
+    loadMyVotes(); loadTop(); loadCredits(true); renderAdmin();
+    setInterval(() => { if (!document.hidden) loadTop(); }, 60000);
     if (!I18N.remembered() && CONF.country) I18N.set(I18N.detect(CONF.country));
     setupConsent(); applyLang();
     handleReturn(); handleRoute();

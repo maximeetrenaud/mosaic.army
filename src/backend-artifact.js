@@ -3,7 +3,8 @@
   const FMT = "v3", WINDOW = 8, RESV_MS = 5 * 60 * 1000, QUEUE_MS = 60 * 1000, HIDE_AT = 3;
   const ARTIFACT_URL = "https://claude.ai/artifact/HqrcssHYT1PSpkEhQDAMvp";
   let db = null, uid = null, H = null;
-  let frameDocs = [], resvDocs = new Map(), voteDocs = [], reportDocs = [];
+  let frameDocs = [], resvDocs = new Map(), voteDocs = [], reportDocs = [], revN = 1;
+  const M = () => window.Mosaic;
   const rid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
   const err = m => new Error(window.I18N ? I18N.t(m) : m);
 
@@ -18,6 +19,9 @@
     return out;
   }
   function liveSlots(){ const s = new Set(); for (const f of allFrames()) if (!f.hidden) s.add(f.slot); return s; }
+  // pas visibles, un par case (le plus ancien gagne)
+  function liveBySlot(){ const m = new Map(); for (const f of allFrames()){ if (f.hidden) continue; const c = m.get(f.slot); if (!c || f.t < c.t) m.set(f.slot, f); } return m; }
+  function voteCounts(){ const c = new Map(); for (const d of voteDocs) for (const id of new Set(d.ids)) c.set(id, (c.get(id)||0)+1); return c; }
   const active = r => r && r.until > Date.now();
   function reservedOthers(){ const occ = new Set();
     for (const [id, r] of resvDocs) if (id !== uid && active(r) && !r.queued) for (let k = 0; k < r.n; k++) occ.add(r.start + k);
@@ -37,14 +41,43 @@
   function emitState(){
     if (!H) return;
     const act = [...resvDocs.entries()].filter(([id, r]) => id !== uid && active(r) && !r.queued);
-    H.onState({ me: myState(), drawing: act.length, queueLen: queueList().length, artists: frameDocs.filter(d => d.items.length).length });
+    const live = liveSlots(); let max = 0; for (const x of live) if (x > max) max = x;
+    H.onState({ me: myState(), drawing: act.length, queueLen: queueList().length, artists: frameDocs.filter(d => d.items.length).length,
+      live: live.size, maxSlot: max, rev: revN, nextSlot: findStart(1, live, reservedOthers()) || max + 1 });
   }
-  function emitFrames(){ if (H) H.onFrames(allFrames().map(f => Object.assign({}, f)), true); }
-  function emitVotes(){
-    if (!H) return;
-    const counts = {}; let mine = [];
-    for (const d of voteDocs){ const s = new Set(d.ids); for (const id of s) counts[id] = (counts[id]||0)+1; if (d.id === uid) mine = [...s]; }
-    H.onVotes({ counts, mine });
+  const changed = () => { revN++; sheets.clear(); emitState(); };
+
+  /* ---------- tranches de 64 pas, fabriquées ici à partir de la base ---------- */
+  const sheets = new Map();
+  function buildChunk(k){
+    const { W, H: Hh, CHUNK, SHEET_COLS, RGB, dec } = M();
+    const by = liveBySlot(), votes = voteCounts(), frames = [];
+    const cv = document.createElement("canvas"); cv.width = SHEET_COLS * W; cv.height = CHUNK / SHEET_COLS * Hh;
+    const ctx = cv.getContext("2d");
+    for (let i = 0; i < CHUNK; i++){
+      const slot = k * CHUNK + i + 1, f = by.get(slot); if (!f) continue;
+      frames.push({ slot, id: f.id, name: f.name, t: f.t, sub: f.sub, v: votes.get(f.id) || 0 });
+      const p = dec(f.rle) || new Uint8Array(W * Hh), d = new ImageData(W, Hh);
+      for (let n = 0; n < W * Hh; n++){ const c = RGB[p[n]] || [255,255,255]; d.data[n*4] = c[0]; d.data[n*4+1] = c[1]; d.data[n*4+2] = c[2]; d.data[n*4+3] = 255; }
+      ctx.putImageData(d, (i % SHEET_COLS) * W, Math.floor(i / SHEET_COLS) * Hh);
+    }
+    return { rev: revN, frames, img: frames.length ? cv : null };
+  }
+  function mosaicCanvas(){
+    const { W, H: Hh, N, CHUNK, SHEET_COLS, MOSAIC_COLS, RGB, dec } = M();
+    const by = liveBySlot(); let max = 0; for (const x of by.keys()) if (x > max) max = x;
+    const chunks = Math.max(1, Math.ceil(max / CHUNK)), rowsPer = CHUNK / SHEET_COLS;
+    const cv = document.createElement("canvas"); cv.width = MOSAIC_COLS * SHEET_COLS; cv.height = Math.ceil(chunks / MOSAIC_COLS) * rowsPer;
+    const d = new ImageData(cv.width, cv.height);
+    for (const [slot, f] of by){
+      const p = dec(f.rle); let r = 0, g = 0, b = 0, n = 0;
+      if (p) for (let i = 0; i < N; i++) if (p[i]){ const c = RGB[p[i]]; r += c[0]; g += c[1]; b += c[2]; n++; }
+      const k = Math.floor((slot - 1) / CHUNK), i = (slot - 1) % CHUNK;
+      const x = (k % MOSAIC_COLS) * SHEET_COLS + i % SHEET_COLS, y = Math.floor(k / MOSAIC_COLS) * rowsPer + Math.floor(i / SHEET_COLS), o = (y * cv.width + x) * 4;
+      d.data[o] = n ? r / n : 255; d.data[o+1] = n ? g / n : 255; d.data[o+2] = n ? b / n : 255; d.data[o+3] = 255;
+    }
+    cv.getContext("2d").putImageData(d, 0, 0);
+    return cv;
   }
 
   /* ---------- réservation : fenêtre de 8 cases, trous d'abord, file d'attente ---------- */
@@ -98,18 +131,33 @@
       db.collection("frames").onSnapshot(snap => {
         frameDocs = snap.docs.map(doc => ({ id: doc.id, items: ((doc.data()||{}).items || []).filter(it => it && it.fmt === FMT && typeof it.id === "string" && Number.isInteger(it.slot) && it.slot > 0 && typeof it.px === "string")
           .map(it => ({ id: it.id, slot: it.slot, t: +it.t || 0, name: typeof it.name === "string" ? it.name.slice(0,24) : "", px: it.px })) }));
-        emitFrames(); emitState();
+        changed();
       }, () => {});
       db.collection("resv").onSnapshot(snap => {
         resvDocs = new Map(snap.docs.map(doc => { const v = doc.data() || {};
           return [doc.id, { start: v.start|0, n: Math.max(1, Math.min(24, v.n|0)), at: +v.at || 0, until: +v.until || 0, queued: !!v.queued, qat: +v.qat || 0 }]; }));
         emitState(); resolveConflicts();
       }, () => {});
-      db.collection("votes").onSnapshot(snap => { voteDocs = snap.docs.map(doc => ({ id: doc.id, ids: ((doc.data()||{}).ids || []).filter(x => typeof x === "string").slice(0, 2000) })); emitVotes(); }, () => {});
-      db.collection("reports").onSnapshot(snap => { reportDocs = snap.docs.map(doc => ({ id: doc.id, ids: ((doc.data()||{}).ids || []).filter(x => typeof x === "string").slice(0, 2000) })); emitFrames(); }, () => {});
+      db.collection("votes").onSnapshot(snap => { voteDocs = snap.docs.map(doc => ({ id: doc.id, ids: ((doc.data()||{}).ids || []).filter(x => typeof x === "string").slice(0, 2000) })); changed(); }, () => {});
+      db.collection("reports").onSnapshot(snap => { reportDocs = snap.docs.map(doc => ({ id: doc.id, ids: ((doc.data()||{}).ids || []).filter(x => typeof x === "string").slice(0, 2000) })); changed(); }, () => {});
       setInterval(emitState, 5000);
       return conf;
     },
+    async getChunk(k){ const key = k + ":" + revN; if (!sheets.has(key)) sheets.set(key, buildChunk(k)); return sheets.get(key); },
+    async mosaicImage(){ return mosaicCanvas(); },
+    async top(){
+      const by = liveBySlot(), votes = voteCounts();
+      return [...by.values()].map(f => ({ slot: f.slot, id: f.id, name: f.name, v: votes.get(f.id) || 0 })).filter(x => x.v > 0).sort((a, b) => b.v - a.v || a.slot - b.slot).slice(0, 12);
+    },
+    async credits({ after, q }){
+      let list = [...liveBySlot().values()].sort((a, b) => a.slot - b.slot).map(f => ({ slot: f.slot, name: f.name, t: f.t, sub: f.sub }));
+      q = (q || "").trim();
+      if (/^\d+$/.test(q)){ after = +q - 1; q = ""; }
+      if (q){ const l = q.toLowerCase(); return { items: list.filter(f => f.name.toLowerCase().startsWith(l)).slice(0, 200), next: null }; }
+      list = list.filter(f => f.slot > (after || 0));
+      return list.length > 300 ? { items: list.slice(0, 300), next: list[299].slot } : { items: list, next: null };
+    },
+    async myVotes(){ return (voteDocs.find(d => d.id === uid) || { ids: [] }).ids; },
     reserve,
     async release(){ if (db && uid){ try { await db.doc("resv/" + uid).delete(); resvDocs.delete(uid); emitState(); } catch(e){} } },
     async publish({ frames, name }){
@@ -153,6 +201,8 @@
 
   const adminApi = {
     isOwner: false,
+    async list(){ const votes = voteCounts();
+      return allFrames().map(f => Object.assign({ v: votes.get(f.id) || 0 }, f)).sort((a,b)=>(b.hidden?1:0)-(a.hidden?1:0) || (b.reports||0)-(a.reports||0) || b.t-a.t); },
     async remove(id){
       const f = allFrames().find(x => x.id === id); if (!f) throw err("Pas introuvable");
       const ref = db.doc("frames/" + f.doc), cur = await ref.get();

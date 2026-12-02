@@ -27,6 +27,8 @@
   .stat{border:1px solid var(--line);padding:12px}
   .stat b{display:block;font-family:"Silkscreen",monospace;font-size:24px;color:var(--yellow);font-weight:400}
   .cfg{font-size:12px;color:var(--muted);margin-bottom:22px}
+  .find{display:flex;gap:6px;margin-bottom:12px}.find input{width:180px}
+  .pager{display:flex;gap:10px;align-items:center;justify-content:center;margin:16px 0}
   .filters{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
   .filters button{border:1px solid var(--line);background:transparent;padding:5px 10px;cursor:pointer}
   .filters button.on{background:var(--paper);color:var(--ink);border-color:var(--paper)}
@@ -58,7 +60,9 @@
     <div class="filters" id="filters">
       <button data-f="all" class="on">tous</button><button data-f="reported">signalés</button><button data-f="live">en ligne</button><button data-f="removed">retirés</button><button data-f="nft">NFT à surveiller</button>
     </div>
+    <form class="find" id="find"><input id="slotQ" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="aller au pas n°…" aria-label="Numéro du pas"><button class="btn">Chercher</button><button class="btn" type="button" id="clearQ" hidden>Tout afficher</button></form>
     <div id="list"></div>
+    <div class="pager"><button class="btn" id="prev">← plus récents</button><span class="muted" id="pageNo"></span><button class="btn" id="next">plus anciens →</button></div>
   </div>
 </div>
 <script>
@@ -66,7 +70,7 @@
   const { W, H, N, RGB, dec } = window.Mosaic;
   const $ = id => document.getElementById(id);
   let token = ""; try { token = sessionStorage.getItem("mosaic-admin") || ""; } catch(e){}
-  let data = null, filter = "all";
+  let data = null, filter = "all", page = 0, slotQ = "";
 
   async function call(path, method){
     const r = await fetch(path, { method: method || "GET", headers: { Authorization: "Bearer " + token, "X-Admin-Key": token } });
@@ -85,7 +89,8 @@
 
   async function load(){
     try {
-      data = await call("/api/admin/overview");
+      const qs = new URLSearchParams({ filter, page }); if (slotQ) qs.set("slot", slotQ);
+      data = await call("/api/admin/overview?" + qs);
       $("login").hidden = true; $("panel").hidden = false; $("err").textContent = "";
       try { sessionStorage.setItem("mosaic-admin", token); } catch(e){}
       render();
@@ -102,9 +107,9 @@
       .forEach(([k,v]) => { const d=document.createElement("div"); d.className="stat"; d.append(Object.assign(document.createElement("b"),{textContent:v}), k); $("stats").append(d); });
     $("cfg").textContent = `Paiement : ${data.config.payment} · NFT : ${data.config.nft} · adresse publique : ${data.config.publicUrl} · ${data.config.window} personnes à la fois · masqué après ${data.config.reportHide} signalements`;
     const list = $("list"); list.innerHTML = "";
-    const rows = data.frames.filter(f => filter==="all" || (filter==="live" && f.status==="live") || (filter==="removed" && f.status==="removed")
-      || (filter==="reported" && f.status!=="removed" && (f.reports > 0 || f.status==="hidden"))
-      || (filter==="nft" && f.nft && ["failed","retry","pending"].includes(f.nft.status)));
+    const rows = data.frames;
+    $("prev").disabled = page === 0; $("next").disabled = !data.more; $("pageNo").textContent = "page " + (page + 1);
+    $("clearQ").hidden = !slotQ;
     if (!rows.length){ list.append(Object.assign(document.createElement("p"),{className:"muted",textContent:"Rien à afficher."})); return; }
     for (const f of rows){
       const row = document.createElement("div"); row.className = "row" + (f.status==="removed" ? " removed" : "");
@@ -139,8 +144,13 @@
     };
     return b;
   }
-  $("filters").onclick = e => { const f = e.target.dataset.f; if (!f) return; filter = f;
-    [...$("filters").children].forEach(b => b.classList.toggle("on", b.dataset.f===f)); render(); };
+  $("filters").onclick = e => { const f = e.target.dataset.f; if (!f) return; filter = f; page = 0;
+    [...$("filters").children].forEach(b => b.classList.toggle("on", b.dataset.f===f)); load(); };
+  $("prev").onclick = () => { if (page > 0){ page--; load(); } };
+  $("next").onclick = () => { if (data && data.more){ page++; load(); } };
+  $("find").onsubmit = e => { e.preventDefault(); slotQ = $("slotQ").value.replace(/\D/g, ""); page = 0;
+    filter = "all"; [...$("filters").children].forEach(b => b.classList.toggle("on", b.dataset.f==="all")); load(); };
+  $("clearQ").onclick = () => { slotQ = ""; $("slotQ").value = ""; page = 0; load(); };
   $("login").onsubmit = e => { e.preventDefault(); token = $("pwd").value; load(); };
   if (token) load();
   setInterval(() => { if (data && !document.hidden) load(); }, 20000);

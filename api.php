@@ -64,26 +64,64 @@ try {
             'turnstileSiteKey' => (string) cfg('turnstile.site_key', ''), 'gtmId' => preg_match('/^GTM-[A-Z0-9]+$/', $gtm) ? $gtm : '', 'nft' => nft_on(), 'country' => visitor_country()]);
     }
 
-    /* ---------- la marche : envoyée par pages, seulement ce qui est nouveau ---------- */
-    if ($r === 'frames' && method('GET')) {
-        $epoch = meta_get('epoch'); $asked = (string) ($_GET['epoch'] ?? '');
-        $full = $asked !== (string) $epoch;
-        $after = ($full && $asked !== '') ? 0 : max(0, (int) ($_GET['after'] ?? 0));
-        $limit = min(2000, max(1, (int) ($_GET['limit'] ?? 1000)));
-        $rows = q("SELECT id, seq, slot, t, name, px, submission_id FROM ma_frames WHERE status = 'live' AND seq > ? ORDER BY seq LIMIT " . ($limit + 1), [$after])->fetchAll();
-        $more = count($rows) > $limit; if ($more) array_pop($rows);
-        send(200, ['epoch' => $epoch, 'seq' => meta_get('seq'), 'full' => $full, 'more' => $more,
-            'frames' => array_map(fn($f) => ['id' => $f['id'], 'seq' => (int) $f['seq'], 'slot' => (int) $f['slot'], 't' => (int) $f['t'], 'name' => $f['name'],
-                'px' => $f['px'], 'sub' => short_hash($f['submission_id'])], $rows)]);
+    /* ---------- la marche, en flux : une tranche de 64 pas à la fois ---------- */
+    if (preg_match('#^chunk/(\d{1,7})$#', $r, $m) && method('GET')) {
+        $k = (int) $m[1]; $a = $k * MA_CHUNK + 1; $b = $a + MA_CHUNK - 1;
+        $rows = q("SELECT f.id, f.slot, f.t, f.name, f.submission_id, (SELECT COUNT(*) FROM ma_votes v WHERE v.frame_id = f.id) AS v
+                   FROM ma_frames f WHERE f.status = 'live' AND f.slot BETWEEN ? AND ? ORDER BY f.slot", [$a, $b])->fetchAll();
+        send(200, ['k' => $k, 'rev' => chunk_rev($k), 'frames' => array_map(fn($f) => ['slot' => (int) $f['slot'], 'id' => $f['id'], 't' => (int) $f['t'],
+            'name' => $f['name'], 'sub' => short_hash($f['submission_id']), 'v' => (int) $f['v']], $rows)], ['Cache-Control: public, max-age=10']);
+    }
+    // planche PNG d'une tranche (le numéro de révision dans l'adresse permet de la garder en cache pour toujours)
+    if (preg_match('#^sheet/(\d{1,7})-(\d{1,12})$#', $r, $m) && method('GET')) {
+        $k = (int) $m[1]; $rev = chunk_rev($k); $dir = data_dir() . '/chunks'; if (!is_dir($dir)) @mkdir($dir, 0750, true);
+        $file = "$dir/$k-$rev.png";
+        if (!is_file($file)) { foreach (glob("$dir/$k-*.png") ?: [] as $old) @unlink($old); file_put_contents($file, sheet_png($k)); }
+        header('Content-Type: image/png');
+        header((int) $m[2] === $rev ? 'Cache-Control: public, max-age=31536000, immutable' : 'Cache-Control: public, max-age=10');
+        header('Content-Length: ' . filesize($file));
+        readfile($file); exit;
+    }
+    // vue mosaïque : un pixel par pas, régénérée au plus une fois par minute
+    if ($r === 'mosaic' && method('GET')) {
+        $dir = data_dir() . '/chunks'; if (!is_dir($dir)) @mkdir($dir, 0750, true);
+        $file = "$dir/mosaic.png"; $rev = meta_get('rev');
+        $meta = @json_decode((string) @file_get_contents("$file.json"), true) ?: [];
+        if (!is_file($file) || (($meta['rev'] ?? -1) !== $rev && now_ms() - ($meta['at'] ?? 0) > 60000)) {
+            file_put_contents($file, mosaic_png(), LOCK_EX); file_put_contents("$file.json", json_encode(['rev' => $rev, 'at' => now_ms()]));
+        }
+        header('Content-Type: image/png'); header('Cache-Control: public, max-age=60'); header('Content-Length: ' . filesize($file));
+        readfile($file); exit;
+    }
+    if ($r === 'top' && method('GET')) {
+        $top = cache_get('top', 60000, fn() => array_map(fn($f) => ['slot' => (int) $f['slot'], 'id' => $f['id'], 'name' => $f['name'], 'v' => (int) $f['c']],
+            q("SELECT f.id, f.slot, f.name, COUNT(*) AS c FROM ma_votes v JOIN ma_frames f ON f.id = v.frame_id AND f.status = 'live'
+               GROUP BY f.id, f.slot, f.name ORDER BY c DESC, f.slot LIMIT 12")->fetchAll()));
+        send(200, ['top' => $top], ['Cache-Control: public, max-age=30']);
+    }
+    if ($r === 'credits' && method('GET')) {
+        $qs = trim((string) ($_GET['q'] ?? '')); $after = max(0, (int) ($_GET['after'] ?? 0)); $limit = 300;
+        if ($qs !== '' && ctype_digit($qs)) { $after = max(0, (int) $qs - 1); $qs = ''; }
+        if ($qs !== '') {
+            $like = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_substr($qs, 0, 24)) . '%';
+            $rows = q("SELECT slot, name, t, submission_id FROM ma_frames WHERE status = 'live' AND name LIKE ? ORDER BY slot LIMIT 200", [$like])->fetchAll();
+            $next = null;
+        } else {
+            $rows = q("SELECT slot, name, t, submission_id FROM ma_frames WHERE status = 'live' AND slot > ? ORDER BY slot LIMIT " . ($limit + 1), [$after])->fetchAll();
+            $next = count($rows) > $limit ? (int) $rows[$limit - 1]['slot'] : null; if ($next !== null) array_pop($rows);
+        }
+        send(200, ['items' => array_map(fn($f) => ['slot' => (int) $f['slot'], 'name' => $f['name'], 't' => (int) $f['t'], 'sub' => short_hash($f['submission_id'])], $rows), 'next' => $next]);
     }
 
     if ($r === 'state' && method('GET')) {
         $cid = $_GET['clientId'] ?? null; $cid = is_client_id($cid) ? $cid : null;
         $shared = cache_get('state', 2500, function () {
-            $now = now_ms(); $rows = q('SELECT queued, until_ms FROM ma_resv WHERE until_ms > ?', [$now])->fetchAll();
-            return ['epoch' => meta_get('epoch'), 'seq' => meta_get('seq'), 'live' => live_count(), 'artists' => artists_count(),
-                'drawing' => count(array_filter($rows, fn($x) => !(int) $x['queued'])), 'queueLen' => count(array_filter($rows, fn($x) => (int) $x['queued']))];
+            $now = now_ms(); $rows = q('SELECT client_id, start_slot, n, queued, until_ms FROM ma_resv WHERE until_ms > ?', [$now])->fetchAll();
+            return ['rev' => meta_get('rev'), 'maxSlot' => max_slot(), 'live' => live_count(),
+                'drawing' => count(array_filter($rows, fn($x) => !(int) $x['queued'])), 'queueLen' => count(array_filter($rows, fn($x) => (int) $x['queued'])),
+                'nextSlot' => find_start(1, occupied_by_others('', $rows)) ?? (max_slot() + 1)];
         });
+        $shared['artists'] = cache_get('artists', 60000, fn() => artists_count());
         $me = $cid ? me_of($cid) : ['status' => 'none'];
         if ($me['status'] === 'reserved' && $me['until'] > now_ms()) $shared['drawing'] = max(0, $shared['drawing'] - 1);
         $payload = $shared + ['me' => $me, 'now' => now_ms()];
@@ -93,13 +131,8 @@ try {
 
     if ($r === 'votes' && method('GET')) {
         $cid = $_GET['clientId'] ?? null;
-        $counts = cache_get('votes', 20000, function () {
-            $c = [];
-            foreach (q("SELECT v.frame_id, COUNT(*) AS c FROM ma_votes v JOIN ma_frames f ON f.id = v.frame_id AND f.status = 'live' GROUP BY v.frame_id")->fetchAll() as $row) $c[$row['frame_id']] = (int) $row['c'];
-            return $c;
-        });
-        $mine = is_client_id($cid) ? q('SELECT frame_id FROM ma_votes WHERE voter = ?', [short_hash($cid)])->fetchAll(PDO::FETCH_COLUMN) : [];
-        send(200, ['counts' => (object) $counts, 'mine' => $mine]);
+        $mine = is_client_id($cid) ? q('SELECT frame_id FROM ma_votes WHERE voter = ? LIMIT 5000', [short_hash($cid)])->fetchAll(PDO::FETCH_COLUMN) : [];
+        send(200, ['mine' => $mine]);
     }
 
     if ($r === 'reserve' && method('POST')) {
@@ -124,7 +157,7 @@ try {
         $voter = short_hash($b['clientId']);
         $on = q('DELETE FROM ma_votes WHERE frame_id = ? AND voter = ?', [$fid, $voter])->rowCount() === 0;
         if ($on) { try { q('INSERT INTO ma_votes (frame_id, voter) VALUES (?, ?)', [$fid, $voter]); } catch (PDOException $e) { /* double clic */ } }
-        @unlink(data_dir() . '/cache-votes.json');
+        @unlink(data_dir() . '/cache-top.json');
         send(200, ['on' => $on, 'count' => (int) q('SELECT COUNT(*) FROM ma_votes WHERE frame_id = ?', [$fid])->fetchColumn()]);
     }
 
@@ -222,19 +255,28 @@ try {
     /* ---------- admin ---------- */
     if ($r === 'admin/overview' && method('GET')) {
         admin_check();
-        $votes = []; foreach (q('SELECT frame_id, COUNT(*) AS c FROM ma_votes GROUP BY frame_id')->fetchAll() as $row) $votes[$row['frame_id']] = (int) $row['c'];
-        $reports = []; foreach (q('SELECT frame_id, COUNT(*) AS c FROM ma_reports GROUP BY frame_id')->fetchAll() as $row) $reports[$row['frame_id']] = (int) $row['c'];
+        $filter = (string) ($_GET['filter'] ?? 'all'); $page = max(0, (int) ($_GET['page'] ?? 0)); $per = 60;
+        $where = ['all' => '1 = 1', 'live' => "f.status = 'live'", 'removed' => "f.status = 'removed'",
+            'reported' => "f.status <> 'removed' AND (f.status = 'hidden' OR EXISTS (SELECT 1 FROM ma_reports r WHERE r.frame_id = f.id))",
+            'nft' => "f.nft_status IN ('failed','retry','pending')"][$filter] ?? '1 = 1';
+        $args = [];
+        if (isset($_GET['slot']) && ctype_digit((string) $_GET['slot'])) { $where .= ' AND f.slot = ?'; $args[] = (int) $_GET['slot']; }
+        $rows = q("SELECT f.*, (SELECT COUNT(*) FROM ma_votes v WHERE v.frame_id = f.id) AS votes, (SELECT COUNT(*) FROM ma_reports r WHERE r.frame_id = f.id) AS reports
+                   FROM ma_frames f WHERE $where ORDER BY f.seq DESC LIMIT " . ($per + 1) . ' OFFSET ' . ($page * $per), $args)->fetchAll();
+        $more = count($rows) > $per; if ($more) array_pop($rows);
         $frames = array_map(fn($f) => ['id' => $f['id'], 'position' => (int) $f['slot'], 'name' => $f['name'], 't' => (int) $f['t'], 'status' => $f['status'], 'px' => $f['px'],
-            'votes' => $votes[$f['id']] ?? 0, 'reports' => $reports[$f['id']] ?? 0, 'nft' => ['status' => $f['nft_status'], 'error' => $f['nft_error'], 'attempts' => (int) $f['nft_attempts']]],
-            q('SELECT * FROM ma_frames ORDER BY seq DESC')->fetchAll());
-        $count = fn(string $st) => (int) q('SELECT COUNT(*) FROM ma_submissions WHERE status = ?', [$st])->fetchColumn();
-        $now = now_ms();
-        send(200, ['frames' => $frames,
-            'stats' => ['live' => live_count(), 'paid' => $count('paid'), 'awaiting' => $count('awaiting_payment'), 'expired' => $count('expired'), 'orphans' => $count('paid_orphan'),
+            'votes' => (int) $f['votes'], 'reports' => (int) $f['reports'], 'nft' => ['status' => $f['nft_status'], 'error' => $f['nft_error'], 'attempts' => (int) $f['nft_attempts']]], $rows);
+        $stats = cache_get('adminstats', 10000, function () {
+            $count = fn(string $st) => (int) q('SELECT COUNT(*) FROM ma_submissions WHERE status = ?', [$st])->fetchColumn();
+            $now = now_ms();
+            return ['live' => live_count(), 'paid' => $count('paid'), 'awaiting' => $count('awaiting_payment'), 'expired' => $count('expired'), 'orphans' => $count('paid_orphan'),
                 'revenueCents' => (int) q("SELECT COALESCE(SUM(amount),0) FROM ma_submissions WHERE status IN ('paid','paid_orphan')")->fetchColumn(),
                 'drawing' => (int) q('SELECT COUNT(*) FROM ma_resv WHERE queued = 0 AND until_ms > ?', [$now])->fetchColumn(),
                 'queue' => (int) q('SELECT COUNT(*) FROM ma_resv WHERE queued = 1 AND until_ms > ?', [$now])->fetchColumn(),
-                'artists' => artists_count(), 'reported' => count(array_filter($frames, fn($f) => $f['reports'] > 0 && $f['status'] !== 'removed'))],
+                'artists' => artists_count(),
+                'reported' => (int) q("SELECT COUNT(*) FROM ma_frames f WHERE f.status <> 'removed' AND (f.status = 'hidden' OR EXISTS (SELECT 1 FROM ma_reports r WHERE r.frame_id = f.id))")->fetchColumn()];
+        });
+        send(200, ['frames' => $frames, 'page' => $page, 'more' => $more, 'stats' => $stats,
             'config' => ['payment' => payment_mode(), 'nft' => nft_on() ? (cfg('crossmint.env', 'staging') . ' · ' . (cfg('crossmint.chain') ?: (cfg('crossmint.env') === 'production' ? 'polygon' : 'polygon-amoy'))) : 'désactivé',
                 'publicUrl' => public_url() ?: '(non défini)', 'window' => window_size(), 'reportHide' => report_hide()]]);
     }
@@ -243,11 +285,11 @@ try {
         $f = q('SELECT id, slot, status FROM ma_frames WHERE id = ?', [$m[1]])->fetch();
         if (!$f) send(404, ['error' => 'Pas introuvable']);
         $slotTaken = fn() => (int) q("SELECT COUNT(*) FROM ma_frames WHERE slot = ? AND status = 'live' AND id <> ?", [$f['slot'], $f['id']])->fetchColumn() > 0;
-        if ($m[2] === 'remove') { q("UPDATE ma_frames SET status = 'removed' WHERE id = ?", [$f['id']]); @unlink(data_dir() . "/png/{$f['id']}.png"); bump_epoch(); }
+        if ($m[2] === 'remove') { q("UPDATE ma_frames SET status = 'removed' WHERE id = ?", [$f['id']]); @unlink(data_dir() . "/png/{$f['id']}.png"); chunk_touch((int) $f['slot']); contig_drop((int) $f['slot']); cache_clear(); }
         if ($m[2] === 'restore' || $m[2] === 'keep') {
             if ($f['status'] !== 'live' && $slotTaken()) send(409, ['error' => tr("La case n°{slot} a déjà été redessinée par quelqu'un d'autre.", ['slot' => $f['slot']])]);
             if ($m[2] === 'keep') q('DELETE FROM ma_reports WHERE frame_id = ?', [$f['id']]);
-            q("UPDATE ma_frames SET status = 'live' WHERE id = ?", [$f['id']]); bump_epoch();
+            q("UPDATE ma_frames SET status = 'live' WHERE id = ?", [$f['id']]); chunk_touch((int) $f['slot']); contig_advance(); cache_clear();
         }
         log_line("Admin : {$m[2]} sur le pas n°{$f['slot']} ({$f['id']})");
         if ($m[2] === 'retry-nft') {

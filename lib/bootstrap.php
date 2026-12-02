@@ -97,12 +97,20 @@ function db(): PDO {
 function migrate(PDO $pdo, string $driver): void {
     $schema = null;
     try { $schema = (int) $pdo->query("SELECT v FROM ma_meta WHERE k = 'schema'")->fetchColumn(); } catch (Throwable $e) { /* première installation */ }
-    if ($schema === 3) return;
+    if ($schema === 4) return;
+    if ($schema === 3) {   // passage à la lecture en flux
+        $pdo->exec('ALTER TABLE ma_frames ADD COLUMN avg INT NOT NULL DEFAULT -1');
+        $pdo->exec('CREATE TABLE IF NOT EXISTS ma_chunks (k INT PRIMARY KEY, rev BIGINT NOT NULL)' . ($driver === 'mysql' ? ' ENGINE=InnoDB' : ''));
+        foreach (['rev' => 1, 'contig' => 0] as $k => $v) $pdo->prepare('INSERT INTO ma_meta (k, v) VALUES (?, ?)')->execute([$k, $v]);
+        $pdo->exec("UPDATE ma_meta SET v = 4 WHERE k = 'schema'");
+        return;
+    }
     if ($schema !== null && $schema > 0) throw new RuntimeException("La base contient une ancienne version d'essai de Mosaic Army (schéma $schema) : supprime ses tables ma_* puis recharge la page.");
     $suffix = $driver === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
     $pdo->exec("CREATE TABLE IF NOT EXISTS ma_frames (id VARCHAR(12) PRIMARY KEY, seq INT NOT NULL, submission_id VARCHAR(24) NOT NULL, slot INT NOT NULL, t BIGINT NOT NULL,
         name VARCHAR(100) NOT NULL DEFAULT '', px MEDIUMTEXT NOT NULL, status VARCHAR(10) NOT NULL, nft_status VARCHAR(12) NOT NULL, nft_attempts INT NOT NULL DEFAULT 0,
-        nft_next BIGINT NOT NULL DEFAULT 0, nft_error VARCHAR(400) NULL, nft_id VARCHAR(120) NULL)$suffix");
+        nft_next BIGINT NOT NULL DEFAULT 0, nft_error VARCHAR(400) NULL, nft_id VARCHAR(120) NULL, avg INT NOT NULL DEFAULT -1)$suffix");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS ma_chunks (k INT PRIMARY KEY, rev BIGINT NOT NULL)$suffix");
     $pdo->exec("CREATE TABLE IF NOT EXISTS ma_submissions (id VARCHAR(24) PRIMARY KEY, client_id VARCHAR(40) NOT NULL, frames MEDIUMTEXT NULL, name VARCHAR(100) NOT NULL DEFAULT '',
         email VARCHAR(200) NULL, slot INT NOT NULL, created_at BIGINT NOT NULL, status VARCHAR(20) NOT NULL, amount INT NOT NULL, stripe_session VARCHAR(120) NULL,
         paid_at BIGINT NULL, via VARCHAR(10) NULL)$suffix");
@@ -116,7 +124,7 @@ function migrate(PDO $pdo, string $driver): void {
               'CREATE INDEX ma_frames_sub ON ma_frames (submission_id)', 'CREATE INDEX ma_votes_voter ON ma_votes (voter)'] as $sql) {
         try { $pdo->exec($sql); } catch (Throwable $e) { /* index déjà présent */ }
     }
-    foreach (['epoch' => 1, 'seq' => 0, 'nft_lock' => 0, 'slot_lock' => 0, 'schema' => 3] as $k => $v) {
+    foreach (['epoch' => 1, 'seq' => 0, 'nft_lock' => 0, 'slot_lock' => 0, 'rev' => 1, 'contig' => 0, 'schema' => 4] as $k => $v) {
         $st = $pdo->prepare('SELECT COUNT(*) FROM ma_meta WHERE k = ?'); $st->execute([$k]);
         if (!(int) $st->fetchColumn()) $pdo->prepare('INSERT INTO ma_meta (k, v) VALUES (?, ?)')->execute([$k, $v]);
     }

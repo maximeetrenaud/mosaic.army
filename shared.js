@@ -3,6 +3,9 @@
    chaque pixel est un index dans la palette, encodé en "couleur.longueur" séparés par des virgules. */
 (function (root) {
   const W = 54, H = 96, N = W * H, SCALE = 20;
+  // lecture en flux : la marche est découpée en tranches de 64 pas (une planche de 8 × 8 dessins),
+  // et la vue mosaïque range 32 tranches par ligne
+  const CHUNK = 64, SHEET_COLS = 8, MOSAIC_COLS = 32;
   const FMT = "9x16-e64";
 
   // Palette Endesga 64 de l'ancien Mosaic Army — le blanc d'abord : c'est le fond et la gomme
@@ -103,7 +106,7 @@
     return poses;
   })();
 
-  const api = { W, H, N, SCALE, FMT, PAL, RGB, enc, dec, isBlank, GUIDE };
+  const api = { W, H, N, SCALE, FMT, PAL, RGB, enc, dec, isBlank, GUIDE, CHUNK, SHEET_COLS, MOSAIC_COLS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.Mosaic = api;
 })(typeof window !== "undefined" ? window : globalThis);

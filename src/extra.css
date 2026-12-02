@@ -32,3 +32,12 @@
   .langSw{display:flex;border:1px solid var(--line)}
   .langSw button{background:transparent;border:0;padding:4px 9px;font-size:12px;color:var(--muted)}
   .langSw button.on{background:var(--paper);color:var(--ink)}
+
+  /* vue mosaïque + recherche dans les crédits */
+  .mvTools{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+  .mosaic{display:block;width:100%;height:min(70vh,680px);background:var(--ink2);border:1px solid var(--line);touch-action:none;cursor:grab;image-rendering:pixelated}
+  .mosaic:active{cursor:grabbing}
+  .credFind{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 18px}
+  .credFind input{flex:1 1 220px;max-width:320px;background:transparent;border:1px solid var(--line);color:var(--paper);padding:7px 10px;font:inherit}
+  .credits li a{color:var(--yellow);text-decoration:none}
+  .credits li a:hover{text-decoration:underline}

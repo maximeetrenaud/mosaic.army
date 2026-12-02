@@ -8,10 +8,48 @@ const MA_QUEUE_MS = 60 * 1000;      // une place dans la file tient 1 min sans n
 /** Pose d'une case : 1 à 8, fixe pour toujours. */
 function pose_of(int $slot): int { return ($slot - 1) % 8 + 1; }
 
-function live_slots(): array {
+const MA_CHUNK = 64, MA_SHEET_COLS = 8, MA_MOSAIC_COLS = 32;
+
+/** Cases dessinées (en ligne) entre $a et $b. On ne charge jamais toute la marche. */
+function live_in_range(int $a, int $b): array {
     $out = [];
-    foreach (q("SELECT slot FROM ma_frames WHERE status = 'live'")->fetchAll(PDO::FETCH_COLUMN) as $s) $out[(int) $s] = true;
+    if ($b < $a) return $out;
+    foreach (q("SELECT slot FROM ma_frames WHERE status = 'live' AND slot BETWEEN ? AND ?", [$a, $b])->fetchAll(PDO::FETCH_COLUMN) as $s) $out[(int) $s] = true;
     return $out;
+}
+function max_slot(): int { return (int) q("SELECT COALESCE(MAX(slot), 0) FROM ma_frames WHERE status = 'live'")->fetchColumn(); }
+function chunk_of(int $slot): int { return intdiv($slot - 1, MA_CHUNK); }
+
+/* « contig » : toutes les cases de 1 à contig sont dessinées. Les trous sont forcément au-delà. */
+function contig_advance(): void {
+    $c = meta_get('contig');
+    while (true) {
+        $rows = q("SELECT slot FROM ma_frames WHERE status = 'live' AND slot > ? ORDER BY slot LIMIT 1000", [$c])->fetchAll(PDO::FETCH_COLUMN);
+        $gap = false;
+        foreach ($rows as $sl) { $sl = (int) $sl; if ($sl === $c + 1) $c++; elseif ($sl > $c + 1) { $gap = true; break; } }
+        if ($gap || count($rows) < 1000) break;
+    }
+    q("UPDATE ma_meta SET v = ? WHERE k = 'contig'", [$c]);
+}
+function contig_drop(int $slot): void { q("UPDATE ma_meta SET v = ? WHERE k = 'contig' AND v >= ?", [$slot - 1, $slot]); }
+
+/** Une tranche a changé : nouvelle révision (pour que les navigateurs et Cloudflare rechargent sa planche). */
+function chunk_touch(int $slot): void {
+    $k = chunk_of($slot);
+    q("UPDATE ma_meta SET v = v + 1 WHERE k = 'rev'"); $rev = meta_get('rev');
+    if (!q('UPDATE ma_chunks SET rev = ? WHERE k = ?', [$rev, $k])->rowCount()) {
+        try { q('INSERT INTO ma_chunks (k, rev) VALUES (?, ?)', [$k, $rev]); } catch (PDOException $e) { q('UPDATE ma_chunks SET rev = ? WHERE k = ?', [$rev, $k]); }
+    }
+}
+function chunk_rev(int $k): int { return (int) (q('SELECT rev FROM ma_chunks WHERE k = ?', [$k])->fetchColumn() ?: 0); }
+
+/** Couleur moyenne d'un dessin (hors fond blanc), pour la vue mosaïque. */
+function avg_color(string $rle): int {
+    $px = rle_decode($rle); if (!$px) return 0xFFFFFF;
+    $pal = palette(); $r = $g = $b = $n = 0;
+    foreach ($px as $c) if ($c !== 0) { $r += $pal[$c][0]; $g += $pal[$c][1]; $b += $pal[$c][2]; $n++; }
+    if (!$n) return 0xFFFFFF;
+    return (intdiv($r, $n) << 16) | (intdiv($g, $n) << 8) | intdiv($b, $n);
 }
 function live_count(): int { return (int) q("SELECT COUNT(*) FROM ma_frames WHERE status = 'live'")->fetchColumn(); }
 function artists_count(): int { return (int) q("SELECT COUNT(DISTINCT client_id) FROM ma_submissions WHERE status IN ('paid','paid_orphan')")->fetchColumn(); }
@@ -28,9 +66,10 @@ function occupied_by_others(string $cid, array $rows): array {
     return $occ;
 }
 /** Plus petite case de départ pour n pas d'affilée, parmi les 8 premières cases non dessinées (trous d'abord). */
-function find_start(int $n, array $live, array $occ): ?int {
+function find_start(int $n, array $occ): ?int {
+    $c0 = meta_get('contig'); $live = live_in_range($c0 + 1, $c0 + 50000);
     $cands = [];
-    for ($s = 1; count($cands) < window_size(); $s++) if (!isset($live[$s])) $cands[] = $s;
+    for ($s = $c0 + 1; count($cands) < window_size(); $s++) if (!isset($live[$s])) $cands[] = $s;
     foreach ($cands as $c) {
         $ok = true;
         for ($k = 0; $k < $n; $k++) { $s = $c + $k; if (isset($live[$s]) || isset($occ[$s])) { $ok = false; break; } }
@@ -63,17 +102,18 @@ function reserve_or_queue(string $cid, int $n, string $ip, int $minUntil = 0): a
         q('DELETE FROM ma_resv WHERE until_ms <= ? AND queued = 1', [$now]);
         $rows = active_rows(); $mine = null;
         foreach ($rows as $r) if ($r['client_id'] === $cid) $mine = $r;
-        $live = live_slots(); $occ = occupied_by_others($cid, $rows);
+        $occ = occupied_by_others($cid, $rows);
         $extra = [];
         if ($mine && !(int) $mine['queued']) {
             $start = (int) $mine['start_slot']; $have = (int) $mine['n']; $newN = $n;
-            if ($n > $have) for ($s = $start + $have; $s < $start + $n; $s++) if (isset($live[$s]) || isset($occ[$s])) { $newN = $have; $extra['extendFailed'] = true; break; }
+            if ($n > $have) { $live = live_in_range($start + $have, $start + $n - 1);
+                for ($s = $start + $have; $s < $start + $n; $s++) if (isset($live[$s]) || isset($occ[$s])) { $newN = $have; $extra['extendFailed'] = true; break; } }
             upsert_resv($cid, ['start' => $start, 'n' => $newN, 'at' => (int) $mine['at'], 'until' => max((int) $mine['until_ms'], $now + MA_RESV_MS, $minUntil), 'queued' => false, 'qat' => 0, 'ip' => $ip]);
         } else {
             $myQat = ($mine && (int) $mine['queued']) ? (int) $mine['qat'] : $now;
             $ahead = 0;
             foreach ($rows as $r) if ((int) $r['queued'] && $r['client_id'] !== $cid && ((int) $r['qat'] < $myQat || ((int) $r['qat'] === $myQat && $r['client_id'] < $cid))) $ahead++;
-            $start = $ahead ? null : find_start($n, $live, $occ);
+            $start = $ahead ? null : find_start($n, $occ);
             if ($start !== null) upsert_resv($cid, ['start' => $start, 'n' => $n, 'at' => $now, 'until' => max($now + MA_RESV_MS, $minUntil), 'queued' => false, 'qat' => 0, 'ip' => $ip]);
             else upsert_resv($cid, ['start' => 0, 'n' => $n, 'at' => $now, 'until' => $now + MA_QUEUE_MS, 'queued' => true, 'qat' => $myQat, 'ip' => $ip]);
         }
@@ -97,21 +137,23 @@ function finalize(string $subId, string $via): int {
             log_line("Paiement $subId reçu mais dessins introuvables (statut {$sub['status']}) : à rembourser depuis Stripe.");
             return 0;
         }
-        $n = count($frames); $start = (int) $sub['slot']; $live = live_slots();
-        $clash = false; for ($k = 0; $k < $n; $k++) if (isset($live[$start + $k])) $clash = true;
+        $n = count($frames); $start = (int) $sub['slot'];
+        $clash = (bool) live_in_range($start, $start + $n - 1);
         if ($clash) {   // la case a été reprise entre-temps (réservation expirée pendant le paiement) : on place les pas au bout de la marche
             $rows = active_rows(); $occ = occupied_by_others($sub['client_id'], $rows);
-            $s = $live ? max(array_keys($live)) + 1 : 1;
-            while (true) { $ok = true; for ($k = 0; $k < $n; $k++) if (isset($live[$s + $k]) || isset($occ[$s + $k])) { $ok = false; break; } if ($ok) break; $s++; }
+            $s = max_slot() + 1;
+            while (true) { $ok = true; for ($k = 0; $k < $n; $k++) if (isset($occ[$s + $k])) { $ok = false; break; } if ($ok) break; $s++; }
             log_line("Paiement $subId : cases $start+ déjà prises, pas placés à partir de la case $s.");
             $start = $s;
             q('UPDATE ma_submissions SET slot = ? WHERE id = ?', [$start, $subId]);
         }
         $now = now_ms(); $nft = nft_on() && $sub['email'] ? 'pending' : 'none';
         foreach ($frames as $k => $px) {
-            q('INSERT INTO ma_frames (id, seq, submission_id, slot, t, name, px, status, nft_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                [rid(6), next_seq(), $subId, $start + $k, $now, $sub['name'], $px, 'live', $nft]);
+            q('INSERT INTO ma_frames (id, seq, submission_id, slot, t, name, px, status, nft_status, avg) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [rid(6), next_seq(), $subId, $start + $k, $now, $sub['name'], $px, 'live', $nft, avg_color($px)]);
+            chunk_touch($start + $k);
         }
+        contig_advance();
         q("UPDATE ma_submissions SET status = 'paid', paid_at = ?, via = ?, frames = NULL WHERE id = ?", [$now, $via, $subId]);
         release($sub['client_id']);
         $pdo->commit();
@@ -127,7 +169,9 @@ function report_frame(string $fid, string $reporter): array {
     $n = (int) q('SELECT COUNT(*) FROM ma_reports WHERE frame_id = ?', [$fid])->fetchColumn();
     $hidden = false;
     if ($n >= report_hide() && q("UPDATE ma_frames SET status = 'hidden' WHERE id = ? AND status = 'live'", [$fid])->rowCount()) {
-        bump_epoch(); $hidden = true; log_line("Pas $fid masqué après $n signalements");
+        $slot = (int) q('SELECT slot FROM ma_frames WHERE id = ?', [$fid])->fetchColumn();
+        chunk_touch($slot); contig_drop($slot); cache_clear();
+        $hidden = true; log_line("Pas $fid masqué après $n signalements");
     }
     return ['count' => $n, 'hidden' => $hidden || q('SELECT status FROM ma_frames WHERE id = ?', [$fid])->fetchColumn() === 'hidden'];
 }
@@ -190,4 +234,50 @@ function cleanup(): void {
     q("UPDATE ma_submissions SET status = 'expired', frames = NULL, email = NULL WHERE status = 'awaiting_payment' AND created_at < ?", [$now - 2 * 3600 * 1000]);
     q('DELETE FROM ma_resv WHERE until_ms <= ?', [$now - 60000]);
     q('DELETE FROM ma_limits WHERE reset_ms < ?', [$now]);
+}
+
+/* ---------- images servies : planches de 64 pas et mosaïque ---------- */
+/** Planche d'une tranche : 8 × 8 dessins de 54 × 96 (432 × 768 px), cases vides transparentes. */
+function sheet_png(int $k): string {
+    $w = MA_SHEET_COLS * MA_W; $h = intdiv(MA_CHUNK, MA_SHEET_COLS) * MA_H;
+    $rows = array_fill(0, $h, str_repeat("\0\0\0\0", $w));
+    $pal = palette(); $rgba = array_map(fn($c) => chr($c[0]) . chr($c[1]) . chr($c[2]) . "\xff", $pal);
+    $a = $k * MA_CHUNK + 1; $b = $a + MA_CHUNK - 1;
+    foreach (q("SELECT slot, px FROM ma_frames WHERE status = 'live' AND slot BETWEEN ? AND ?", [$a, $b])->fetchAll() as $f) {
+        $px = rle_decode($f['px']); if (!$px) continue;
+        $i = (int) $f['slot'] - $a; $ox = ($i % MA_SHEET_COLS) * MA_W; $oy = intdiv($i, MA_SHEET_COLS) * MA_H;
+        for ($y = 0; $y < MA_H; $y++) {
+            $line = '';
+            for ($x = 0; $x < MA_W; $x++) $line .= $rgba[$px[$y * MA_W + $x]];
+            $rows[$oy + $y] = substr_replace($rows[$oy + $y], $line, $ox * 4, MA_W * 4);
+        }
+    }
+    return png_rgba($w, $h, $rows);
+}
+/** Calcule la couleur moyenne des pas qui n'en ont pas encore (anciens pas), dans la limite d'un temps donné. */
+function backfill_avg(int $budgetMs): int {
+    $end = now_ms() + $budgetMs; $done = 0;
+    do {
+        $rows = q('SELECT id, px FROM ma_frames WHERE avg = -1 LIMIT 2000')->fetchAll(); if (!$rows) break;
+        db()->beginTransaction();
+        foreach ($rows as $f) q('UPDATE ma_frames SET avg = ? WHERE id = ?', [avg_color($f['px']), $f['id']]);
+        db()->commit(); $done += count($rows);
+    } while (now_ms() < $end);
+    return $done;
+}
+/** Mosaïque : un pixel par pas (sa couleur moyenne), rangés par tranches de 8 × 8, 32 tranches par ligne. */
+function mosaic_png(): string {
+    backfill_avg(20000);
+    $max = max_slot(); $chunks = max(1, chunk_of(max(1, $max)) + 1);
+    $w = MA_MOSAIC_COLS * MA_SHEET_COLS; $h = (int) ceil($chunks / MA_MOSAIC_COLS) * intdiv(MA_CHUNK, MA_SHEET_COLS);
+    $rows = array_fill(0, $h, str_repeat("\0\0\0\0", $w));
+    $st = q("SELECT slot, avg FROM ma_frames WHERE status = 'live'");
+    while ($f = $st->fetch()) {
+        $s = (int) $f['slot']; $k = chunk_of($s); $i = ($s - 1) % MA_CHUNK; $c = (int) $f['avg'];
+        $x = ($k % MA_MOSAIC_COLS) * MA_SHEET_COLS + $i % MA_SHEET_COLS;
+        $y = intdiv($k, MA_MOSAIC_COLS) * intdiv(MA_CHUNK, MA_SHEET_COLS) + intdiv($i, MA_SHEET_COLS);
+        if ($c < 0) $c = 0xC8C8C8; // pas encore calculé : gris
+        $rows[$y] = substr_replace($rows[$y], chr(($c >> 16) & 255) . chr(($c >> 8) & 255) . chr($c & 255) . "\xff", $x * 4, 4);
+    }
+    return png_rgba($w, $h, $rows);
 }

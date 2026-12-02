@@ -59,3 +59,14 @@ function frame_png(array $px, int $scale = MA_SCALE): string {
         . $chunk('IDAT', gzcompress($raw, 9))
         . $chunk('IEND', '');
 }
+
+/** PNG RGBA à partir de lignes déjà prêtes (chaque ligne = largeur × 4 octets). */
+function png_rgba(int $w, int $h, array $rows): string {
+    $raw = '';
+    foreach ($rows as $r) $raw .= "\0" . $r;
+    $chunk = fn(string $type, string $data) => pack('N', strlen($data)) . $type . $data . pack('N', crc32($type . $data));
+    return "\x89PNG\r\n\x1a\n"
+        . $chunk('IHDR', pack('NNCCCCC', $w, $h, 8, 6, 0, 0, 0))
+        . $chunk('IDAT', gzcompress($raw, 6))
+        . $chunk('IEND', '');
+}

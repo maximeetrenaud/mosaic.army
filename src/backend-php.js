@@ -1,48 +1,28 @@
 /* Mosaic Army — branchement du SITE EN LIGNE (api.php sur l'hébergement OVH). */
 (() => {
-  const STATE_MS = 10000, VOTES_MS = 60000, PAGE = 1000;
-  let skew = 0, H = null, epoch = null, seq = 0, loading = false;
+  const STATE_MS = 10000;
+  let skew = 0, H = null, rev = 0;
   const clientId = (() => {
     let c = null; try { c = localStorage.getItem("mosaic-client"); } catch(e){}
     if (!/^[a-zA-Z0-9]{16,40}$/.test(c || "")){ c = [...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,"0")).join(""); try { localStorage.setItem("mosaic-client", c); } catch(e){} }
     return c;
   })();
-  async function api(path, body){
+  async function api(path, body, cacheable){
     const lang = window.I18N ? I18N.lang : "fr";
-    const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json", "X-Lang": lang }, body: JSON.stringify(Object.assign({ clientId, lang }, body)) } : { cache: "no-store", headers: { "X-Lang": lang } });
+    const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json", "X-Lang": lang }, body: JSON.stringify(Object.assign({ clientId, lang }, body)) } : { cache: cacheable ? "default" : "no-store", headers: { "X-Lang": lang } });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(j.error || (window.I18N ? I18N.t("La marche ne répond pas pour l'instant.") : "La marche ne répond pas pour l'instant.")), { status: r.status });
     return j;
   }
-  const mapFrame = f => ({ id: f.id, slot: f.slot, t: f.t, name: f.name || "", rle: f.px, sub: f.sub });
+  const loadImg = url => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error("image")); i.src = url; });
 
-  // téléchargement progressif : par pages de 1000, seulement ce qui est nouveau
-  async function loadFrames(full){
-    if (loading) return; loading = true;
-    try {
-      let after = full ? 0 : seq, first = true;
-      for (;;){
-        const r = await api(`/api/frames?epoch=${full ? "" : epoch}&after=${after}&limit=${PAGE}`);
-        const replace = (full || r.full) && first;
-        if (r.full && !full){ full = true; }
-        epoch = r.epoch;
-        H.onFrames(r.frames.map(mapFrame), replace);
-        if (r.frames.length) after = Math.max(after, ...r.frames.map(f => f.seq));
-        first = false;
-        if (!r.more) { seq = Math.max(after, seq); break; }
-      }
-    } finally { loading = false; }
-  }
   async function pollState(){
     try {
       const s = await api("/api/state?clientId=" + clientId);
-      skew = (s.now || Date.now()) - Date.now();
-      H.onState({ me: s.me, drawing: s.drawing, queueLen: s.queueLen, artists: s.artists });
-      if (epoch === null || s.epoch !== epoch) await loadFrames(true);
-      else if (s.seq > seq) await loadFrames(false);
+      skew = (s.now || Date.now()) - Date.now(); rev = s.rev;
+      H.onState({ me: s.me, drawing: s.drawing, queueLen: s.queueLen, artists: s.artists, live: s.live, maxSlot: s.maxSlot, rev: s.rev, nextSlot: s.nextSlot });
     } catch(e){ /* nouvel essai au prochain tour */ }
   }
-  async function pollVotes(){ try { H.onVotes(await api("/api/votes?clientId=" + clientId)); } catch(e){} }
 
   window.MosaicBackend = {
     now: () => Date.now() + skew,
@@ -50,12 +30,22 @@
     async start(handlers){
       H = handlers;
       const conf = await api("/api/config");
-      await pollState(); pollVotes();
+      await pollState();
       setInterval(() => { if (!document.hidden) pollState(); }, STATE_MS);
-      setInterval(() => { if (!document.hidden) pollVotes(); }, VOTES_MS);
       document.addEventListener("visibilitychange", () => { if (!document.hidden) pollState(); });
       return conf;
     },
+    // une tranche de 64 pas : leurs infos + la planche d'images (gardée en cache par le navigateur et Cloudflare)
+    async getChunk(k, have){
+      const j = await api(`/api/chunk/${k}?v=${rev}`, null, true);
+      let img = null;
+      if (j.frames.length) img = have && have.rev === j.rev && have.img ? have.img : await loadImg(`/chunks/${k}-${j.rev}.png`);
+      return { rev: j.rev, img, frames: j.frames.map(f => ({ slot: f.slot, id: f.id, name: f.name || "", t: f.t, sub: f.sub, v: f.v || 0 })) };
+    },
+    mosaicImage: () => loadImg(`/api/mosaic?v=${rev}`),
+    top: async () => (await api("/api/top", null, true)).top,
+    credits: ({ after, q }) => api(`/api/credits?after=${after || 0}&q=${encodeURIComponent(q || "")}`),
+    myVotes: async () => (await api("/api/votes?clientId=" + clientId)).mine,
     async reserve(n){ const me = await api("/api/reserve", { n }); return me; },
     async release(){ try { await api("/api/release", {}); } catch(e){} },
     async publish({ frames, name, email, turnstileToken }){
@@ -65,7 +55,7 @@
     },
     submissionStatus: id => api("/api/submission/" + id),
     async vote(id){ return api("/api/vote", { frameId: id }); },
-    async report(id){ const r = await api("/api/report", { frameId: id }); if (r.hidden) setTimeout(() => loadFrames(true), 300); return r; },
+    async report(id){ const r = await api("/api/report", { frameId: id }); if (r.hidden) setTimeout(pollState, 300); return r; },
     async saveFile(blob, filename, title){
       const file = new File([blob], filename, { type: blob.type });
       if (navigator.canShare && navigator.canShare({ files: [file] })){

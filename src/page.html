@@ -149,6 +149,14 @@
   <div class="top" id="top"></div>
 </section>
 
+<section class="block" id="mosaique">
+  <h2 class="px" data-i18n="mv.h">La marche entière</h2>
+  <p class="note" data-i18n="mv.p">Tous les pas d'un coup d'œil, rangés par paquets de 64. De loin, chaque pas est un point de sa couleur ; rapproche-toi pour voir les dessins. Le pas encadré en jaune est celui qui joue en haut de la page.</p>
+  <div class="mvTools"><button class="chip" id="mvIn" aria-label="Zoomer" title="Zoomer">＋</button><button class="chip" id="mvOut" aria-label="Dézoomer" data-i18n-title="mv.out" title="Dézoomer">－</button><button class="chip" id="mvAll"><span data-i18n="mv.all">tout voir</span></button><button class="chip" id="mvNow"><span data-i18n="mv.now">aller au pas en cours</span></button></div>
+  <canvas id="mosaic" class="mosaic" aria-label="Mosaïque de toute la marche"></canvas>
+  <p class="note" id="mvInfo" style="margin-top:8px"></p>
+</section>
+
 <section class="block" id="a-propos">
   <div class="about">
     <div>
@@ -176,7 +184,9 @@
 <section class="block" id="credits">
   <h2 class="px" data-i18n="cred.h">Crédits</h2>
   <p class="note" data-i18n="cred.p">Toutes les mains de la marche, dans l'ordre.</p>
+  <form class="credFind" id="credFind" role="search"><input id="credQ" type="search" maxlength="24" placeholder="un nom ou un numéro de pas" data-i18n-ph="cred.ph" aria-label="Chercher un nom ou un numéro de pas"><button class="chip" data-i18n="cred.go">chercher</button><button class="chip hidden" type="button" id="credClear" data-i18n="cred.clear">tout afficher</button></form>
   <ul class="credits" id="creditList"><li>Personne pour l'instant.</li></ul>
+  <button class="chip hidden" id="credMore" style="margin-top:16px" data-i18n="cred.more">voir la suite</button>
 </section>
 
 <section class="block hidden" id="admin">

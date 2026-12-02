@@ -25,6 +25,10 @@ Cette version est faite pour un **hébergement web classique OVH** (offre Perso 
 
 **Tenue de charge** : la page ne télécharge que les nouveaux pas (par paquets de 1000) et ne décode en mémoire que ce qu'elle affiche ; elle interroge le serveur toutes les 10 secondes, et le serveur garde ses réponses communes en cache quelques secondes. Pour un lancement avec du monde, prends l'offre Pro plutôt que Perso et mets Cloudflare (gratuit) devant le site.
 
+## Tenir un million de pas
+La page ne télécharge jamais toute la marche. Elle charge des tranches de 64 pas : une planche d'images (`/chunks/N-R.png`) et leurs infos (`/api/chunk/N`). Elle prépare la tranche suivante pendant la lecture. Les planches portent leur numéro de version dans l'adresse, donc Cloudflare et les navigateurs peuvent les garder en cache pour toujours. Les crédits, les coups de cœur et la page admin sont découpés en pages, avec une recherche par nom ou par numéro. La section « La marche entière » montre tous les pas sur une carte zoomable : de loin, un point de couleur par pas ; de près, les vrais dessins.
+Après une mise à jour depuis une ancienne version, la base est convertie toute seule à la première visite. Les couleurs de la mosaïque pour les anciens pas sont calculées petit à petit, par la tâche planifiée `cron.php` ou à la première demande de la mosaïque.
+
 ## Les fichiers
 
 | Fichier | Rôle |
