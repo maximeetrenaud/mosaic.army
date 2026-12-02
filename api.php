@@ -237,7 +237,7 @@ try {
         if (payment_mode() !== 'stripe') send(404, ['error' => 'Stripe non configuré']);
         $raw = (string) file_get_contents('php://input', false, null, 0, 1_000_000);
         try { $ev = stripe_verify($raw, $_SERVER['HTTP_STRIPE_SIGNATURE'] ?? null, (string) cfg('stripe.webhook_secret')); }
-        catch (Throwable $e) { log_line('Webhook refusé : ' . $e->getMessage()); @file_put_contents(data_dir() . '/webhook-status.json', json_encode(['ok' => false, 'at' => now_ms(), 'error' => $e->getMessage()])); send(400, ['error' => $e->getMessage()]); }
+        catch (Throwable $e) { log_line('Webhook refusé : ' . $e->getMessage()); if (!empty($_SERVER['HTTP_STRIPE_SIGNATURE'])) @file_put_contents(data_dir() . '/webhook-status.json', json_encode(['ok' => false, 'at' => now_ms(), 'error' => $e->getMessage()])); send(400, ['error' => $e->getMessage()]); }
         @file_put_contents(data_dir() . '/webhook-status.json', json_encode(['ok' => true, 'at' => now_ms()]));
         $obj = $ev['data']['object'] ?? []; $type = $ev['type'] ?? '';
         $subId = (string) ($obj['metadata']['submissionId'] ?? $obj['client_reference_id'] ?? '');
@@ -305,6 +305,7 @@ try {
         $nftStuck = (int) q("SELECT COUNT(*) FROM ma_frames WHERE status <> 'removed' AND nft_status IN ('retry','failed')")->fetchColumn();
         $nftErr = $nftStuck ? (string) (q("SELECT nft_error FROM ma_frames WHERE status <> 'removed' AND nft_status IN ('retry','failed') ORDER BY seq DESC LIMIT 1")->fetchColumn() ?: '') : '';
         $wh = @json_decode((string) @file_get_contents(data_dir() . '/webhook-status.json'), true) ?: null;
+        if ($wh && ($wh['error'] ?? '') === 'Signature absente') $wh = null;   // requête qui ne venait pas de Stripe
         $stats['webhook'] = $wh; $stats['awaitingNow'] = (int) q("SELECT COUNT(*) FROM ma_submissions WHERE status = 'awaiting_payment'")->fetchColumn();
         $stats['nftStuck'] = $nftStuck; $stats['nftFailed'] = $nftStuck ? (int) q("SELECT COUNT(*) FROM ma_frames WHERE status <> 'removed' AND nft_status = 'failed'")->fetchColumn() : 0; $stats['nftError'] = $nftErr;
         send_then(200, ['frames' => $frames, 'page' => $page, 'more' => $more, 'stats' => $stats,
