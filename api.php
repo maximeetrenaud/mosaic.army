@@ -290,6 +290,10 @@ try {
                 'artists' => artists_count(),
                 'reported' => (int) q("SELECT COUNT(*) FROM ma_frames f WHERE f.status <> 'removed' AND (f.status = 'hidden' OR EXISTS (SELECT 1 FROM ma_reports r WHERE r.frame_id = f.id))")->fetchColumn()];
         });
+        // NFT qui n'arrivent pas à partir (ex. plus de crédits Crossmint) : toujours à jour, pas mis en cache
+        $nftStuck = (int) q("SELECT COUNT(*) FROM ma_frames WHERE status <> 'removed' AND nft_status IN ('retry','failed')")->fetchColumn();
+        $nftErr = $nftStuck ? (string) (q("SELECT nft_error FROM ma_frames WHERE status <> 'removed' AND nft_status IN ('retry','failed') ORDER BY seq DESC LIMIT 1")->fetchColumn() ?: '') : '';
+        $stats['nftStuck'] = $nftStuck; $stats['nftFailed'] = $nftStuck ? (int) q("SELECT COUNT(*) FROM ma_frames WHERE status <> 'removed' AND nft_status = 'failed'")->fetchColumn() : 0; $stats['nftError'] = $nftErr;
         send(200, ['frames' => $frames, 'page' => $page, 'more' => $more, 'stats' => $stats,
             'config' => ['payment' => payment_mode(), 'nft' => nft_on() ? (cfg('crossmint.env', 'staging') . ' · ' . (cfg('crossmint.chain') ?: (cfg('crossmint.env') === 'production' ? 'polygon' : 'polygon-amoy'))) : 'désactivé',
                 'publicUrl' => public_url() ?: '(non défini)', 'window' => window_size(), 'reportHide' => report_hide(), 'resetAllowed' => reset_allowed()]]);
@@ -310,6 +314,13 @@ try {
         foreach (['/chunks/*', '/png/*', '/cache-*.json'] as $g) foreach (glob(data_dir() . $g) ?: [] as $f) if (is_file($f)) @unlink($f);
         log_line('Marche remise à zéro depuis l\'admin (phase de test).');
         send(200, ['ok' => true]);
+    }
+    // relancer d'un coup tous les NFT en attente ou en échec (après une recharge de crédits Crossmint)
+    if ($r === 'admin/nft/retry-all' && method('POST')) {
+        admin_check();
+        $n = q("UPDATE ma_frames SET nft_status = 'pending', nft_attempts = 0, nft_next = 0 WHERE status <> 'removed' AND nft_status IN ('failed','retry')")->rowCount();
+        cache_clear();
+        send_then(200, ['ok' => true, 'count' => $n], fn() => run_nft(20));
     }
     if (preg_match('#^admin/frames/([a-f0-9]{12})/(remove|restore|keep|retry-nft)$#', $r, $m) && method('POST')) {
         admin_check();

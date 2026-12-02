@@ -22,7 +22,7 @@
     "@top.h": "Favourites", "@top.p": "The walk's most loved steps. One heart per person per step — click a step to open its page.",
     "@about.h": "The first artwork<br>that will <em>never be finished</em>",
     "@about.h1": "A walk with a thousand hands",
-    "@about.p1": "Mosaic Army is an interactive, collective artwork. A character walks, and each of its steps is drawn by a different person. Like the Surrealists' exquisite corpse, everyone only sees the steps that come before their own: no one knows the whole work when they add to it.",
+    "@about.p1": "Mosaic Army is an interactive, collective artwork. A character walks, and each of its steps is drawn by a different person. Like the Surrealists' exquisite corpse, everyone draws their step following only the robot: no one knows what the steps around theirs will look like.",
     "@about.h2": "How it works",
     "@about.ul": "<li>Every square of the walk has its pose, from 1 to 8. Draw your step in pixel art following the robot in the background: your square is held for you while you draw.</li><li>Eight people can draw at the same time. If the walk is full, you wait your turn in the queue — you can practise in the meantime.</li><li>An abandoned square shows the robot until someone takes it over: the walk never stops.</li><li>Draw several steps in a row if you like. From 3 on, take control: make the character dance, jump, fall — the only rule is that your last step returns to the guide's pose so the chain isn't broken.</li><li>Each step costs <span class=\"unitPrice\">€2</span> and becomes your NFT, sent to your email address.</li>",
     "@about.h3": "Who does it belong to?",

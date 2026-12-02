@@ -28,6 +28,8 @@
   .stat b{display:block;font-family:"Silkscreen",monospace;font-size:24px;color:var(--yellow);font-weight:400}
   .cfg{font-size:12px;color:var(--muted);margin-bottom:22px}
   .find{display:flex;gap:6px;margin-bottom:12px}.find input{width:180px}
+  .nftAlert{border:2px solid #ffc825;background:#2a2410;color:#ffe08a;padding:12px 14px;margin:0 0 16px;font-size:13px;line-height:1.5;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+  .nftAlert .small{color:#d9c48a;word-break:break-word}
   .reset{border:1px dashed #ff9aa2;color:#ffb3b8;padding:12px 14px;margin:0 0 16px;font-size:13px;line-height:1.5}
   .reset form{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
   .reset input{width:160px;background:transparent;border:1px solid var(--line);color:var(--paper);padding:6px 10px;font:inherit}
@@ -58,6 +60,11 @@
   <div class="err" id="err" role="alert"></div>
 
   <div id="panel" hidden>
+    <div class="nftAlert" id="nftAlert" hidden>
+      <div><b id="nftAlertN"></b> <span id="nftAlertTxt"></span></div>
+      <div class="small" id="nftAlertErr"></div>
+      <button class="btn" id="nftRetryAll">Relancer tous les NFT</button>
+    </div>
     <div class="stats" id="stats"></div>
     <div class="cfg" id="cfg"></div>
     <div class="reset" id="resetBox" hidden>
@@ -116,6 +123,14 @@
       .forEach(([k,v]) => { const d=document.createElement("div"); d.className="stat"; d.append(Object.assign(document.createElement("b"),{textContent:v}), k); $("stats").append(d); });
     $("cfg").textContent = `Paiement : ${data.config.payment} · NFT : ${data.config.nft} · adresse publique : ${data.config.publicUrl} · ${data.config.window} personnes à la fois · masqué après ${data.config.reportHide} signalements`;
     $("resetBox").hidden = !data.config.resetAllowed;
+    const st = data.stats.nftStuck || 0;
+    $("nftAlert").hidden = !st;
+    if (st){
+      $("nftAlertN").textContent = st === 1 ? "1 NFT n'arrive pas à partir." : `${st} NFT n'arrivent pas à partir.`;
+      $("nftAlertTxt").textContent = (data.stats.nftFailed ? `${data.stats.nftFailed} ont abandonné après plusieurs essais. ` : "Le site réessaie tout seul. ")
+        + (/credit|balance|insufficient|402/i.test(data.stats.nftError || "") ? "Cause probable : plus de crédits Crossmint — recharge ton compte, puis clique sur le bouton." : "Si c'est réglé, tu peux tout relancer d'un coup.");
+      $("nftAlertErr").textContent = data.stats.nftError ? "Dernier message de Crossmint : " + data.stats.nftError : "";
+    }
     const list = $("list"); list.innerHTML = "";
     const rows = data.frames;
     $("prev").disabled = page === 0; $("next").disabled = !data.more; $("pageNo").textContent = "page " + (page + 1);
@@ -161,6 +176,11 @@
   $("find").onsubmit = e => { e.preventDefault(); slotQ = $("slotQ").value.replace(/\D/g, ""); page = 0;
     filter = "all"; [...$("filters").children].forEach(b => b.classList.toggle("on", b.dataset.f==="all")); load(); };
   $("clearQ").onclick = () => { slotQ = ""; $("slotQ").value = ""; page = 0; load(); };
+  $("nftRetryAll").onclick = async () => {
+    const b = $("nftRetryAll"); b.disabled = true;
+    try { const j = await call("/api/admin/nft/retry-all", "POST"); b.textContent = `${j.count} NFT relancés`; setTimeout(() => { b.textContent = "Relancer tous les NFT"; b.disabled = false; load(); }, 3000); }
+    catch(e){ $("err").textContent = e.message; b.disabled = false; }
+  };
   $("resetForm").onsubmit = async e => {
     e.preventDefault();
     if ($("resetQ").value.trim() !== "EFFACER"){ $("err").textContent = "Tape EFFACER (en majuscules) pour confirmer."; return; }
