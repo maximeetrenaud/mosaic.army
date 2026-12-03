@@ -9,7 +9,7 @@
     "@intro.h": "Draw the next frame",
     "@intro.p": "The blue robot is only a guide: it shows the pose of your square, and it won't be in your drawing. Draw your step over it (or hide it), and the walk moves forward one step — forever.",
     "@num": "your frame will be #",
-    "@leg.onion": "your previous steps (onion skin)", "@leg.guide": "pose guide: the robot is not published", "@lg.chain": "verify on the blockchain",
+    "@leg.onion": "your previous steps (onion skin)", "@leg.guide": "pose guide: the robot is not published", "@lg.chain": "verify on the blockchain", "ph:adresse Solana (facultatif)": "Solana address (optional)", "@wallet.n": "If you have a Solana wallet, your NFT goes straight into it. Otherwise leave it empty: it waits for you on Crossmint with your e-mail.", "Cette adresse de portefeuille Solana ne semble pas valide.": "This Solana wallet address doesn't look valid.",
     "@zoom": "reset zoom",
     "@tool.pen": "pencil", "@tool.eraser": "eraser", "@tool.line": "line", "@tool.rect": "rectangle", "@tool.rectS": "rect.", "@tool.ellipse": "circle", "@tool.fill": "fill",
     "@tool.pick": "picker", "@tool.mirror": "mirror", "@tool.undo": "undo", "@tool.redo": "redo", "@tool.clear": "clear",

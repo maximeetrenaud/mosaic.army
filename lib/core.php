@@ -221,8 +221,9 @@ function run_nft(int $max = 12): int {
         foreach ($jobs as $f) {
             if ($f['status'] === 'removed') { q("UPDATE ma_frames SET nft_status = 'cancelled' WHERE id = ?", [$f['id']]); continue; }
             if ($f['status'] === 'hidden') continue;   // en attente de la modération
-            $email = q('SELECT email FROM ma_submissions WHERE id = ?', [$f['submission_id']])->fetchColumn();
-            if (!$email) { q("UPDATE ma_frames SET nft_status = 'none', nft_error = 'e-mail introuvable' WHERE id = ?", [$f['id']]); continue; }
+            $who = q('SELECT email, wallet FROM ma_submissions WHERE id = ?', [$f['submission_id']])->fetch();
+            $email = (string) ($who['email'] ?? ''); $wallet = (string) ($who['wallet'] ?? '');
+            if (!$email && !$wallet) { q("UPDATE ma_frames SET nft_status = 'none', nft_error = 'e-mail introuvable' WHERE id = ?", [$f['id']]); continue; }
             $slot = (int) $f['slot']; $name = $f['name'] !== '' ? $f['name'] : 'anonyme';
             $meta = [
                 'name' => "mosaic.army — Pas n°$slot",
@@ -237,7 +238,7 @@ function run_nft(int $max = 12): int {
                 ] + (($f['country'] ?? '') !== '' ? [4 => ['trait_type' => 'Pays', 'value' => $f['country']]] : []),
             ];
             try {
-                $r = crossmint_mint($email, $meta);
+                $r = crossmint_mint($email, $meta, $wallet);
                 q("UPDATE ma_frames SET nft_status = 'minted', nft_error = NULL, nft_id = ? WHERE id = ?", [(string) ($r['id'] ?? $r['actionId'] ?? ''), $f['id']]);
                 log_line("NFT créé pour le pas n°$slot ({$f['id']})"); $done++;
             } catch (Throwable $e) {
@@ -246,8 +247,6 @@ function run_nft(int $max = 12): int {
                 else q("UPDATE ma_frames SET nft_status = 'retry', nft_attempts = ?, nft_next = ?, nft_error = ? WHERE id = ?", [$att, now_ms() + MA_BACKOFF[$att - 1], $msg, $f['id']]);
                 log_line("Échec NFT pour le pas n°$slot : " . $e->getMessage());
             }
-            $left = (int) q("SELECT COUNT(*) FROM ma_frames WHERE submission_id = ? AND nft_status IN ('pending','retry','failed')", [$f['submission_id']])->fetchColumn();
-            if (!$left) q('UPDATE ma_submissions SET email = NULL WHERE id = ?', [$f['submission_id']]);
         }
     } finally {
         q("UPDATE ma_meta SET v = 0 WHERE k = 'nft_lock'");

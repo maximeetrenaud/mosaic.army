@@ -54,8 +54,8 @@
     releaseNow(){ try { navigator.sendBeacon("/api/release", new Blob([JSON.stringify({ clientId })], { type: "application/json" })); } catch(e){} },
     async cancelCheckout(submissionId){ try { await api("/api/checkout/cancel", { submissionId }); } catch(e){} },
     refresh(){ pollState(); },
-    async publish({ frames, name, email, turnstileToken, cgv, newsletter, embedded }){
-      const r = await api("/api/checkout", { frames, name, email, turnstileToken, cgv: !!cgv, newsletter: !!newsletter, embedded: !!embedded });
+    async publish({ frames, name, email, turnstileToken, cgv, newsletter, wallet, embedded }){
+      const r = await api("/api/checkout", { frames, name, email, turnstileToken, cgv: !!cgv, newsletter: !!newsletter, wallet: wallet || "", embedded: !!embedded });
       if (!r.url && !r.clientSecret) setTimeout(pollState, 300);
       return r;
     },

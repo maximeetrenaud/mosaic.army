@@ -657,7 +657,7 @@
     <a href="https://x.com/mosaicarmy" target="_blank" rel="noopener" aria-label="X (Twitter) @mosaicarmy"><svg viewBox="0 0 10 10" aria-hidden="true"><path fill="currentColor" d="M1 1h2v1h1v1h1V2h1V1h2v1H7v1H6v1h1v1h1v1h1v3H7V8H6V7H5V6H4v1H3v1H2v1H1V8h1V7h1V6h1V5H3V4H2V3H1z"/></svg>@mosaicarmy</a>
   </nav>
   <span data-i18n="footer">mosaic.army — chaque pas est dessiné par une personne différente.</span>
-  <nav class="legalLinks"><a href="/mentions-legales" data-legal="mentions" data-i18n="lg.mentions">mentions légales</a> · <a href="/cgv" data-legal="cgv" data-i18n="lg.cgv">conditions de vente</a> · <a href="/confidentialite" data-legal="privacy" data-i18n="lg.privacy">confidentialité</a> · <a href="https://orbmarkets.io/address/A4FTSNGWMBgFvuEXw5UAmYBwhKtY7Z7djyTxMVH5pyDo/history" target="_blank" rel="noopener" data-i18n="lg.chain">vérifier sur la blockchain</a><span id="cookieLink" class="hidden"> · <a href="#" id="cookieBtn">cookies</a></span></nav></footer>
+  <nav class="legalLinks"><a href="/mentions-legales" data-legal="mentions" data-i18n="lg.mentions">mentions légales</a> · <a href="/cgv" data-legal="cgv" data-i18n="lg.cgv">conditions de vente</a> · <a href="/confidentialite" data-legal="privacy" data-i18n="lg.privacy">confidentialité</a> · <a href="https://orbmarkets.io/address/DMjnFJBqhS6Qs7GC7nAH4foqhaipTpCc173b6a45EzYb/history" target="_blank" rel="noopener" data-i18n="lg.chain">vérifier sur la blockchain</a><span id="cookieLink" class="hidden"> · <a href="#" id="cookieBtn">cookies</a></span></nav></footer>
 
 <div class="gallery legalView hidden" id="legalView" role="dialog" aria-modal="true" aria-labelledby="lgTitle">
   <div class="gInner lgInner">
@@ -689,6 +689,8 @@
       <p class="note" style="margin:6px 0 0" data-i18n="msig.n">Elle apparaît avec ton pas, dans les crédits et sur ton NFT.</p></div>
     <div class="field" id="emailField" style="margin-top:10px"><input id="email" type="email" placeholder="ton e-mail, pour recevoir ton NFT" data-i18n-ph="email.ph" autocomplete="email" aria-describedby="emailNote">
       <p class="note" id="emailNote" style="margin:6px 0 0" data-i18n="email.n">Ton NFT est envoyé à cette adresse (via Crossmint). Elle n'est jamais affichée.</p></div>
+    <div class="field" id="walletField" style="margin-top:10px"><input id="wallet" type="text" placeholder="adresse Solana (facultatif)" data-i18n-ph="wallet.ph" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="44" aria-describedby="walletNote">
+      <p class="note" id="walletNote" style="margin:6px 0 0" data-i18n="wallet.n">Si tu as un portefeuille Solana (Phantom…), ton NFT y arrive directement. Sinon, laisse vide : il t'attend sur Crossmint avec ton e-mail.</p></div>
     <label class="cgvBox" id="newsBox"><input type="checkbox" id="newsOk"> <span data-i18n="news.ok">Je veux bien recevoir de temps en temps des nouvelles de mosaic.army par e-mail (désinscription à tout moment).</span></label>
     <label class="cgvBox"><input type="checkbox" id="cgvOk"> <span data-i18n="cgv.ok">J'accepte les <a href="/cgv" data-legal="cgv">conditions générales de vente</a> et je demande que mon pas et mon NFT me soient fournis tout de suite : je renonce donc à mon droit de rétractation.</span></label>
     <div id="ts" style="margin-top:12px"></div>
@@ -786,7 +788,7 @@
     "@intro.h": "Draw the next frame",
     "@intro.p": "The blue robot is only a guide: it shows the pose of your square, and it won't be in your drawing. Draw your step over it (or hide it), and the walk moves forward one step — forever.",
     "@num": "your frame will be #",
-    "@leg.onion": "your previous steps (onion skin)", "@leg.guide": "pose guide: the robot is not published", "@lg.chain": "verify on the blockchain",
+    "@leg.onion": "your previous steps (onion skin)", "@leg.guide": "pose guide: the robot is not published", "@lg.chain": "verify on the blockchain", "ph:adresse Solana (facultatif)": "Solana address (optional)", "@wallet.n": "If you have a Solana wallet, your NFT goes straight into it. Otherwise leave it empty: it waits for you on Crossmint with your e-mail.", "Cette adresse de portefeuille Solana ne semble pas valide.": "This Solana wallet address doesn't look valid.",
     "@zoom": "reset zoom",
     "@tool.pen": "pencil", "@tool.eraser": "eraser", "@tool.line": "line", "@tool.rect": "rectangle", "@tool.rectS": "rect.", "@tool.ellipse": "circle", "@tool.fill": "fill",
     "@tool.pick": "picker", "@tool.mirror": "mirror", "@tool.undo": "undo", "@tool.redo": "redo", "@tool.clear": "clear",
@@ -1079,7 +1081,7 @@
 <h3>3. Commande et paiement</h3>
 <p>L'auteur dessine un ou plusieurs pas, indique son e-mail, accepte les présentes conditions, puis paie en ligne par l'intermédiaire de Stripe. L'éditrice n'a jamais accès aux données bancaires. La commande est conclue dès que Stripe confirme le paiement.</p>
 <h3>4. Exécution immédiate</h3>
-<p>Dès le paiement confirmé, le pas est placé dans la marche et le NFT est créé puis envoyé à l'adresse e-mail indiquée, par l'intermédiaire de Crossmint. L'auteur peut le retrouver à tout moment en se connectant avec cet e-mail sur le site de Crossmint.</p>
+<p>Dès le paiement confirmé, le pas est placé dans la marche et le NFT est créé puis envoyé à l'adresse e-mail indiquée, par l'intermédiaire de Crossmint. L'auteur peut le retrouver à tout moment en se connectant avec cet e-mail sur le site de Crossmint. Si l'auteur indique l'adresse d'un portefeuille Solana dont il a le contrôle, le NFT y est envoyé directement : l'exactitude de cette adresse relève de sa responsabilité, un envoi sur la blockchain ne pouvant pas être annulé.</p>
 <h3>5. Droit de rétractation</h3>
 <p>Il s'agit d'un contenu numérique fourni sans support matériel, dont l'exécution commence immédiatement. Conformément à l'article L221-28, 13° du Code de la consommation, <b>l'auteur demande expressément cette exécution immédiate et renonce à son droit de rétractation</b>, en cochant la case prévue avant le paiement.</p>
 <h3>6. Règles de contenu</h3>
@@ -1099,6 +1101,7 @@
 <ul>
 <li><b>Ta signature</b> (facultative) : affichée publiquement avec ton pas, dans les crédits et sur le NFT.</li>
 <li><b>Ton e-mail</b> : sert à t'envoyer ton NFT (il est transmis à Crossmint pour cela) et à te contacter au sujet de ta commande. Il n'est jamais affiché ni vendu. Si tu as coché la case prévue, il sert aussi à t'envoyer de temps en temps des nouvelles de mosaic.army : chaque e-mail permet de se désinscrire, et tu peux retirer ton accord à tout moment en écrivant à {email}.</li>
+<li><b>Ton adresse de portefeuille Solana</b> (facultative) : sert uniquement à t'envoyer ton NFT. Comme tout ce qui est inscrit sur la blockchain, elle devient publique en tant que propriétaire du NFT.</li>
 <li><b>Ton pays</b>, déduit de ton adresse IP au moment du paiement : affiché avec ton pas et dans le classement des pays. Ton adresse IP elle-même n'est pas publiée.</li>
 <li><b>Ton adresse IP</b> : utilisée brièvement pour la sécurité (réservation des cases, limites anti-abus), puis effacée.</li>
 <li><b>Le paiement</b> est traité par Stripe : le site ne voit jamais ta carte.</li>
@@ -1134,7 +1137,7 @@
 <h3>3. Order and payment</h3>
 <p>The author draws one or more steps, enters an email address, accepts these terms, then pays online through Stripe. The publisher never has access to card details. The order is concluded as soon as Stripe confirms the payment.</p>
 <h3>4. Immediate performance</h3>
-<p>As soon as payment is confirmed, the step is placed in the walk and the NFT is created and sent to the email address provided, through Crossmint. The author can access it at any time by signing in to Crossmint with that email.</p>
+<p>As soon as payment is confirmed, the step is placed in the walk and the NFT is created and sent to the email address provided, through Crossmint. The author can access it at any time by signing in to Crossmint with that email. If the author provides the address of a Solana wallet they control, the NFT is sent straight to it: the author is responsible for that address being correct, as a transfer on the blockchain cannot be reversed.</p>
 <h3>5. Right of withdrawal</h3>
 <p>This is digital content supplied without a physical medium, whose performance begins immediately. In accordance with article L221-28, 13° of the French Consumer Code, <b>the author expressly requests immediate performance and waives the right of withdrawal</b> by ticking the box provided before payment.</p>
 <h3>6. Content rules</h3>
@@ -1154,6 +1157,7 @@
 <ul>
 <li><b>Your signature</b> (optional): shown publicly with your step, in the credits and on the NFT.</li>
 <li><b>Your email</b>: used to send you your NFT (it is passed to Crossmint for this purpose) and to contact you about your order. It is never displayed or sold. If you ticked the box, it is also used to send you occasional news from mosaic.army: every email lets you unsubscribe, and you can withdraw your consent at any time by writing to {email}.</li>
+<li><b>Your Solana wallet address</b> (optional): used only to send you your NFT. Like everything recorded on the blockchain, it becomes public as the owner of the NFT.</li>
 <li><b>Your country</b>, derived from your IP address at payment: shown with your step and in the country ranking. Your IP address itself is never published.</li>
 <li><b>Your IP address</b>: used briefly for security (square reservations, anti-abuse limits), then deleted.</li>
 <li><b>Payment</b> is handled by Stripe: the website never sees your card.</li>
@@ -1241,8 +1245,8 @@
     releaseNow(){ try { navigator.sendBeacon("/api/release", new Blob([JSON.stringify({ clientId })], { type: "application/json" })); } catch(e){} },
     async cancelCheckout(submissionId){ try { await api("/api/checkout/cancel", { submissionId }); } catch(e){} },
     refresh(){ pollState(); },
-    async publish({ frames, name, email, turnstileToken, cgv, newsletter, embedded }){
-      const r = await api("/api/checkout", { frames, name, email, turnstileToken, cgv: !!cgv, newsletter: !!newsletter, embedded: !!embedded });
+    async publish({ frames, name, email, turnstileToken, cgv, newsletter, wallet, embedded }){
+      const r = await api("/api/checkout", { frames, name, email, turnstileToken, cgv: !!cgv, newsletter: !!newsletter, wallet: wallet || "", embedded: !!embedded });
       if (!r.url && !r.clientSecret) setTimeout(pollState, 300);
       return r;
     },
@@ -2628,6 +2632,8 @@
     if (!sigName){ showErr(t("Signe ton pas avec ton nom ou un pseudo : il apparaîtra dans la marche.")); $("mSigIn").focus(); return; }
     if (CONF.nft && !em){ showErr(t("Indique ton e-mail pour recevoir ton NFT.")); $("email").focus(); return; }
     if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ showErr(t("Cet e-mail ne semble pas valide.")); $("email").focus(); return; }
+    const wal = $("wallet").value.trim();
+    if (wal && !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(wal)){ showErr(t("Cette adresse de portefeuille Solana ne semble pas valide.")); $("wallet").focus(); return; }
     if (!$("cgvOk").checked){ showErr(t("Coche la case des conditions de vente pour continuer.")); $("cgvOk").focus(); return; }
     if (CONF.turnstileSiteKey && !tsToken){ showErr(t("Coche la case « Vérifiez que vous êtes humain » juste au-dessus, puis réessaie.")); $("ts").scrollIntoView({ block: "center", behavior: "smooth" }); $("ts").classList.remove("flash"); void $("ts").offsetWidth; $("ts").classList.add("flash"); return; }
     showErr("");
@@ -2635,7 +2641,7 @@
     const mine = myFrames(), slot = me().start;
     track("begin_checkout", { ecommerce: { value: seriesCents(mine.length) / 100, currency: "EUR", items: [{ item_id: "pas", item_name: "Pas de la marche", quantity: mine.length }] } });
     try {
-      const r = await B.publish({ frames: mine.map(enc), name: $("mSigIn").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot, cgv: $("cgvOk").checked, newsletter: $("newsOk").checked, embedded: !!CONF.stripePk });
+      const r = await B.publish({ frames: mine.map(enc), name: $("mSigIn").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot, cgv: $("cgvOk").checked, newsletter: $("newsOk").checked, wallet: wal, embedded: !!CONF.stripePk });
       if (r.clientSecret){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot })); closePay(); openStripe(r.clientSecret, r.submissionId); return; }
       if (r.url){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot })); leavingForPay = true; window.location.href = r.url; return; }
       closePay(); state.me = { status: "none" }; renderResv();
@@ -2718,7 +2724,7 @@
     document.querySelectorAll(".langSw button").forEach(x => x.classList.toggle("on", x.dataset.lang === I18N.lang));
     document.querySelectorAll(".unitPrice").forEach(x => x.textContent = euros(1));
     document.querySelectorAll(".nextPrice").forEach(x => x.textContent = nextPrice());
-    $("emailField").classList.toggle("hidden", !CONF.nft); $("newsBox").classList.toggle("hidden", !CONF.nft);
+    $("emailField").classList.toggle("hidden", !CONF.nft); $("walletField").classList.toggle("hidden", !CONF.nft || !/^solana/.test(CONF.chain || "solana")); $("newsBox").classList.toggle("hidden", !CONF.nft);
     if (CONF.nftNote) $("emailNote").textContent = t(CONF.nftNote);
     $("mockNote").classList.toggle("hidden", CONF.payment !== "mock");
     if (CONF.mockText) $("mockNote").innerHTML = t(CONF.mockText);

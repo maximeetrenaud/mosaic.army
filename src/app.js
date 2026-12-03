@@ -1358,6 +1358,8 @@
     if (!sigName){ showErr(t("Signe ton pas avec ton nom ou un pseudo : il apparaîtra dans la marche.")); $("mSigIn").focus(); return; }
     if (CONF.nft && !em){ showErr(t("Indique ton e-mail pour recevoir ton NFT.")); $("email").focus(); return; }
     if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ showErr(t("Cet e-mail ne semble pas valide.")); $("email").focus(); return; }
+    const wal = $("wallet").value.trim();
+    if (wal && !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(wal)){ showErr(t("Cette adresse de portefeuille Solana ne semble pas valide.")); $("wallet").focus(); return; }
     if (!$("cgvOk").checked){ showErr(t("Coche la case des conditions de vente pour continuer.")); $("cgvOk").focus(); return; }
     if (CONF.turnstileSiteKey && !tsToken){ showErr(t("Coche la case « Vérifiez que vous êtes humain » juste au-dessus, puis réessaie.")); $("ts").scrollIntoView({ block: "center", behavior: "smooth" }); $("ts").classList.remove("flash"); void $("ts").offsetWidth; $("ts").classList.add("flash"); return; }
     showErr("");
@@ -1365,7 +1367,7 @@
     const mine = myFrames(), slot = me().start;
     track("begin_checkout", { ecommerce: { value: seriesCents(mine.length) / 100, currency: "EUR", items: [{ item_id: "pas", item_name: "Pas de la marche", quantity: mine.length }] } });
     try {
-      const r = await B.publish({ frames: mine.map(enc), name: $("mSigIn").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot, cgv: $("cgvOk").checked, newsletter: $("newsOk").checked, embedded: !!CONF.stripePk });
+      const r = await B.publish({ frames: mine.map(enc), name: $("mSigIn").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot, cgv: $("cgvOk").checked, newsletter: $("newsOk").checked, wallet: wal, embedded: !!CONF.stripePk });
       if (r.clientSecret){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot })); closePay(); openStripe(r.clientSecret, r.submissionId); return; }
       if (r.url){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot })); leavingForPay = true; window.location.href = r.url; return; }
       closePay(); state.me = { status: "none" }; renderResv();
@@ -1448,7 +1450,7 @@
     document.querySelectorAll(".langSw button").forEach(x => x.classList.toggle("on", x.dataset.lang === I18N.lang));
     document.querySelectorAll(".unitPrice").forEach(x => x.textContent = euros(1));
     document.querySelectorAll(".nextPrice").forEach(x => x.textContent = nextPrice());
-    $("emailField").classList.toggle("hidden", !CONF.nft); $("newsBox").classList.toggle("hidden", !CONF.nft);
+    $("emailField").classList.toggle("hidden", !CONF.nft); $("walletField").classList.toggle("hidden", !CONF.nft || !/^solana/.test(CONF.chain || "solana")); $("newsBox").classList.toggle("hidden", !CONF.nft);
     if (CONF.nftNote) $("emailNote").textContent = t(CONF.nftNote);
     $("mockNote").classList.toggle("hidden", CONF.payment !== "mock");
     if (CONF.mockText) $("mockNote").innerHTML = t(CONF.mockText);

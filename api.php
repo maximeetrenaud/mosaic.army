@@ -214,6 +214,8 @@ try {
         $email = is_string($b['email'] ?? null) ? trim($b['email']) : '';
         if ($email !== '' && !is_email($email)) send(400, ['error' => 'Cet e-mail ne semble pas valide.']);
         if (nft_on() && $email === '') send(400, ['error' => 'Indique ton e-mail pour recevoir ton NFT.']);
+        $wallet = is_string($b['wallet'] ?? null) ? trim($b['wallet']) : '';
+        if ($wallet !== '' && !preg_match('/^[1-9A-HJ-NP-Za-km-z]{32,44}$/', $wallet)) send(400, ['error' => "Cette adresse de portefeuille Solana ne semble pas valide."]);
         if (!turnstile_ok($b['turnstileToken'] ?? null, $ip)) send(400, ['error' => 'Vérification anti-robots échouée, réessaie.']);
 
         $id = rid(12); $now = now_ms(); $expires = $now + 31 * 60000;
@@ -222,8 +224,8 @@ try {
             send(409, ['error' => $me['status'] === 'queued' ? "Tu es dans la file d'attente : tu pourras publier dès qu'une case se libère." : "Les cases qui suivent la tienne ont été prises : retire un pas de ta série ou publie-la en plusieurs fois.", 'me' => $me]);
         }
         $slot = $me['start']; $last = $slot + count($frames) - 1;
-        q('INSERT INTO ma_submissions (id, client_id, frames, name, email, slot, created_at, status, amount, country, newsletter) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [$id, $cid, json_encode($frames), clean_name($b['name'] ?? ''), $email ?: null, $slot, $now, 'awaiting_payment', series_cents(count($frames)), visitor_country(), ($email !== '' && !empty($b['newsletter'])) ? 1 : 0]);
+        q('INSERT INTO ma_submissions (id, client_id, frames, name, email, slot, created_at, status, amount, country, newsletter, wallet) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$id, $cid, json_encode($frames), clean_name($b['name'] ?? ''), $email ?: null, $slot, $now, 'awaiting_payment', series_cents(count($frames)), visitor_country(), ($email !== '' && !empty($b['newsletter'])) ? 1 : 0, $wallet ?: null]);
 
         if ($mode === 'mock') { finalize($id, 'mock'); $slot = (int) q('SELECT slot FROM ma_submissions WHERE id = ?', [$id])->fetchColumn(); send_then(200, ['ok' => true, 'submissionId' => $id, 'slot' => $slot], fn() => run_nft()); }
         try {
