@@ -9,6 +9,13 @@ function stripe_checkout(array $params): array {
     return $body;
 }
 
+/** Annule une session de paiement Stripe encore ouverte (la personne est revenue au dessin) : sa case se libère tout de suite. */
+function stripe_expire(string $id): void {
+    [$code, $body] = http_post((cfg('stripe.base_url') ?: 'https://api.stripe.com') . '/v1/checkout/sessions/' . rawurlencode($id) . '/expire', '',
+        ['Authorization: Bearer ' . cfg('stripe.secret_key'), 'Content-Type: application/x-www-form-urlencoded']);
+    if (($code < 200 || $code >= 300) && ($body['error']['code'] ?? '') !== 'checkout_session_expired') throw new RuntimeException('Stripe ' . $code . ' : ' . ($body['error']['message'] ?? 'erreur inconnue'));
+}
+
 /** Lit une session de paiement chez Stripe (pour vérifier un paiement sans attendre le webhook). */
 function stripe_session(string $id): array {
     $ch = curl_init((cfg('stripe.base_url') ?: 'https://api.stripe.com') . '/v1/checkout/sessions/' . rawurlencode($id));

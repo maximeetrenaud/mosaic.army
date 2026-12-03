@@ -1363,7 +1363,7 @@
     try {
       const r = await B.publish({ frames: mine.map(enc), name: $("mSigIn").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot, cgv: $("cgvOk").checked, newsletter: $("newsOk").checked, embedded: !!CONF.stripePk });
       if (r.clientSecret){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot })); closePay(); openStripe(r.clientSecret, r.submissionId); return; }
-      if (r.url){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot })); window.location.href = r.url; return; }
+      if (r.url){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot })); leavingForPay = true; window.location.href = r.url; return; }
       closePay(); state.me = { status: "none" }; renderResv();
       onPublished(mine.length, r.slot || slot, mine);
     } catch(e){
@@ -1377,12 +1377,16 @@
   $("mSigIn").addEventListener("input", () => { showErr(""); sigName = $("mSigIn").value; store.set("mosaic-sig", sigName); });
 
   /* ---------- paiement Stripe intégré : une fenêtre au-dessus du site, sans le quitter ---------- */
-  let stripeCheckout = null;
+  let stripeCheckout = null, stripeSub = null, leavingForPay = false;
+  // quitter le site (onglet fermé, autre site) libère la place tout de suite ; sauf si on part payer sur la page Stripe
+  window.addEventListener("pagehide", () => { if (!leavingForPay && me().status === "reserved" && B.releaseNow) B.releaseNow(); });
+  window.addEventListener("pageshow", e => { leavingForPay = false; if (e.persisted && B.refresh) B.refresh(); });
   function loadStripeJs(){
     if (window.Stripe) return Promise.resolve(window.Stripe);
     return new Promise((ok, ko) => { const s = el("script",{src:"https://js.stripe.com/v3/",async:true}); s.onload = () => ok(window.Stripe); s.onerror = () => ko(new Error(t("Le paiement n'a pas pu se charger. Vérifie ta connexion et réessaie."))); document.head.appendChild(s); });
   }
   async function openStripe(clientSecret, submissionId){
+    stripeSub = submissionId;
     const mount = $("stripeMount"); mount.innerHTML = ""; mount.append(el("p",{className:"note",textContent:t("Chargement du paiement…")}));
     $("stripeModal").classList.add("open");
     try {
@@ -1397,7 +1401,8 @@
     if (!$("stripeModal").classList.contains("open")) return;
     $("stripeModal").classList.remove("open");
     if (stripeCheckout){ try { stripeCheckout.destroy(); } catch(e){} stripeCheckout = null; }
-    if (!done){ store.del("mosaic-pending"); toast(t("Paiement annulé : ton dessin t'attend toujours.")); }
+    if (!done){ store.del("mosaic-pending"); if (stripeSub && B.cancelCheckout) B.cancelCheckout(stripeSub); toast(t("Paiement annulé : ton dessin t'attend toujours.")); }
+    stripeSub = null;
   }
   $("stripeClose").onclick = () => closeStripe(false);
 

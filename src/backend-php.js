@@ -50,6 +50,10 @@
     myVotes: async () => (await api("/api/votes?clientId=" + clientId)).mine,
     async reserve(n, relocate){ const me = await api("/api/reserve", { n, relocate: !!relocate }); return me; },
     async release(){ try { await api("/api/release", {}); } catch(e){} },
+    // la personne quitte le site : sa place se libère tout de suite (même si la page se ferme)
+    releaseNow(){ try { navigator.sendBeacon("/api/release", new Blob([JSON.stringify({ clientId })], { type: "application/json" })); } catch(e){} },
+    async cancelCheckout(submissionId){ try { await api("/api/checkout/cancel", { submissionId }); } catch(e){} },
+    refresh(){ pollState(); },
     async publish({ frames, name, email, turnstileToken, cgv, newsletter, embedded }){
       const r = await api("/api/checkout", { frames, name, email, turnstileToken, cgv: !!cgv, newsletter: !!newsletter, embedded: !!embedded });
       if (!r.url && !r.clientSecret) setTimeout(pollState, 300);

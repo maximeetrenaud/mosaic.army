@@ -73,6 +73,18 @@ function find_start(int $n, array $occ, ?int $pose = null): ?int {
     $free = function (int $c) use ($n, $live, $occ): bool { for ($k = 0; $k < $n; $k++) { $s = $c + $k; if (isset($live[$s]) || isset($occ[$s])) return false; } return true; };
     $cands = [];
     for ($s = $c0 + 1; count($cands) < window_size(); $s++) if (!isset($live[$s])) $cands[] = $s;
+    if ($n === 1 && $pose === null) {
+        // un seul pas : le plus petit trou d'abord (les « miettes » entre deux pas dessinés), à égalité le plus proche du début
+        $best = null; $bestLen = PHP_INT_MAX; $end = max(max_slot(), $c0);
+        foreach ($cands as $c) {
+            if (!$free($c)) continue;
+            $a = $c; while ($a - 1 > 0 && !isset($live[$a - 1]) && $a - 1 > $c0) $a--;
+            $z = $c; while (!isset($live[$z + 1]) && $z + 1 <= $end) $z++;
+            $len = isset($live[$z + 1]) ? $z - $a + 1 : PHP_INT_MAX - 1;   // au bout de la marche : trou « infini »
+            if ($len < $bestLen) { $best = $c; $bestLen = $len; }
+        }
+        if ($best !== null) return $best;
+    }
     foreach ($cands as $c) if (($pose === null || pose_of($c) === $pose) && $free($c)) return $c;
     // les 8 premières places sont prises : on n'attend jamais, on dessine plus loin (le premier trou libre au-delà)
     $s = $c0 + 1; if ($pose !== null) while (pose_of($s) !== $pose) $s++;
@@ -131,6 +143,19 @@ function reserve_or_queue(string $cid, int $n, string $ip, int $minUntil = 0, bo
 function release(string $cid): void { q('DELETE FROM ma_resv WHERE client_id = ?', [$cid]); }
 
 /* ---------- paiement validé : les pas prennent leurs cases ---------- */
+/** Première case (la plus proche du début) où n pas d'affilée tiennent, en commençant sur la pose donnée. Seuls les pas déjà
+ *  dessinés comptent : une réservation n'est qu'une indication de pose pour celui qui dessine. */
+function first_paid_place(int $n, int $pose): int {
+    $c0 = meta_get('contig'); $s = $c0 + 1; while (pose_of($s) !== $pose) $s++;
+    for ($base = $c0 + 1; ; $base += 4096) {
+        $live = live_in_range($base, $base + 4096 + $n);
+        for (; $s < $base + 4096; $s += 8) {
+            $ok = true; for ($k = 0; $k < $n; $k++) if (isset($live[$s + $k])) { $ok = false; break; }
+            if ($ok) return $s;
+        }
+    }
+}
+
 function finalize(string $subId, string $via): int {
     $pdo = db(); $pdo->beginTransaction();
     try {
@@ -144,16 +169,11 @@ function finalize(string $subId, string $via): int {
             log_line("Paiement $subId reçu mais dessins introuvables (statut {$sub['status']}) : à rembourser depuis Stripe.");
             return 0;
         }
-        $n = count($frames); $start = (int) $sub['slot'];
-        $clash = (bool) live_in_range($start, $start + $n - 1);
-        if ($clash) {   // la case a été reprise entre-temps (réservation expirée pendant le paiement) : on place les pas au bout de la marche
-            $rows = active_rows(); $occ = occupied_by_others($sub['client_id'], $rows);
-            $s = max_slot() + 1;
-            while (true) { $ok = true; for ($k = 0; $k < $n; $k++) if (isset($occ[$s + $k])) { $ok = false; break; } if ($ok) break; $s++; }
-            log_line("Paiement $subId : cases $start+ déjà prises, pas placés à partir de la case $s.");
-            $start = $s;
-            q('UPDATE ma_submissions SET slot = ? WHERE id = ?', [$start, $subId]);
-        }
+        $n = count($frames); $planned = (int) $sub['slot'];
+        // La case définitive se décide au paiement : la première place libre (pas encore dessinée) qui commence sur la même pose
+        // du robot. Les trous laissés par ceux qui abandonnent sont ainsi repris par ceux qui paient.
+        $start = first_paid_place($n, pose_of(max(1, $planned)));
+        if ($start !== $planned) { q('UPDATE ma_submissions SET slot = ? WHERE id = ?', [$start, $subId]); log_line("Paiement $subId : case prévue $planned, placé à la case $start."); }
         $now = now_ms(); $nft = nft_on() && $sub['email'] ? 'pending' : 'none';
         foreach ($frames as $k => $px) {
             q('INSERT INTO ma_frames (id, seq, submission_id, slot, t, name, px, status, nft_status, avg, country) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',

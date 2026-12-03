@@ -158,6 +158,20 @@ try {
         send(200, reserve_or_queue($cid, min(max_series(), max(1, (int) ($b['n'] ?? 1))), $ip, 0, !empty($b['relocate'])));
     }
 
+    if ($r === 'checkout/cancel' && method('POST')) {   // paiement abandonné dans la fenêtre intégrée
+        $b = body_json(); $cid = $b['clientId'] ?? null; $sid = (string) ($b['submissionId'] ?? '');
+        if (!is_client_id($cid) || !preg_match('/^[a-f0-9]{24}$/', $sid)) send(400, ['error' => 'Requête invalide.']);
+        $sub = q("SELECT id, stripe_session FROM ma_submissions WHERE id = ? AND client_id = ? AND status = 'awaiting_payment'", [$sid, $cid])->fetch();
+        if ($sub) {
+            try { if ($sub['stripe_session'] && payment_mode() === 'stripe') stripe_expire($sub['stripe_session']); }
+            catch (Throwable $e) { log_line("Annulation Stripe $sid : " . $e->getMessage()); send(200, ['ok' => false]); }
+            q("UPDATE ma_submissions SET status = 'expired', frames = NULL, email = NULL WHERE id = ? AND status = 'awaiting_payment'", [$sid]);
+            // la case n'est plus bloquée 30 min pour le paiement : elle redevient une réservation normale de 5 min
+            q('UPDATE ma_resv SET until_ms = ? WHERE client_id = ? AND until_ms > ?', [now_ms() + MA_RESV_MS, $cid, now_ms() + MA_RESV_MS]);
+        }
+        send(200, ['ok' => true]);
+    }
+
     if ($r === 'release' && method('POST')) {
         $b = body_json(); if (is_client_id($b['clientId'] ?? null)) release($b['clientId']);
         send(200, ['ok' => true]);
