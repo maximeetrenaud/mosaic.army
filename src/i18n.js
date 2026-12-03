@@ -7,9 +7,9 @@
     "@empty.s": "Draw the first step", "@cta": "Contribute",
     "@start": "start", "@recent": "latest steps",
     "@intro.h": "Draw the next frame",
-    "@intro.p": "Follow the faint robot: it gives the pose of your square. Draw your step over it, and the walk moves forward one step — forever.",
+    "@intro.p": "The blue robot is only a guide: it shows the pose of your square, and it won't be in your drawing. Draw your step over it (or hide it), and the walk moves forward one step — forever.",
     "@num": "your frame will be #",
-    "@leg.onion": "your previous steps (onion skin)", "@leg.guide": "guide: the walking robot",
+    "@leg.onion": "your previous steps (onion skin)", "@leg.guide": "pose guide: the robot is not published",
     "@zoom": "reset zoom",
     "@tool.pen": "pencil", "@tool.eraser": "eraser", "@tool.line": "line", "@tool.rect": "rectangle", "@tool.rectS": "rect.", "@tool.ellipse": "circle", "@tool.fill": "fill",
     "@tool.pick": "picker", "@tool.mirror": "mirror", "@tool.undo": "undo", "@tool.redo": "redo", "@tool.clear": "clear",
@@ -225,6 +225,7 @@
     "Connecte-toi pour donner un cœur.": "Sign in to give a heart.", "Connecte-toi pour signaler un pas.": "Sign in to report a step.",
     "le téléchargement n'est pas disponible ici": "downloading isn't available here",
     "La marche ne répond pas pour l'instant.": "The walk isn't responding right now.",
+    "robot guide · masquer": "guide robot · hide", "afficher le robot guide": "show the guide robot",
   };
 
   const FR_TERRITORIES = ["FR","GP","MQ","GF","RE","YT","PM","NC","PF","WF","BL","MF","TF"];

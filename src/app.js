@@ -438,7 +438,7 @@
   }
   $("zoomReset").onclick = () => { zoom = { s:1, x:0, y:0 }; applyZoom(); };
   wrap.addEventListener("pointerdown", e => {
-    if (e.target.id === "zoomReset" || e.target.closest("#editTag")) return;
+    if (e.target.id === "zoomReset" || e.target.id === "guideChip" || e.target.closest("#editTag")) return;
     e.preventDefault();
     if (e.pointerType === "touch"){
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -470,7 +470,7 @@
   // curseur : le carré de pixels que le pinceau va toucher (taille 1 = 1 pixel, 2 = 2 × 2, 3 = 3 × 3)
   const brushCur = $("brushCur");
   function moveBrushCur(e){
-    if (e.pointerType === "touch" || (e.target && e.target.closest && e.target.closest("#editTag, #zoomReset"))){ brushCur.classList.add("hidden"); return; }
+    if (e.pointerType === "touch" || (e.target && e.target.closest && e.target.closest("#editTag, #zoomReset, #guideChip"))){ brushCur.classList.add("hidden"); return; }
     const [x, y] = cell(e), s = (tool === "fill" || tool === "pick") ? 1 : size, o = Math.floor((s - 1) / 2);
     const x0 = Math.max(0, x - o), y0 = Math.max(0, y - o), x1 = Math.min(W, x - o + s), y1 = Math.min(H, y - o + s);
     Object.assign(brushCur.style, { left: x0 / W * 100 + "%", top: y0 / H * 100 + "%", width: (x1 - x0) / W * 100 + "%", height: (y1 - y0) / H * 100 + "%" });
@@ -530,7 +530,11 @@
   const setOnion = v => { onion = v; document.querySelectorAll("#onionSel button").forEach(x=>x.classList.toggle("on", +x.dataset.o===v)); renderEd(); };
   document.querySelectorAll("#onionSel button").forEach(b => b.onclick = () => setOnion(+b.dataset.o));
   $("grid").onchange = e => { showGrid=e.target.checked; renderEd(); };
-  $("guide").onchange = e => { showGuide=e.target.checked; renderEd(); };
+  // bouton sur le dessin : le robot n'est qu'un guide, on peut le masquer d'un geste
+  function syncGuideChip(){ const c = $("guideChip"); c.textContent = "👁 " + t(showGuide ? "robot guide · masquer" : "afficher le robot guide"); c.classList.toggle("off", !showGuide); }
+  $("guide").onchange = e => { showGuide=e.target.checked; renderEd(); syncGuideChip(); };
+  $("guideChip").onclick = e => { e.stopPropagation(); $("guide").click(); };
+  syncGuideChip();
 
   document.addEventListener("keydown", e => {
     if (e.target.tagName==="INPUT") return;
@@ -1440,7 +1444,7 @@
 
   /* ---------- LANGUE ---------- */
   function applyLang(){
-    I18N.applyStatic();
+    I18N.applyStatic(); if ($("guideChip")) $("guideChip").textContent = "👁 " + t(showGuide ? "robot guide · masquer" : "afficher le robot guide");
     document.querySelectorAll(".langSw button").forEach(x => x.classList.toggle("on", x.dataset.lang === I18N.lang));
     document.querySelectorAll(".unitPrice").forEach(x => x.textContent = euros(1));
     document.querySelectorAll(".nextPrice").forEach(x => x.textContent = nextPrice());
