@@ -2065,11 +2065,7 @@
     const draw = img => {
       sc.putImageData(img,0,0); c.imageSmoothingEnabled = false;
       c.drawImage(small, 0, 0, W2, H2);
-      c.fillStyle = "rgba(20,17,26,.88)"; c.fillRect(0, H2-190, W2, 190);
-      c.fillStyle = "#f4efe6"; c.font = "56px Silkscreen, monospace"; c.textBaseline = "middle";
-      c.fillText("mosaic.army", 60, H2-125);
-      c.fillStyle = "#ffc825"; c.font = "34px Silkscreen, monospace";
-      c.fillText(caption.slice(0, 40), 60, H2-62);
+      exportBand(c, W2, H2, caption);
     };
     draw(seq[0]);
     const types = ["video/mp4;codecs=avc1.42E01E","video/mp4","video/webm;codecs=vp9","video/webm"];
@@ -2093,12 +2089,18 @@
 
   /* ---------- PARTAGER : une image ou une vidéo, de ta série ou de n'importe quel moment de la marche ---------- */
   const W2 = 1080, H2 = 1920;
+  // bandeau mosaic.army des exports : il commence juste sous la ligne de sol du robot (ligne 88), pour ne jamais cacher le dessin
+  function exportBand(c, W2, H2, caption){
+    const top = Math.round(89 * H2 / H), h = H2 - top;
+    c.fillStyle = "rgba(20,17,26,.92)"; c.fillRect(0, top, W2, h);
+    c.textBaseline = "middle"; c.fillStyle = "#f4efe6"; c.font = "48px Silkscreen, monospace";
+    if (caption){ c.fillText("mosaic.army", 60, top + h * 0.36); c.fillStyle = "#ffc825"; c.font = "30px Silkscreen, monospace"; c.fillText(caption.slice(0, 44), 60, top + h * 0.74); }
+    else c.fillText("mosaic.army", 60, top + h / 2);
+  }
   function bigFrame(img, caption){   // une image 1080 × 1920 avec le bandeau mosaic.army
     const cv = el("canvas",{width:W2,height:H2}), c = cv.getContext("2d"), small = el("canvas",{width:W,height:H});
     small.getContext("2d").putImageData(img,0,0); c.imageSmoothingEnabled = false; c.drawImage(small, 0, 0, W2, H2);
-    c.fillStyle = "rgba(20,17,26,.88)"; c.fillRect(0, H2-190, W2, 190);
-    c.fillStyle = "#f4efe6"; c.font = "56px Silkscreen, monospace"; c.textBaseline = "middle"; c.fillText("mosaic.army", 60, H2-125);
-    c.fillStyle = "#ffc825"; c.font = "34px Silkscreen, monospace"; c.fillText(caption.slice(0, 40), 60, H2-62);
+    exportBand(c, W2, H2, caption);
     return cv;
   }
   const siteUrl = () => B.siteUrl ? B.siteUrl() : location.origin;
