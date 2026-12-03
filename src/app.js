@@ -149,9 +149,17 @@
   /* ---------- LECTEUR ---------- */
   const loop = $("loop"), lctx = loop.getContext("2d");
   let playing = true, idx = 0, acc = 0, last = performance.now();
+  // la boucle tourne toujours sur des cycles complets de 8 pas : les pas qui manquent encore sont joués par le robot
+  const loopLen = () => Math.max(8, Math.ceil(maxSlot / 8) * 8);
   function drawLoop(){
     if (!maxSlot){ lctx.putImageData(robotImgs[idx % 8], 0, 0); $("status").textContent = online ? t("Aucun pas pour l'instant.") : t("Chargement de la marche…"); return; }
-    idx = ((idx % maxSlot) + maxSlot) % maxSlot;
+    const L = loopLen(); idx = ((idx % L) + L) % L;
+    if (idx + 1 > maxSlot){   // au-delà du dernier pas dessiné : le robot finit le cycle en attendant les prochains
+      lctx.putImageData(robotImgs[poseOf(idx + 1)], 0, 0);
+      $("status").textContent = t("le robot attend les prochains pas · dessine le tien !");
+      $("heartN").textContent = 0; $("heart").classList.remove("on"); $("heart").firstChild.textContent = "♡ ";
+      $("heart").disabled = true; $("flagBtn").disabled = true; return;
+    }
     const slot = idx + 1, k = chunkOf(slot), f = frameAt(slot);
     want(k);
     if (idx % CHUNK >= 40) want(slot + CHUNK > maxSlot ? 0 : k + 1);      // on prépare la tranche suivante
@@ -168,9 +176,9 @@
     const dt = t - last; last = t;
     if (playing){ acc += dt; const step = 1000/FPS;
       if (acc >= step){ acc %= step;
-        const nx = (idx + 1) % (maxSlot || 8);
+        const nx = (idx + 1) % (maxSlot ? loopLen() : 8);
         // la tranche suivante n'est pas encore arrivée : on attend sur place plutôt que d'afficher un trou
-        if (maxSlot && frameAt(nx + 1) === undefined){ want(chunkOf(nx + 1)); }
+        if (maxSlot && nx + 1 <= maxSlot && frameAt(nx + 1) === undefined){ want(chunkOf(nx + 1)); }
         else { idx = nx; drawLoop(); } } }
     requestAnimationFrame(tick);
   }

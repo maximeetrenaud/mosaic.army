@@ -154,6 +154,7 @@
     "La frise se remplira pas à pas. Le prochain dessin, ce peut être le tien.": "The frieze will fill up step by step. The next drawing could be yours.",
     "{n} pas · fais glisser pour remonter le temps": "{n} steps · drag to travel back in time",
     "ton pas ici": "your step here", "dessiner →": "draw →",
+    "le robot attend les prochains pas · dessine le tien !": "the robot is waiting for the next steps · draw yours!",
     "@fr.go.l": "go to step #", "@fr.go": "go", "Il n'y a pas encore de pas n°{s} : la marche en compte {n}.": "There's no step #{s} yet: the walk has {n}.",
     "@fr.img": "⤓ image", "@fr.fiche": "see its page",
     "Clique sur un pas pour l'enregistrer en image, ou en vidéo de 10, 20 ou 30 secondes à partir de lui.": "Click a step to save it as an image, or as a 10, 20 or 30-second video starting from it.",
