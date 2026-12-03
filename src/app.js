@@ -413,7 +413,14 @@
   const wrap = $("canvasWrap"), zoomer = $("zoomer");
   let zoom = { s: 1, x: 0, y: 0 };
   const touches = new Map();
-  let drawing = false, lx = 0, ly = 0, sx0 = 0, sy0 = 0, base = null, pinch = null;
+  let drawing = false, lx = 0, ly = 0, sx0 = 0, sy0 = 0, base = null, pinch = null, lastPt = null, penLine = false;
+  // Maj : trait droit (horizontal, vertical ou à 45°) depuis le point de départ
+  function snap(x, y){
+    const dx = x - sx0, dy = y - sy0, ax = Math.abs(dx), ay = Math.abs(dy);
+    if (ax > 2 * ay) return [x, sy0];
+    if (ay > 2 * ax) return [sx0, y];
+    const d = Math.max(ax, ay); return [sx0 + Math.sign(dx || 1) * d, sy0 + Math.sign(dy || 1) * d];
+  }
   function applyZoom(){
     const r = wrap.getBoundingClientRect(), w = r.width, h = r.height;
     zoom.s = Math.min(6, Math.max(1, zoom.s));
@@ -440,8 +447,13 @@
     if (tool==="pick"){ setColor(px[y*W+x]); setTool("pen"); return; }
     touchActivity(); snapshot(); base = px.slice();
     if (tool==="fill"){ flood(x,y,color); renderEd(); saveDraft(); return; }
-    drawing = true; wrap.setPointerCapture(e.pointerId); lx=sx0=x; ly=sy0=y;
-    if (tool==="pen"||tool==="eraser") stamp(x,y, tool==="eraser"?0:color);
+    drawing = true; wrap.setPointerCapture(e.pointerId); lx=sx0=x; ly=sy0=y; penLine = false;
+    if ((tool==="pen"||tool==="eraser") && e.shiftKey && lastPt){
+      // Maj + clic : trait droit depuis la fin du trait précédent (comme dans les logiciels de dessin)
+      sx0 = lastPt[0]; sy0 = lastPt[1]; penLine = true;
+      line(sx0, sy0, x, y, tool==="eraser"?0:color); lx = x; ly = y;
+    }
+    else if (tool==="pen"||tool==="eraser") stamp(x,y, tool==="eraser"?0:color);
     else if (tool==="line") line(x,y,x,y,color);
     else if (tool==="rect") rect(x,y,x,y,color);
     else if (tool==="ellipse") ellipse(x,y,x,y,color);
@@ -469,17 +481,24 @@
     }
     if (!drawing) return;
     const [x,y]=cell(e);
-    if (tool==="pen"||tool==="eraser"){ if (x!==lx||y!==ly){ line(lx,ly,x,y, tool==="eraser"?0:color); lx=x; ly=y; renderEd(); } }
-    else if (tool==="line"){ px = base.slice(); line(sx0,sy0,x,y,color); renderEd(); }
+    if ((tool==="pen"||tool==="eraser") && (e.shiftKey || penLine)){
+      // Maj enfoncée pendant le tracé : le trait reste droit
+      const [ex, ey] = e.shiftKey ? snap(x, y) : [x, y]; px = base.slice(); line(sx0, sy0, ex, ey, tool==="eraser"?0:color); lx = ex; ly = ey; penLine = true; renderEd();
+    }
+    else if (tool==="pen"||tool==="eraser"){ if (x!==lx||y!==ly){ line(lx,ly,x,y, tool==="eraser"?0:color); lx=x; ly=y; renderEd(); } }
+    else if (tool==="line"){ px = base.slice(); const [ex, ey] = e.shiftKey ? snap(x, y) : [x, y]; line(sx0,sy0,ex,ey,color); renderEd(); }
     else if (tool==="rect"){ px = base.slice(); const [ex, ey] = shapeEnd(x, y, e); rect(sx0,sy0,ex,ey,color); renderEd(); }
     else if (tool==="ellipse"){ px = base.slice(); const [ex, ey] = shapeEnd(x, y, e); ellipse(sx0,sy0,ex,ey,color); renderEd(); }
   });
   const end = e => {
     if (e && e.pointerType === "touch"){ touches.delete(e.pointerId); if (touches.size < 2) pinch = null; }
-    if (drawing){ drawing=false; base=null; saveDraft(); }
+    if (drawing){ drawing=false; base=null; if (tool==="pen"||tool==="eraser") lastPt = [lx, ly]; saveDraft(); }
   };
   wrap.addEventListener("pointerup", end); wrap.addEventListener("pointercancel", end);
   wrap.addEventListener("contextmenu", e=>e.preventDefault());
+  // Safari (iPad / iPhone) : un pincement sur le dessin zoome le dessin, jamais toute la page
+  ["gesturestart", "gesturechange", "gestureend"].forEach(t => wrap.addEventListener(t, e => e.preventDefault(), { passive: false }));
+  wrap.addEventListener("dblclick", e => e.preventDefault());
   window.addEventListener("resize", applyZoom);
 
   function setTool(t){ tool=t; document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("on", b.dataset.tool===t)); }
