@@ -203,6 +203,8 @@
     "Merci ! Tes pas n°{a} à {z} sont dans la marche.": "Thank you! Your steps #{a} to #{z} are in the walk.",
     "Tes pas n°{a} à {z} sont dans la marche ! Crée la vidéo de ta série pour la partager en story.": "Your steps #{a} to #{z} are in the walk! Create the video of your series to share it in your story.",
     " Tes NFT arrivent par e-mail.": " Your NFTs are on their way by email.", " Ton NFT arrive par e-mail.": " Your NFT is on its way by email.",
+    " Ton NFT arrive dans ton portefeuille Solana d'ici quelques minutes.": " Your NFT will land in your Solana wallet within a few minutes.", " Tes NFT arrivent dans ton portefeuille Solana d'ici quelques minutes.": " Your NFTs will land in your Solana wallet within a few minutes.",
+    "Ton NFT arrive dans ton portefeuille Solana d'ici quelques minutes.": "Your NFT will land in your Solana wallet within a few minutes.", "Tes NFT arrivent dans ton portefeuille Solana d'ici quelques minutes.": "Your NFTs will land in your Solana wallet within a few minutes.",
     "Ton pas est dans la marche ! Crée sa vidéo pour la partager en story.": "Your step is in the walk! Create its video to share it in your story.",
     "Indique ton e-mail pour recevoir ton NFT.": "Enter your email to receive your NFT.", "Cet e-mail ne semble pas valide.": "This email doesn't look valid.",
     "Coche la case « Vérifiez que vous êtes humain » juste au-dessus, puis réessaie.": "Tick the “Verify you are human” box just above, then try again.",

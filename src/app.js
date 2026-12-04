@@ -1335,6 +1335,8 @@
   // mesure d'audience (seulement si le visiteur a accepté les cookies : sinon Google Tag Manager n'est pas chargé)
   function track(event, data){ try { if (window.dataLayer && store.get("mosaic-consent") === "yes") window.dataLayer.push(Object.assign({ event }, data || {})); } catch(e){} }
   function onPublished(n, slot, mine, txId){
+    let toWallet = !!$("wallet").value.trim();   // NFT envoyé directement au portefeuille Solana indiqué
+    try { toWallet = toWallet || !!JSON.parse(store.get("mosaic-pending") || "{}").w; } catch(e){}
     if (!txId || store.get("mosaic-tracked") !== txId){ if (txId) store.set("mosaic-tracked", txId); track("purchase", { ecommerce: { transaction_id: txId || ("local-" + Date.now()), value: seriesCents(n) / 100, currency: "EUR",
       items: [{ item_id: "pas", item_name: "Pas de la marche", price: seriesCents(n) / 100 / n, quantity: n }] } }); }
     if (slot){   // on montre mes pas tout de suite, la marche les confirmera en arrière-plan
@@ -1348,9 +1350,9 @@
     clearTimeout(listsTimer); listsTimer = setTimeout(refreshLists, 2500);
     if (slot){ idx = Math.max(0, slot - 1); }
     setPlaying(true);
-    toast(n > 1 ? (slot ? t("Merci ! Tes pas n°{a} à {z} sont dans la marche.", { a: nf(slot), z: nf(slot + n - 1) }) : t("Merci ! Tes {n} pas sont dans la marche.", { n })) + (CONF.nft ? t(" Tes NFT arrivent par e-mail.") : "")
-                : t("Merci ! Ton pas est dans la marche.") + (CONF.nft ? t(" Ton NFT arrive par e-mail.") : ""), 6000);
-    if (slot) setTimeout(() => { openFiche(slot); $("fNote").textContent = n > 1 ? t("Tes pas n°{a} à {z} sont dans la marche ! Crée la vidéo de ta série pour la partager en story.", { a: nf(slot), z: nf(slot + n - 1) }) : t("Ton pas est dans la marche ! Crée sa vidéo pour la partager en story."); $("fNote").classList.remove("hidden"); }, 600);
+    toast(n > 1 ? (slot ? t("Merci ! Tes pas n°{a} à {z} sont dans la marche.", { a: nf(slot), z: nf(slot + n - 1) }) : t("Merci ! Tes {n} pas sont dans la marche.", { n })) + (CONF.nft ? (toWallet ? t(" Tes NFT arrivent dans ton portefeuille Solana d'ici quelques minutes.") : t(" Tes NFT arrivent par e-mail.")) : "")
+                : t("Merci ! Ton pas est dans la marche.") + (CONF.nft ? (toWallet ? t(" Ton NFT arrive dans ton portefeuille Solana d'ici quelques minutes.") : t(" Ton NFT arrive par e-mail.")) : ""), toWallet ? 9000 : 6000);
+    if (slot) setTimeout(() => { openFiche(slot); $("fNote").textContent = (n > 1 ? t("Tes pas n°{a} à {z} sont dans la marche ! Crée la vidéo de ta série pour la partager en story.", { a: nf(slot), z: nf(slot + n - 1) }) : t("Ton pas est dans la marche ! Crée sa vidéo pour la partager en story.")) + (CONF.nft && toWallet ? " " + (n > 1 ? t("Tes NFT arrivent dans ton portefeuille Solana d'ici quelques minutes.") : t("Ton NFT arrive dans ton portefeuille Solana d'ici quelques minutes.")) : ""); $("fNote").classList.remove("hidden"); }, 600);
   }
   $("confirm").onclick = async () => {
     const em = $("email").value.trim();
@@ -1368,8 +1370,8 @@
     track("begin_checkout", { ecommerce: { value: seriesCents(mine.length) / 100, currency: "EUR", items: [{ item_id: "pas", item_name: "Pas de la marche", quantity: mine.length }] } });
     try {
       const r = await B.publish({ frames: mine.map(enc), name: $("mSigIn").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot, cgv: $("cgvOk").checked, newsletter: $("newsOk").checked, wallet: wal, embedded: !!CONF.stripePk });
-      if (r.clientSecret){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot })); closePay(); openStripe(r.clientSecret, r.submissionId); return; }
-      if (r.url){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot })); leavingForPay = true; window.location.href = r.url; return; }
+      if (r.clientSecret){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot, w: wal ? 1 : 0 })); closePay(); openStripe(r.clientSecret, r.submissionId); return; }
+      if (r.url){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot, w: wal ? 1 : 0 })); leavingForPay = true; window.location.href = r.url; return; }
       closePay(); state.me = { status: "none" }; renderResv();
       onPublished(mine.length, r.slot || slot, mine);
     } catch(e){
