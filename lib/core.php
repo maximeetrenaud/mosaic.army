@@ -211,6 +211,7 @@ function nft_due(): int {
     return (int) q("SELECT COUNT(*) FROM ma_frames WHERE nft_status IN ('pending','retry') AND nft_next <= ?", [now_ms()])->fetchColumn();
 }
 function run_nft(int $max = 12): int {
+    remint_into_new_collection();
     if (!nft_on()) return 0;
     if (!preg_match('#^https://#', public_url()) && !cfg('crossmint.base_url')) { log_line('NFT en attente : public_url doit être l\'adresse https publique du site.'); return 0; }
     $now = now_ms();
@@ -223,7 +224,7 @@ function run_nft(int $max = 12): int {
             if ($f['status'] === 'hidden') continue;   // en attente de la modération
             $who = q('SELECT email, wallet FROM ma_submissions WHERE id = ?', [$f['submission_id']])->fetch();
             $email = (string) ($who['email'] ?? ''); $wallet = (string) ($who['wallet'] ?? '');
-            if (!$email && !$wallet) { q("UPDATE ma_frames SET nft_status = 'none', nft_error = 'e-mail introuvable' WHERE id = ?", [$f['id']]); continue; }
+            if (!$email && !$wallet && !str_starts_with(nft_chain(), 'solana')) { q("UPDATE ma_frames SET nft_status = 'none', nft_error = 'e-mail introuvable' WHERE id = ?", [$f['id']]); continue; }
             $slot = (int) $f['slot']; $name = $f['name'] !== '' ? $f['name'] : 'anonyme';
             $meta = [
                 'name' => "mosaic.army — Pas n°$slot",
@@ -253,6 +254,16 @@ function run_nft(int $max = 12): int {
         q("UPDATE ma_meta SET v = 0 WHERE k = 'nft_lock'");
     }
     return $done;
+}
+
+/** Nouvelle collection propre (déc. 2026) : les pas créés dans l'ancienne collection, coincés dans des portefeuilles e-mail
+ *  Crossmint, y sont recréés une seule fois, dans le portefeuille de garde (réclamables 1 an) ou celui de l'acheteur. */
+function remint_into_new_collection(): void {
+    if (nft_collection() !== 'c101adbd-8e76-455c-81e8-e7fbda467d49' || meta_get('remint_c101')) return;
+    q("INSERT INTO ma_meta (k, v) VALUES ('remint_c101', 1)");
+    $n = q("UPDATE ma_frames SET nft_status = 'pending', nft_attempts = 0, nft_next = 0, nft_error = NULL, nft_id = NULL WHERE status = 'live' AND nft_status IN ('minted','retry','failed')")->rowCount();
+    q("UPDATE ma_submissions SET series_nft = 'pending', series_attempts = 0, series_next = 0, series_error = NULL, series_nft_id = NULL WHERE series_nft IN ('minted','retry','failed')");
+    log_line("Nouvelle collection : $n pas à recréer.");
 }
 
 /** Pas visibles d'une série, dans l'ordre de la marche. */

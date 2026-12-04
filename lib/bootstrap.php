@@ -55,7 +55,7 @@ function nft_collection(): string {
 function stripe_pk(): string { $k = trim((string) cfg('stripe.publishable_key', '')); return preg_match('/^pk_(test|live)_[A-Za-z0-9]+$/', $k) ? $k : ''; }
 /** Portefeuille où sont gardés les NFT des auteurs qui n'ont pas donné d'adresse Solana (réclamables pendant 1 an). */
 function custody_wallet(): string { return (string) cfg('custody_wallet', '3Kn7fjXq8eh7fHcsq2PQ5sD7mA7cKsijYTKb4vgVo6My'); }
-const MA_CUSTODY_SINCE = 1796395277857;   // achats gardés à partir de cette date (les 4 premiers NFT sont dans des portefeuilles e-mail Crossmint)
+const MA_CUSTODY_SINCE = 0;   // tous les achats sans adresse Solana sont gardés (les 4 premiers ont été recréés dans la nouvelle collection)
 function legal_info(): array {
     $out = [];
     foreach (['name', 'status', 'address', 'siret', 'email', 'mediator'] as $k) { $v = trim((string) cfg("legal.$k", '')); if ($v !== '') $out[$k] = mb_substr($v, 0, 300); }
