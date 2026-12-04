@@ -72,6 +72,7 @@
     <div class="stats" id="stats"></div>
     <div class="cfg" id="cfg"></div>
     <div style="margin:0 0 16px"><button class="btn" id="emailsBtn">⤓ Télécharger les e-mails des auteurs (tableur)</button>
+      <button class="btn" id="custodyBtn">⤓ NFT gardés à envoyer (tableur)</button>
       <span class="small" style="margin-left:8px">La colonne « accepte les nouvelles » indique à qui tu peux écrire pour une newsletter.</span></div>
     <div class="reset" id="resetBox" hidden>
       <b>Phase de test</b> — efface tous les pas, votes, signalements et paiements de test pour repartir d'une marche vierge.
@@ -196,6 +197,16 @@
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Erreur " + r.status);
       const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob());
       a.download = "mosaic-army-emails-" + new Date().toISOString().slice(0, 10) + ".csv"; document.body.append(a); a.click(); a.remove();
+    } catch (e) { $("err").textContent = e.message; }
+    b.disabled = false;
+  };
+  $("custodyBtn").onclick = async () => {
+    const b = $("custodyBtn"); b.disabled = true;
+    try {
+      const r = await fetch("/api/admin/custody", { headers: { Authorization: "Bearer " + token, "X-Admin-Key": token } });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Erreur " + r.status);
+      const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob());
+      a.download = "mosaic-army-nft-gardes-" + new Date().toISOString().slice(0, 10) + ".csv"; document.body.append(a); a.click(); a.remove();
     } catch (e) { $("err").textContent = e.message; }
     b.disabled = false;
   };

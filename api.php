@@ -213,7 +213,7 @@ try {
         foreach ($list as $s) { $px = rle_decode($s); if (!$px) send(400, ['error' => 'Dessin illisible.']); if (is_blank($px)) send(400, ['error' => 'Un des pas est vide.']); $frames[] = rle_encode($px); }
         $email = is_string($b['email'] ?? null) ? trim($b['email']) : '';
         if ($email !== '' && !is_email($email)) send(400, ['error' => 'Cet e-mail ne semble pas valide.']);
-        if (nft_on() && $email === '') send(400, ['error' => 'Indique ton e-mail pour recevoir ton NFT.']);
+        if (nft_on() && $email === '') send(400, ['error' => 'Indique ton e-mail : il te permet de réclamer ton NFT.']);
         $wallet = is_string($b['wallet'] ?? null) ? trim($b['wallet']) : '';
         if ($wallet !== '' && !preg_match('/^[1-9A-HJ-NP-Za-km-z]{32,44}$/', $wallet)) send(400, ['error' => "Cette adresse de portefeuille Solana ne semble pas valide."]);
         if (!turnstile_ok($b['turnstileToken'] ?? null, $ip)) send(400, ['error' => 'Vérification anti-robots échouée, réessaie.']);
@@ -346,6 +346,29 @@ try {
                 'publicUrl' => public_url() ?: '(non défini)', 'window' => window_size(), 'reportHide' => report_hide(), 'resetAllowed' => reset_allowed()]], fn() => reconcile_stripe(10));
     }
     // remise à zéro de la marche (phase de test uniquement : refusée dès que Stripe ou Crossmint sont en réel)
+    if ($r === 'admin/custody' && method('GET')) {   // NFT gardés pour les auteurs sans portefeuille : à qui les envoyer, et jusqu'à quand
+        admin_check();
+        $rows = q("SELECT s.id, LOWER(s.email) AS email, s.name, s.paid_at, s.series_nft, f.slot, f.nft_status, f.nft_id, f.status
+                   FROM ma_submissions s JOIN ma_frames f ON f.submission_id = s.id
+                   WHERE s.status = 'paid' AND (s.wallet IS NULL OR s.wallet = '') AND s.paid_at >= ? ORDER BY s.paid_at, f.slot", [MA_CUSTODY_SINCE])->fetchAll();
+        date_default_timezone_set('Europe/Paris');
+        $d = fn(int $ms) => $ms ? date('Y-m-d', intdiv($ms, 1000)) : '';
+        $cell = function ($v) { $v = (string) $v; if ($v !== '' && strpbrk($v[0], '=+-@') !== false) $v = "'" . $v; return '"' . str_replace('"', '""', $v) . '"'; };
+        $out = "\xEF\xBB\xBF" . implode(';', ['e-mail', 'signature', 'NFT', 'état du NFT', 'identifiant Crossmint', 'acheté le', 'réclamable jusqu\'au']) . "\r\n";
+        $series = [];
+        foreach ($rows as $x) {
+            $lim = $d((int) $x['paid_at'] + 365 * 86400000);
+            $out .= implode(';', array_map($cell, [$x['email'], $x['name'], 'Pas n°' . $x['slot'] . ($x['status'] !== 'live' ? ' (retiré)' : ''), $x['nft_status'], (string) $x['nft_id'], $d((int) $x['paid_at']), $lim])) . "\r\n";
+            if ($x['series_nft'] !== 'none') $series[$x['id']][] = $x;
+        }
+        foreach ($series as $sid => $xs) {
+            $s = q('SELECT series_nft, series_nft_id FROM ma_submissions WHERE id = ?', [$sid])->fetch();
+            $x = $xs[0]; $z = end($xs);
+            $out .= implode(';', array_map($cell, [$x['email'], $x['name'], 'Série animée n°' . $x['slot'] . ' à ' . $z['slot'], $s['series_nft'], (string) $s['series_nft_id'], $d((int) $x['paid_at']), $d((int) $x['paid_at'] + 365 * 86400000)])) . "\r\n";
+        }
+        header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="mosaic-army-nft-gardes-' . date('Y-m-d') . '.csv"'); header('Cache-Control: no-store');
+        echo $out; exit;
+    }
     if ($r === 'admin/emails' && method('GET')) {   // carnet d'adresses des auteurs (paiements validés), au format tableur
         admin_check();
         $rows = q("SELECT LOWER(email) AS email, name, country, amount, paid_at, newsletter, (SELECT COUNT(*) FROM ma_frames f WHERE f.submission_id = s.id) AS n

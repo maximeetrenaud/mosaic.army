@@ -54,7 +54,8 @@ function crossmint_mint(string $email, array $metadata, string $wallet = ''): ar
         $metadata['seller_fee_basis_points'] = min($bps, 10000);
         $metadata['properties'] = ['creators' => [['address' => $rw, 'share' => 100]]];
     }
-    [$code, $body] = http_post($url, json_encode(['recipient' => ($wallet !== '' && str_starts_with($chain, 'solana')) ? "$chain:$wallet" : "email:$email:$chain", 'metadata' => $metadata, 'sendNotification' => true], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+    if ($wallet === '' && str_starts_with($chain, 'solana')) $wallet = custody_wallet();   // pas d'adresse : gardé par l'éditeur, réclamable 1 an
+    [$code, $body] = http_post($url, json_encode(['recipient' => ($wallet !== '' && str_starts_with($chain, 'solana')) ? "$chain:$wallet" : "email:$email:$chain", 'metadata' => $metadata, 'sendNotification' => !($wallet !== '' && str_starts_with($chain, 'solana'))], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
         ['x-api-key: ' . cfg('crossmint.api_key'), 'Content-Type: application/json']);
     if ($code < 200 || $code >= 300) throw new RuntimeException('Crossmint ' . $code . ' : ' . substr((string) ($body['message'] ?? $body['error'] ?? json_encode($body)), 0, 200));
     return $body;

@@ -1351,8 +1351,8 @@
     clearTimeout(listsTimer); listsTimer = setTimeout(refreshLists, 2500);
     if (slot){ idx = Math.max(0, slot - 1); }
     setPlaying(true);
-    toast(n > 1 ? (slot ? t("Merci ! Tes pas n°{a} à {z} sont dans la marche.", { a: nf(slot), z: nf(slot + n - 1) }) : t("Merci ! Tes {n} pas sont dans la marche.", { n })) + (CONF.nft ? (toWallet ? t(" Tes NFT arrivent dans ton portefeuille Solana d'ici quelques minutes.") : t(" Tes NFT arrivent par e-mail.")) : "")
-                : t("Merci ! Ton pas est dans la marche.") + (CONF.nft ? (toWallet ? t(" Ton NFT arrive dans ton portefeuille Solana d'ici quelques minutes.") : t(" Ton NFT arrive par e-mail.")) : ""), toWallet ? 9000 : 6000);
+    toast(n > 1 ? (slot ? t("Merci ! Tes pas n°{a} à {z} sont dans la marche.", { a: nf(slot), z: nf(slot + n - 1) }) : t("Merci ! Tes {n} pas sont dans la marche.", { n })) + (CONF.nft ? (toWallet ? t(" Tes NFT arrivent dans ton portefeuille Solana d'ici quelques minutes.") : t(" On garde tes NFT pour toi : réclame-les quand tu veux, pendant 1 an, en écrivant à contact@mosaic.army avec ton adresse Solana.")) : "")
+                : t("Merci ! Ton pas est dans la marche.") + (CONF.nft ? (toWallet ? t(" Ton NFT arrive dans ton portefeuille Solana d'ici quelques minutes.") : t(" On garde ton NFT pour toi : réclame-le quand tu veux, pendant 1 an, en écrivant à contact@mosaic.army avec ton adresse Solana.")) : ""), 10000);
     if (slot) setTimeout(() => { openFiche(slot); $("fNote").textContent = (n > 1 ? t("Tes pas n°{a} à {z} sont dans la marche ! Crée la vidéo de ta série pour la partager en story.", { a: nf(slot), z: nf(slot + n - 1) }) : t("Ton pas est dans la marche ! Crée sa vidéo pour la partager en story.")) + (CONF.nft && toWallet ? " " + (n > 1 ? t("Tes NFT arrivent dans ton portefeuille Solana d'ici quelques minutes.") : t("Ton NFT arrive dans ton portefeuille Solana d'ici quelques minutes.")) : ""); $("fNote").classList.remove("hidden"); }, 600);
   }
   $("confirm").onclick = async () => {
