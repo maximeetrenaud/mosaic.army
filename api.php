@@ -297,6 +297,19 @@ try {
         readfile($file); exit;
     }
 
+    /* ---------- GIF animé d'une série (utilisé par le NFT de la série) ---------- */
+    if (preg_match('#^gif/([a-f0-9]{24})$#', $r, $m) && method('GET')) {
+        $fr = series_frames($m[1]);
+        if (count($fr) < 2) send(404, ['error' => 'Série introuvable']);
+        $dir = data_dir() . '/gif'; if (!is_dir($dir)) @mkdir($dir, 0750, true);
+        $file = "$dir/{$m[1]}-" . substr(md5(implode(',', array_column($fr, 'id'))), 0, 8) . '.gif';
+        if (!is_file($file)) file_put_contents($file, series_gif(array_map(fn($f) => rle_decode($f['px']), $fr)));
+        header('Content-Type: image/gif');
+        header('Cache-Control: public, max-age=86400');
+        header('Content-Length: ' . filesize($file));
+        readfile($file); exit;
+    }
+
     /* ---------- admin ---------- */
     if ($r === 'admin/overview' && method('GET')) {
         admin_check();

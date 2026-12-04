@@ -89,6 +89,57 @@ function frame_png(array $px, int $scale = MA_SCALE): string {
         . $chunk('IEND', '');
 }
 
+/** GIF animé d'une série de pas (en boucle), agrandi en pixels nets. Sans bibliothèque graphique. */
+function series_gif(array $frames, int $scale = 6, int $delayCs = 13): string {
+    $pal = palette(); $bits = 1; while ((1 << $bits) < count($pal)) $bits++; $bits = max(2, $bits);
+    $size = 1 << $bits; $ct = '';
+    for ($i = 0; $i < $size; $i++) { $c = $pal[$i] ?? [0, 0, 0]; $ct .= chr($c[0]) . chr($c[1]) . chr($c[2]); }
+    $w = MA_W * $scale; $h = MA_H * $scale;
+    $out = 'GIF89a' . pack('vv', $w, $h) . chr(0x80 | (($bits - 1) << 4) | ($bits - 1)) . "\0\0" . $ct
+         . "\x21\xFF\x0BNETSCAPE2.0\x03\x01\x00\x00\x00";   // boucle infinie
+    foreach ($frames as $px) {
+        $idx = '';
+        for ($y = 0; $y < MA_H; $y++) {
+            $row = '';
+            for ($x = 0; $x < MA_W; $x++) $row .= str_repeat(chr($px[$y * MA_W + $x]), $scale);
+            $idx .= str_repeat($row, $scale);
+        }
+        $data = gif_lzw($idx, $bits);
+        $out .= "\x21\xF9\x04\x04" . pack('v', $delayCs) . "\0\0"
+              . "\x2C" . pack('vvvv', 0, 0, $w, $h) . "\0" . chr($bits);
+        foreach (str_split($data, 255) as $blk) $out .= chr(strlen($blk)) . $blk;
+        $out .= "\0";
+    }
+    return $out . ';';
+}
+/** Compression LZW du format GIF (codes de taille variable, au plus 12 bits). */
+function gif_lzw(string $idx, int $min): string {
+    $clear = 1 << $min; $eoi = $clear + 1;
+    $out = ''; $acc = 0; $nb = 0;
+    $emit = function (int $code, int $size) use (&$out, &$acc, &$nb) {
+        $acc |= $code << $nb; $nb += $size;
+        while ($nb >= 8) { $out .= chr($acc & 0xFF); $acc >>= 8; $nb -= 8; }
+    };
+    $reset = function () use (&$dict, &$next, &$size, $clear, $min) {
+        $dict = []; for ($i = 0; $i < $clear; $i++) $dict[chr($i)] = $i;
+        $next = $clear + 2; $size = $min + 1;
+    };
+    $dict = []; $next = 0; $size = 0; $reset();
+    $emit($clear, $size);
+    $cur = $idx[0]; $len = strlen($idx);
+    for ($i = 1; $i < $len; $i++) {
+        $k = $cur . $idx[$i];
+        if (isset($dict[$k])) { $cur = $k; continue; }
+        $emit($dict[$cur], $size);
+        if ($next < 4096) { $dict[$k] = $next++; if ($next > (1 << $size) && $size < 12) $size++; }
+        else { $emit($clear, $size); $reset(); }
+        $cur = $idx[$i];
+    }
+    $emit($dict[$cur], $size); $emit($eoi, $size);
+    if ($nb > 0) $out .= chr($acc & 0xFF);
+    return $out;
+}
+
 /** PNG RGBA à partir de lignes déjà prêtes (chaque ligne = largeur × 4 octets). */
 function png_rgba(int $w, int $h, array $rows): string {
     $raw = '';

@@ -602,7 +602,7 @@
         <li>Huit personnes peuvent dessiner en même temps. Si la marche est pleine, tu attends ton tour dans la file — tu peux t'entraîner en attendant.</li>
         <li>Une case abandonnée montre le robot jusqu'à ce que quelqu'un la reprenne : la marche ne s'arrête jamais.</li>
         <li>Enchaîne plusieurs pas si tu veux. À partir de 3, prends le contrôle : fais danser, sauter, tomber le personnage — seule règle, ton dernier pas revient à la pose du guide pour ne pas briser la chaîne.</li>
-        <li>Ton premier pas coûte <span class="unitPrice">2 €</span>, chaque pas suivant de ta série seulement <span class="nextPrice">1 €</span> — le tout en un seul paiement. Chaque pas devient ton NFT, envoyé à ton adresse e-mail.</li>
+        <li>Ton premier pas coûte <span class="unitPrice">2 €</span>, chaque pas suivant de ta série seulement <span class="nextPrice">1 €</span> — le tout en un seul paiement. Chaque pas devient ton NFT, envoyé à ton adresse e-mail. Dès 2 pas, ta série te vaut en plus un NFT animé : ses pas en boucle, en GIF.</li>
       </ul>
       <h3 class="px" data-i18n="about.h3">À qui appartient-elle ?</h3>
       <p data-i18n="about.p3">Chaque frame est un NFT, qui appartient à la personne qui l'a dessinée. L'œuvre appartient donc à tous ses créateurs à la fois, et à aucun en particulier. Pour la posséder en entier, il faudrait racheter chacun de ses pas, un par un, à chacun de ses auteurs — et pendant ce temps, d'autres pas viendraient s'ajouter. Posséder une œuvre, est-ce en détenir chaque morceau, ou en faire partie ?</p>
@@ -685,6 +685,7 @@
       <div id="lastWrap" class="hidden"><canvas id="lastCheck" width="54" height="96"></canvas><div class="lastLbl" id="lastLbl"></div></div>
     </div>
     <div class="price"><span id="mNum">Frame n°1</span><span class="px" id="mPrice">2 €</span></div>
+    <p class="note hidden" id="mGift" style="margin:-4px 0 10px" data-i18n="gift.n">+ un NFT animé de ta série (ses pas en boucle, en GIF), offert.</p>
     <div class="field"><input id="mSigIn" maxlength="24" placeholder="ta signature : nom ou pseudo (obligatoire)" data-i18n-ph="msig.ph" autocomplete="nickname" aria-label="Ta signature, obligatoire">
       <p class="note" style="margin:6px 0 0" data-i18n="msig.n">Elle apparaît avec ton pas, dans les crédits et sur ton NFT.</p></div>
     <div class="field" id="emailField" style="margin-top:10px"><input id="email" type="email" placeholder="ton e-mail, pour recevoir ton NFT" data-i18n-ph="email.ph" autocomplete="email" aria-describedby="emailNote">
@@ -788,7 +789,7 @@
     "@intro.h": "Draw the next frame",
     "@intro.p": "The blue robot is only a guide: it shows the pose of your square, and it won't be in your drawing. Draw your step over it (or hide it), and the walk moves forward one step — forever.",
     "@num": "your frame will be #",
-    "@leg.onion": "your previous steps (onion skin)", "@leg.guide": "pose guide: the robot is not published", "@lg.chain": "verify on the blockchain", "ph:adresse Solana (facultatif)": "Solana address (optional)", "@wallet.n": "If you have a Solana wallet, your NFT goes straight into it. Otherwise leave it empty: it waits for you on Crossmint with your e-mail.", "Cette adresse de portefeuille Solana ne semble pas valide.": "This Solana wallet address doesn't look valid.",
+    "@leg.onion": "your previous steps (onion skin)", "@leg.guide": "pose guide: the robot is not published", "@lg.chain": "verify on the blockchain", "@gift.n": "+ an animated NFT of your series (its steps looping, as a GIF), included.", "ph:adresse Solana (facultatif)": "Solana address (optional)", "@wallet.n": "If you have a Solana wallet, your NFT goes straight into it. Otherwise leave it empty: it waits for you on Crossmint with your e-mail.", "Cette adresse de portefeuille Solana ne semble pas valide.": "This Solana wallet address doesn't look valid.",
     "@zoom": "reset zoom",
     "@tool.pen": "pencil", "@tool.eraser": "eraser", "@tool.line": "line", "@tool.rect": "rectangle", "@tool.rectS": "rect.", "@tool.ellipse": "circle", "@tool.fill": "fill",
     "@tool.pick": "picker", "@tool.mirror": "mirror", "@tool.undo": "undo", "@tool.redo": "redo", "@tool.clear": "clear",
@@ -802,7 +803,7 @@
     "@about.h1": "A walk with a thousand hands",
     "@about.p1": "mosaic.army is an interactive, collective artwork. A character walks, and each of its steps is drawn by a different person. Like the Surrealists' exquisite corpse, everyone draws their step following only the robot: no one knows what the steps around theirs will look like.",
     "@about.h2": "How it works",
-    "@about.ul": "<li>Every square of the walk has its pose, from 1 to 8. Draw your step in pixel art following the robot in the background: your square is held for you while you draw.</li><li>Eight people can draw at the same time. If the walk is full, you wait your turn in the queue — you can practise in the meantime.</li><li>An abandoned square shows the robot until someone takes it over: the walk never stops.</li><li>Draw several steps in a row if you like. From 3 on, take control: make the character dance, jump, fall — the only rule is that your last step returns to the guide's pose so the chain isn't broken.</li><li>Your first step costs <span class=\"unitPrice\">€2</span>, each following step of your series only <span class=\"nextPrice\">€1</span> — all in a single payment. Each step becomes your NFT, sent to your email address.</li>",
+    "@about.ul": "<li>Every square of the walk has its pose, from 1 to 8. Draw your step in pixel art following the robot in the background: your square is held for you while you draw.</li><li>Eight people can draw at the same time. If the walk is full, you wait your turn in the queue — you can practise in the meantime.</li><li>An abandoned square shows the robot until someone takes it over: the walk never stops.</li><li>Draw several steps in a row if you like. From 3 on, take control: make the character dance, jump, fall — the only rule is that your last step returns to the guide's pose so the chain isn't broken.</li><li>Your first step costs <span class=\"unitPrice\">€2</span>, each following step of your series only <span class=\"nextPrice\">€1</span> — all in a single payment. Each step becomes your NFT, sent to your email address. From 2 steps, your series also earns you an animated NFT: its steps looping, as a GIF.</li>",
     "@about.h3": "Who does it belong to?",
     "@about.p3": "Every frame is an NFT owned by the person who drew it. The work therefore belongs to all its creators at once, and to none of them in particular. To own it whole, you would have to buy back every one of its steps, one by one, from each of their authors — and meanwhile, new steps would keep being added. Does owning an artwork mean holding every piece of it, or being part of it?",
     "@about.h4": "A never-ending work",
@@ -1084,6 +1085,7 @@
 <p>L'auteur dessine un ou plusieurs pas, indique son e-mail, accepte les présentes conditions, puis paie en ligne par l'intermédiaire de Stripe. L'éditrice n'a jamais accès aux données bancaires. La commande est conclue dès que Stripe confirme le paiement.</p>
 <h3>4. Exécution immédiate</h3>
 <p>Dès le paiement confirmé, le pas est placé dans la marche et le NFT est créé puis envoyé à l'adresse e-mail indiquée, par l'intermédiaire de Crossmint. L'auteur peut le retrouver à tout moment en se connectant avec cet e-mail sur le site de Crossmint. Si l'auteur indique l'adresse d'un portefeuille Solana dont il a le contrôle, le NFT y est envoyé directement : l'exactitude de cette adresse relève de sa responsabilité, un envoi sur la blockchain ne pouvant pas être annulé.</p>
+<p>Chaque pas donne lieu à son propre NFT. Pour une série d'au moins 2 pas, un NFT supplémentaire est offert : une image animée (GIF) qui montre les pas de la série en boucle. Il est envoyé de la même façon, à la même adresse.</p>
 <h3>5. Droit de rétractation</h3>
 <p>Il s'agit d'un contenu numérique fourni sans support matériel, dont l'exécution commence immédiatement. Conformément à l'article L221-28, 13° du Code de la consommation, <b>l'auteur demande expressément cette exécution immédiate et renonce à son droit de rétractation</b>, en cochant la case prévue avant le paiement.</p>
 <h3>6. Règles de contenu</h3>
@@ -1140,6 +1142,7 @@
 <p>The author draws one or more steps, enters an email address, accepts these terms, then pays online through Stripe. The publisher never has access to card details. The order is concluded as soon as Stripe confirms the payment.</p>
 <h3>4. Immediate performance</h3>
 <p>As soon as payment is confirmed, the step is placed in the walk and the NFT is created and sent to the email address provided, through Crossmint. The author can access it at any time by signing in to Crossmint with that email. If the author provides the address of a Solana wallet they control, the NFT is sent straight to it: the author is responsible for that address being correct, as a transfer on the blockchain cannot be reversed.</p>
+<p>Each step gives rise to its own NFT. For a series of at least 2 steps, an additional NFT is included free of charge: an animated image (GIF) showing the steps of the series in a loop. It is sent in the same way, to the same address.</p>
 <h3>5. Right of withdrawal</h3>
 <p>This is digital content supplied without a physical medium, whose performance begins immediately. In accordance with article L221-28, 13° of the French Consumer Code, <b>the author expressly requests immediate performance and waives the right of withdrawal</b> by ticking the box provided before payment.</p>
 <h3>6. Content rules</h3>
@@ -2586,6 +2589,7 @@
     $("mTitle").textContent = mine.length > 1 ? t("Tes pas dans la marche") : t("Ton pas dans la marche");
     $("mNum").textContent = mine.length > 1 ? t("Tes {n} pas", { n: mine.length }) : t("Ton pas");
     $("mPrice").textContent = euros(mine.length);
+    $("mGift").classList.toggle("hidden", !(CONF.nft && mine.length >= 2));
     $("mSigIn").value = sigName.trim();
     $("confirm").textContent = CONF.payment === "mock" ? t("Simuler le paiement") : t("Payer {p}", { p: euros(mine.length) });
     const seq = mine.map(pxImage); let k=0;   // seulement tes pas : ceux des autres peuvent encore changer

@@ -26,6 +26,7 @@
 <p>L'auteur dessine un ou plusieurs pas, indique son e-mail, accepte les présentes conditions, puis paie en ligne par l'intermédiaire de Stripe. L'éditrice n'a jamais accès aux données bancaires. La commande est conclue dès que Stripe confirme le paiement.</p>
 <h3>4. Exécution immédiate</h3>
 <p>Dès le paiement confirmé, le pas est placé dans la marche et le NFT est créé puis envoyé à l'adresse e-mail indiquée, par l'intermédiaire de Crossmint. L'auteur peut le retrouver à tout moment en se connectant avec cet e-mail sur le site de Crossmint. Si l'auteur indique l'adresse d'un portefeuille Solana dont il a le contrôle, le NFT y est envoyé directement : l'exactitude de cette adresse relève de sa responsabilité, un envoi sur la blockchain ne pouvant pas être annulé.</p>
+<p>Chaque pas donne lieu à son propre NFT. Pour une série d'au moins 2 pas, un NFT supplémentaire est offert : une image animée (GIF) qui montre les pas de la série en boucle. Il est envoyé de la même façon, à la même adresse.</p>
 <h3>5. Droit de rétractation</h3>
 <p>Il s'agit d'un contenu numérique fourni sans support matériel, dont l'exécution commence immédiatement. Conformément à l'article L221-28, 13° du Code de la consommation, <b>l'auteur demande expressément cette exécution immédiate et renonce à son droit de rétractation</b>, en cochant la case prévue avant le paiement.</p>
 <h3>6. Règles de contenu</h3>
@@ -82,6 +83,7 @@
 <p>The author draws one or more steps, enters an email address, accepts these terms, then pays online through Stripe. The publisher never has access to card details. The order is concluded as soon as Stripe confirms the payment.</p>
 <h3>4. Immediate performance</h3>
 <p>As soon as payment is confirmed, the step is placed in the walk and the NFT is created and sent to the email address provided, through Crossmint. The author can access it at any time by signing in to Crossmint with that email. If the author provides the address of a Solana wallet they control, the NFT is sent straight to it: the author is responsible for that address being correct, as a transfer on the blockchain cannot be reversed.</p>
+<p>Each step gives rise to its own NFT. For a series of at least 2 steps, an additional NFT is included free of charge: an animated image (GIF) showing the steps of the series in a loop. It is sent in the same way, to the same address.</p>
 <h3>5. Right of withdrawal</h3>
 <p>This is digital content supplied without a physical medium, whose performance begins immediately. In accordance with article L221-28, 13° of the French Consumer Code, <b>the author expressly requests immediate performance and waives the right of withdrawal</b> by ticking the box provided before payment.</p>
 <h3>6. Content rules</h3>

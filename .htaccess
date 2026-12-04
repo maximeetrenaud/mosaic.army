@@ -16,6 +16,7 @@ AddDefaultCharset utf-8
   # API et images des pas
   RewriteRule ^api/(.*)$ api.php?r=$1 [QSA,L]
   RewriteRule ^frames/([a-f0-9]{12})\.png$ api.php?r=png/$1 [QSA,L]
+  RewriteRule ^series/([a-f0-9]{24})\.gif$ api.php?r=gif/$1 [QSA,L]
   RewriteRule ^chunks/([0-9]+)-([0-9]+)\.png$ api.php?r=sheet/$1-$2 [QSA,L]
   RewriteRule ^admin/?$ admin.html [L]
   # version anglaise (mêmes pages, aperçus de lien en anglais)

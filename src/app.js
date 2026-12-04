@@ -1310,6 +1310,7 @@
     $("mTitle").textContent = mine.length > 1 ? t("Tes pas dans la marche") : t("Ton pas dans la marche");
     $("mNum").textContent = mine.length > 1 ? t("Tes {n} pas", { n: mine.length }) : t("Ton pas");
     $("mPrice").textContent = euros(mine.length);
+    $("mGift").classList.toggle("hidden", !(CONF.nft && mine.length >= 2));
     $("mSigIn").value = sigName.trim();
     $("confirm").textContent = CONF.payment === "mock" ? t("Simuler le paiement") : t("Payer {p}", { p: euros(mine.length) });
     const seq = mine.map(pxImage); let k=0;   // seulement tes pas : ceux des autres peuvent encore changer

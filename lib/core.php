@@ -181,7 +181,7 @@ function finalize(string $subId, string $via): int {
             chunk_touch($start + $k);
         }
         contig_advance();
-        q("UPDATE ma_submissions SET status = 'paid', paid_at = ?, via = ?, frames = NULL WHERE id = ?", [$now, $via, $subId]);
+        q("UPDATE ma_submissions SET status = 'paid', paid_at = ?, via = ?, frames = NULL, series_nft = ? WHERE id = ?", [$now, $via, ($nft === 'pending' && $n >= 2) ? 'pending' : 'none', $subId]);
         release($sub['client_id']);
         $pdo->commit();
         cache_clear();
@@ -248,8 +248,51 @@ function run_nft(int $max = 12): int {
                 log_line("Échec NFT pour le pas n°$slot : " . $e->getMessage());
             }
         }
+        $done += run_series_nft($max);
     } finally {
         q("UPDATE ma_meta SET v = 0 WHERE k = 'nft_lock'");
+    }
+    return $done;
+}
+
+/** Pas visibles d'une série, dans l'ordre de la marche. */
+function series_frames(string $subId): array {
+    return q("SELECT id, slot, px FROM ma_frames WHERE submission_id = ? AND status = 'live' ORDER BY slot", [$subId])->fetchAll();
+}
+/** NFT animé (GIF de la série en boucle), offert pour chaque série d'au moins 2 pas. Appelé par run_nft, sous son verrou. */
+function run_series_nft(int $max): int {
+    $done = 0; $now = now_ms();
+    $subs = q("SELECT * FROM ma_submissions WHERE series_nft IN ('pending','retry') AND series_next <= ? ORDER BY paid_at LIMIT " . (int) $max, [$now])->fetchAll();
+    foreach ($subs as $s) {
+        // on attend que les NFT de chaque pas soient partis (ou en modération)
+        if ((int) q("SELECT COUNT(*) FROM ma_frames WHERE submission_id = ? AND (nft_status IN ('pending','retry') OR status = 'hidden')", [$s['id']])->fetchColumn()) continue;
+        $fr = series_frames($s['id']);
+        if (count($fr) < 2) { q("UPDATE ma_submissions SET series_nft = 'cancelled' WHERE id = ?", [$s['id']]); continue; }
+        $a = (int) $fr[0]['slot']; $z = (int) end($fr)['slot']; $name = $s['name'] !== '' ? $s['name'] : 'anonyme';
+        $meta = [
+            'name' => "mosaic.army — Série n°$a à $z",
+            'image' => public_url() . '/series/' . $s['id'] . '.gif',
+            'external_url' => public_url() . '/pas/' . $a,
+            'description' => "Une série de " . count($fr) . " pas de mosaic.army, l'œuvre interactive qui ne sera jamais finie, en boucle. Dessinée par $name. Chaque pas de la série a aussi son propre NFT.",
+            'attributes' => [
+                ['trait_type' => 'Type', 'value' => 'Série animée'],
+                ['display_type' => 'number', 'trait_type' => 'Premier pas', 'value' => $a],
+                ['display_type' => 'number', 'trait_type' => 'Dernier pas', 'value' => $z],
+                ['display_type' => 'number', 'trait_type' => 'Nombre de pas', 'value' => count($fr)],
+                ['trait_type' => 'Artiste', 'value' => $name],
+                ['trait_type' => 'Date', 'value' => gmdate('Y-m-d', intdiv((int) $s['paid_at'], 1000))],
+            ] + (($s['country'] ?? '') !== '' ? [6 => ['trait_type' => 'Pays', 'value' => $s['country']]] : []),
+        ];
+        try {
+            $r = crossmint_mint((string) $s['email'], $meta, (string) ($s['wallet'] ?? ''));
+            q("UPDATE ma_submissions SET series_nft = 'minted', series_error = NULL, series_nft_id = ? WHERE id = ?", [(string) ($r['id'] ?? $r['actionId'] ?? ''), $s['id']]);
+            log_line("NFT animé créé pour la série n°$a à $z ({$s['id']})"); $done++;
+        } catch (Throwable $e) {
+            $att = (int) $s['series_attempts'] + 1; $msg = substr($e->getMessage(), 0, 380);
+            if ($att >= count(MA_BACKOFF)) q("UPDATE ma_submissions SET series_nft = 'failed', series_attempts = ?, series_error = ? WHERE id = ?", [$att, $msg, $s['id']]);
+            else q("UPDATE ma_submissions SET series_nft = 'retry', series_attempts = ?, series_next = ?, series_error = ? WHERE id = ?", [$att, now_ms() + MA_BACKOFF[$att - 1], $msg, $s['id']]);
+            log_line("Échec NFT animé pour la série n°$a à $z : " . $e->getMessage());
+        }
     }
     return $done;
 }
