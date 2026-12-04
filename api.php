@@ -411,7 +411,7 @@ try {
         cache_clear();
         send_then(200, ['ok' => true, 'count' => $n], fn() => run_nft(20));
     }
-    if (preg_match('#^admin/frames/([a-f0-9]{12})/(remove|restore|keep|retry-nft|burn)$#', $r, $m) && method('POST')) {
+    if (preg_match('#^admin/frames/([a-f0-9]{12})/(remove|restore|keep|retry-nft|burn|move)$#', $r, $m) && method('POST')) {
         admin_check();
         $f = q('SELECT id, slot, status, nft_status, nft_id FROM ma_frames WHERE id = ?', [$m[1]])->fetch();
         if (!$f) send(404, ['error' => 'Pas introuvable']);
@@ -428,6 +428,17 @@ try {
             try { crossmint_burn((string) $f['nft_id']); }
             catch (Throwable $e) { log_line("Destruction du NFT du pas n°{$f['slot']} impossible : " . $e->getMessage()); send(502, ['error' => 'Le pas est retiré, mais Crossmint a refusé de détruire le NFT : ' . $e->getMessage()]); }
             q("UPDATE ma_frames SET nft_status = 'burned', nft_error = NULL WHERE id = ?", [$f['id']]);
+        }
+        if ($m[2] === 'move') {   // NFT coincé dans un portefeuille e-mail Crossmint : on le détruit et on le recrée dans le portefeuille indiqué
+            $w = trim((string) (body_json()['wallet'] ?? ''));
+            if (!preg_match('/^[1-9A-HJ-NP-Za-km-z]{32,44}$/', $w)) send(400, ['error' => "Adresse de portefeuille Solana invalide."]);
+            if ($f['nft_status'] !== 'minted' || !$f['nft_id'] || $f['status'] !== 'live') send(409, ['error' => "Ce pas n'a pas de NFT envoyé à déplacer."]);
+            try { crossmint_burn((string) $f['nft_id']); }
+            catch (Throwable $e) { log_line("Déplacement du NFT du pas n°{$f['slot']} : destruction refusée : " . $e->getMessage()); send(502, ['error' => "Crossmint a refusé de détruire l'ancien NFT, rien n'a changé : " . $e->getMessage()]); }
+            q("UPDATE ma_frames SET nft_status = 'pending', nft_attempts = 0, nft_next = 0, nft_error = NULL, nft_id = NULL WHERE id = ?", [$f['id']]);
+            q("UPDATE ma_submissions SET wallet = ? WHERE id = (SELECT submission_id FROM ma_frames WHERE id = ?)", [$w, $f['id']]);
+            log_line("Admin : NFT du pas n°{$f['slot']} détruit, recréé vers $w");
+            send_then(200, ['ok' => true], fn() => run_nft());
         }
         log_line("Admin : {$m[2]} sur le pas n°{$f['slot']} ({$f['id']})");
         if ($m[2] === 'retry-nft') {
