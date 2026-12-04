@@ -208,6 +208,7 @@ const MA_BACKOFF = [60000, 300000, 900000, 3600000, 10800000, 43200000];
 
 function nft_due(): int {
     if (!nft_on()) return 0;
+    remint_into_new_collection();
     return (int) q("SELECT COUNT(*) FROM ma_frames WHERE nft_status IN ('pending','retry') AND nft_next <= ?", [now_ms()])->fetchColumn();
 }
 function run_nft(int $max = 12): int {
