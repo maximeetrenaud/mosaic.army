@@ -179,16 +179,17 @@
     const inp = Object.assign(document.createElement("input"), { placeholder: "adresse Solana de destination", autocomplete: "off", spellcheck: false });
     inp.setAttribute("autocapitalize", "off"); inp.style.cssText = "flex:1;min-width:200px;font:inherit;padding:6px";
     const b = Object.assign(document.createElement("button"), { className: "btn danger", textContent: "Recréer le NFT dans ce portefeuille" });
+    const msg = document.createElement("div"); msg.style.cssText = "flex-basis:100%;font-size:12px;color:#ff6b6b";
     let armed = false;
     b.onclick = async () => {
-      const w = inp.value.trim();
-      if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(w)){ $("err").textContent = "Adresse Solana invalide."; return; }
+      const w = inp.value.trim(); msg.textContent = "";
+      if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(w)){ msg.textContent = "Adresse Solana invalide."; return; }
       if (!armed){ armed = true; b.classList.add("armed"); b.textContent = "L'ancien NFT sera détruit : confirmer ?"; setTimeout(()=>{ armed=false; b.classList.remove("armed"); b.textContent="Recréer le NFT dans ce portefeuille"; }, 5000); return; }
-      b.disabled = true;
-      try { await call(`/api/admin/frames/${id}/move`, "POST", { wallet: w }); await load(); }
-      catch(e){ $("err").textContent = e.message; b.disabled = false; }
+      b.disabled = true; b.textContent = "En cours…";
+      try { await call(`/api/admin/frames/${id}/move`, "POST", { wallet: w }); msg.style.color = "#6bd66b"; msg.textContent = "Ancien NFT détruit, nouveau NFT en cours de création."; setTimeout(load, 2500); }
+      catch(e){ msg.textContent = e.message; b.disabled = false; armed = false; b.classList.remove("armed"); b.textContent = "Recréer le NFT dans ce portefeuille"; }
     };
-    box.append(inp, b); return box;
+    box.append(inp, b, msg); return box;
   }
   function action(label, id, verb, danger, confirmText){
     const b = Object.assign(document.createElement("button"),{className:"btn"+(danger?" danger":""),textContent:label});
