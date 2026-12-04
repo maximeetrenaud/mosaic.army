@@ -1111,7 +1111,7 @@
     const L = CONF.legal || {}, en = I18N.lang === "en";
     return Object.assign({}, L, {
       site: location.hostname && !/claude|localhost|usercontent/.test(location.hostname) ? location.hostname.replace(/^www\./, "") : "mosaic.army",
-      price: euros(1), next: nextPrice(),
+      price: euros(1), next: nextPrice(), royalty: String((CONF.legal && CONF.legal.royalty) || 10),
       status: L.status ? (en && /micro-entreprise|entrepreneur individuel/i.test(L.status) ? "sole trader (French micro-enterprise)" : L.status) : (en ? "sole trader (French micro-enterprise)" : "entrepreneur individuel (micro-entreprise)"),
       vat: L.vatExempt === false ? (en ? "VAT included" : "TVA incluse") : (en ? "VAT not applicable, article 293 B of the French Tax Code" : "TVA non applicable, article 293 B du CGI"),
       vatno: L.vatNumber ? (en ? " · VAT number: " : " · N° de TVA intracommunautaire : ") + L.vatNumber : "\u200b",

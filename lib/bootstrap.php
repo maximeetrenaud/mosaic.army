@@ -59,6 +59,7 @@ function legal_info(): array {
     $out['vatExempt'] = (bool) cfg('legal.vat_exempt', true);
     $vn = trim((string) cfg('legal.vat_number', '')); if ($vn !== '') $out['vatNumber'] = mb_substr($vn, 0, 40);
     $out['chain'] = str_starts_with(nft_chain(), 'solana') ? 'Solana' : (str_starts_with(nft_chain(), 'base') ? 'Base' : 'Polygon');
+    $out['royalty'] = rtrim(rtrim(number_format(max(0, (int) cfg('royalty_bps', 1000)) / 100, 2, ',', ''), '0'), ',');
     return $out;
 }
 function reset_allowed(): bool {
