@@ -5,6 +5,7 @@
   const B = window.MosaicBackend;
   const t = window.I18N.t;
   const FPS = 8, IDLE_MS = 5 * 60 * 1000;
+  const HEADER_FPS = 6;   // la marche du haut, un peu plus lente pour bien voir chaque pas
   let CONF = { priceCents: 200, priceNextCents: 100, maxSeries: 12, payment: "off", turnstileSiteKey: "", gtmId: "", nft: false, window: 8 };
 
   const $ = id => document.getElementById(id);
@@ -174,7 +175,7 @@
   }
   function tick(t){
     const dt = t - last; last = t;
-    if (playing){ acc += dt; const step = 1000/FPS;
+    if (playing){ acc += dt; const step = 1000/HEADER_FPS;
       if (acc >= step){ acc %= step;
         const nx = (idx + 1) % (maxSlot ? loopLen() : 8);
         // la tranche suivante n'est pas encore arrivée : on attend sur place plutôt que d'afficher un trou
