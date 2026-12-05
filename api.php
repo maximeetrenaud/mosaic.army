@@ -289,12 +289,36 @@ try {
         $px = q("SELECT px FROM ma_frames WHERE id = ? AND status = 'live'", [$m[1]])->fetchColumn();
         if (!$px) send(404, ['error' => 'Pas introuvable']);
         $dir = data_dir() . '/png'; if (!is_dir($dir)) @mkdir($dir, 0750, true);
-        $file = "$dir/{$m[1]}.png";
+        $file = "$dir/{$m[1]}-" . substr(md5($px), 0, 8) . '.png';   // l'empreinte change si l'auteur corrige son dessin
         if (!is_file($file)) file_put_contents($file, frame_png(rle_decode($px)));
         header('Content-Type: image/png');
-        header('Cache-Control: public, max-age=31536000, immutable');
+        header('Cache-Control: public, max-age=86400');
         header('Content-Length: ' . filesize($file));
         readfile($file); exit;
+    }
+
+    /* ---------- bêta : l'auteur corrige son pas (7 jours après l'achat) ---------- */
+    if (preg_match('#^fix/([a-f0-9]{12})$#', $r, $m) && method('GET')) {
+        $cid = (string) ($_GET['clientId'] ?? ''); $tok = (string) ($_GET['token'] ?? '');
+        if ($cid !== '' && !is_client_id($cid)) $cid = '';
+        if ($cid === '' && $tok === '') send(200, ['ok' => false]);
+        if (limited('fixq:' . ($cid ?: $tok), 120, 600000)) send(429, ['error' => 'Trop de demandes, réessaie dans quelques minutes.']);
+        $c = fix_check($m[1], $cid, $tok);
+        if (is_string($c)) send(200, ['ok' => false, 'reason' => $c]);
+        [$f, , $until] = $c;
+        send(200, ['ok' => true, 'until' => $until, 'slot' => (int) $f['slot'], 'px' => $f['px'], 'left' => MA_FIX_MAX - (int) $f['fix_count']]);
+    }
+    if (preg_match('#^fix/([a-f0-9]{12})$#', $r, $m) && method('POST')) {
+        $b = body_json(); $cid = (string) ($b['clientId'] ?? ''); $tok = (string) ($b['token'] ?? '');
+        if ($cid !== '' && !is_client_id($cid)) $cid = '';
+        if (limited('fix:' . ($cid ?: $tok), 30, 3600000)) send(429, ['error' => 'Trop de corrections d\'un coup, réessaie dans une heure.']);
+        $rle = $b['px'] ?? null;
+        if (rle_decode($rle) === null) send(400, ['error' => 'Dessin invalide.']);
+        $c = fix_check($m[1], $cid, $tok);
+        if (is_string($c)) send(403, ['error' => $c]);
+        [$f, $s] = $c;
+        fix_apply($f, $s, $rle);
+        send_then(200, ['ok' => true], fn() => run_nft());
     }
 
     /* ---------- GIF animé d'une série (utilisé par le NFT de la série) ---------- */
@@ -302,7 +326,7 @@ try {
         $fr = series_frames($m[1]);
         if (count($fr) < 2) send(404, ['error' => 'Série introuvable']);
         $dir = data_dir() . '/gif'; if (!is_dir($dir)) @mkdir($dir, 0750, true);
-        $file = "$dir/{$m[1]}-" . substr(md5(implode(',', array_column($fr, 'id'))), 0, 8) . '.gif';
+        $file = "$dir/{$m[1]}-" . substr(md5(implode(',', array_column($fr, 'id')) . '|' . implode(',', array_column($fr, 'px'))), 0, 8) . '.gif';
         if (!is_file($file)) file_put_contents($file, series_gif(array_map(fn($f) => rle_decode($f['px']), $fr)));
         header('Content-Type: image/gif');
         header('Cache-Control: public, max-age=86400');
@@ -411,12 +435,12 @@ try {
         cache_clear();
         send_then(200, ['ok' => true, 'count' => $n], fn() => run_nft(20));
     }
-    if (preg_match('#^admin/frames/([a-f0-9]{12})/(remove|restore|keep|retry-nft|burn|move)$#', $r, $m) && method('POST')) {
+    if (preg_match('#^admin/frames/([a-f0-9]{12})/(remove|restore|keep|retry-nft|burn|move|allow-fix)$#', $r, $m) && method('POST')) {
         admin_check();
-        $f = q('SELECT id, slot, status, nft_status, nft_id FROM ma_frames WHERE id = ?', [$m[1]])->fetch();
+        $f = q('SELECT id, slot, status, nft_status, nft_id, submission_id FROM ma_frames WHERE id = ?', [$m[1]])->fetch();
         if (!$f) send(404, ['error' => 'Pas introuvable']);
         $slotTaken = fn() => (int) q("SELECT COUNT(*) FROM ma_frames WHERE slot = ? AND status = 'live' AND id <> ?", [$f['slot'], $f['id']])->fetchColumn() > 0;
-        if ($m[2] === 'remove') { q("UPDATE ma_frames SET status = 'removed' WHERE id = ?", [$f['id']]); @unlink(data_dir() . "/png/{$f['id']}.png"); chunk_touch((int) $f['slot']); contig_drop((int) $f['slot']); cache_clear(); }
+        if ($m[2] === 'remove') { q("UPDATE ma_frames SET status = 'removed' WHERE id = ?", [$f['id']]); foreach (glob(data_dir() . "/png/{$f['id']}*.png") ?: [] as $old) @unlink($old); chunk_touch((int) $f['slot']); contig_drop((int) $f['slot']); cache_clear(); }
         if ($m[2] === 'restore' || $m[2] === 'keep') {
             if ($f['status'] !== 'live' && $slotTaken()) send(409, ['error' => tr("La case n°{slot} a déjà été redessinée par quelqu'un d'autre.", ['slot' => $f['slot']])]);
             if ($m[2] === 'keep') q('DELETE FROM ma_reports WHERE frame_id = ?', [$f['id']]);
@@ -424,10 +448,17 @@ try {
         }
         if ($m[2] === 'burn') {   // retirer le pas (s'il ne l'est pas déjà) puis détruire son NFT : irréversible
             if ($f['nft_status'] !== 'minted' || !$f['nft_id']) send(409, ['error' => "Ce pas n'a pas de NFT envoyé à détruire."]);
-            if ($f['status'] !== 'removed') { q("UPDATE ma_frames SET status = 'removed' WHERE id = ?", [$f['id']]); @unlink(data_dir() . "/png/{$f['id']}.png"); chunk_touch((int) $f['slot']); contig_drop((int) $f['slot']); cache_clear(); }
+            if ($f['status'] !== 'removed') { q("UPDATE ma_frames SET status = 'removed' WHERE id = ?", [$f['id']]); foreach (glob(data_dir() . "/png/{$f['id']}*.png") ?: [] as $old) @unlink($old); chunk_touch((int) $f['slot']); contig_drop((int) $f['slot']); cache_clear(); }
             try { crossmint_burn((string) $f['nft_id']); }
             catch (Throwable $e) { log_line("Destruction du NFT du pas n°{$f['slot']} impossible : " . $e->getMessage()); send(502, ['error' => 'Le pas est retiré, mais Crossmint a refusé de détruire le NFT : ' . $e->getMessage()]); }
             q("UPDATE ma_frames SET nft_status = 'burned', nft_error = NULL WHERE id = ?", [$f['id']]);
+        }
+        if ($m[2] === 'allow-fix') {   // bêta : permettre à l'auteur de corriger ce pas depuis n'importe quel appareil, 7 jours
+            $until = now_ms() + MA_FIX_DAYS * 86400000;
+            q('UPDATE ma_submissions SET fix_until = ? WHERE id = ?', [$until, $f['submission_id']]);
+            q('UPDATE ma_frames SET fix_count = 0 WHERE id = ?', [$f['id']]);
+            log_line("Admin : correction ouverte pour le pas n°{$f['slot']}");
+            send(200, ['ok' => true, 'url' => public_url() . '/pas/' . $f['slot'] . '?corriger=' . $f['id'] . '.' . fix_token($f['id'], $until), 'until' => $until]);
         }
         if ($m[2] === 'move') {   // NFT coincé dans un portefeuille e-mail Crossmint : on le détruit et on le recrée dans le portefeuille indiqué
             $w = trim((string) (body_json()['wallet'] ?? ''));

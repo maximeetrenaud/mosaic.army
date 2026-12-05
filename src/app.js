@@ -214,6 +214,7 @@
     finally { resvBusy = false; }
   }
   function touchActivity(){
+    if (fixMode) return;
     lastActivity = Date.now();
     const m = me();
     if (m.status === "none" || (m.status === "reserved" && m.until <= B.now())) reserve(batch.length + 1);
@@ -310,20 +311,22 @@
   // série : `batch` = tes pas déjà mis de côté ; tu peux revenir modifier l'un d'eux (editIdx), le pas en cours attend alors dans tailPx
   let editIdx = null, tailPx = null;
   let batch = [];
+  // bêta : correction d'un pas déjà publié — l'éditeur sert alors à ce seul dessin (rien n'est réservé ni payé)
+  let fixMode = null;
 
   { const d = dec(store.get("mosaic-draft")); if (d) px = d; }
   // la signature se demande au moment du paiement ; on la garde pour la prochaine fois
   let sigName = store.get("mosaic-sig") || "";
   try { const b = JSON.parse(store.get("mosaic-batch")||"[]"); if (Array.isArray(b)) batch = b.map(dec).filter(Boolean).slice(0,23); } catch(e){}
-  let saveT; const saveDraft = () => { clearTimeout(saveT); saveT = setTimeout(()=>{
+  let saveT; const saveDraft = () => { if (fixMode) return; clearTimeout(saveT); saveT = setTimeout(()=>{
     if (editIdx !== null){ batch[editIdx] = px.slice(); saveBatch(); store.set("mosaic-draft", enc(tailPx)); } else store.set("mosaic-draft", enc(px));
     renderBatch(); }, 300); };
   const saveBatch = () => store.set("mosaic-batch", JSON.stringify(batch.map(enc)));
 
-  const editSlot = () => currentSlot() || (guessSlot() + (editIdx ?? batch.length));
+  const editSlot = () => fixMode ? fixMode.slot : (currentSlot() || (guessSlot() + (editIdx ?? batch.length)));
   // pas précédents : d'abord mes propres pas mis de côté, puis la marche, puis le robot
   // calque : uniquement tes propres pas déjà dessinés dans la série (les pas des autres peuvent encore changer)
-  function prevPx(k){ const i = (editIdx ?? batch.length) - k; return i >= 0 ? batch[i] : null; }
+  function prevPx(k){ if (fixMode) return null; const i = (editIdx ?? batch.length) - k; return i >= 0 ? batch[i] : null; }
   function renderEd(){
     const d = pxImage(px);
     const tint = [[234,50,60,.32],[234,50,60,.18],[234,50,60,.1]];
@@ -783,7 +786,53 @@
         CONF.nft ? t("Ce pas est un NFT qui appartient à son auteur.") : "");
     } else meta.append(t("Cette case attend encore son dessin (pose {p}/8) : c'est le robot qui marche à sa place.", { p: poseOf(slot)+1 }));
     $("fFlag").classList.toggle("hidden", !f);
+    checkFix(f);
   }
+  /* ---------- bêta : l'auteur corrige son pas pendant 7 jours ---------- */
+  const fixTokens = {};   // lien de correction ouvert depuis l'admin : ?corriger=<pas>.<jeton>
+  { const q = new URLSearchParams(location.search).get("corriger"); const m = q && q.match(/^([a-f0-9]{12})\.([a-f0-9]{24})$/); if (m) fixTokens[m[1]] = m[2]; }
+  const fixCache = new Map();
+  async function checkFix(f){
+    $("fFix").classList.add("hidden");
+    if (!f || !f.id || !B.fixInfo) return;
+    let info = fixCache.get(f.id);
+    if (!info){ try { info = await B.fixInfo(f.id, fixTokens[f.id]); } catch(e){ return; } fixCache.set(f.id, info); }
+    if (ficheSlot !== info.slot && info.ok) return;
+    if (info.ok){ $("fFix").classList.remove("hidden"); $("fFix").onclick = () => startFix(f, info); }
+  }
+  function startFix(f, info){
+    const d = dec(info.px); if (!d) return;
+    fixMode = { id: f.id, slot: info.slot, token: fixTokens[f.id] || "",
+      stash: { px, batch, editIdx, tailPx, undo: undoS.splice(0), redo: redoS.splice(0) } };
+    batch = []; editIdx = null; tailPx = null; px = d;
+    document.body.classList.add("fixing");
+    $("fixText").textContent = t("Tu corriges ton pas n°{s}. Modifie-le, puis enregistre : la marche et ton NFT seront mis à jour. Possible jusqu'au {d}.", { s: nf(info.slot), d: new Date(info.until).toLocaleDateString(I18N.lang === "en" ? "en-GB" : "fr-FR") });
+    $("fixBar").classList.remove("hidden");
+    closeFiche(); refreshEditor(); renderBatch();
+    $("dessiner").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function endFix(){
+    if (!fixMode) return;
+    const st = fixMode.stash; fixMode = null;
+    px = st.px; batch = st.batch; editIdx = st.editIdx; tailPx = st.tailPx;
+    undoS.splice(0, undoS.length, ...st.undo); redoS.splice(0, redoS.length, ...st.redo);
+    document.body.classList.remove("fixing"); $("fixBar").classList.add("hidden");
+    refreshEditor(); renderBatch();
+  }
+  $("fixCancel").onclick = endFix;
+  $("fixSave").onclick = async () => {
+    if (!fixMode) return;
+    const { id, slot, token } = fixMode, b = $("fixSave");
+    b.disabled = true;
+    try {
+      await B.fixSave(id, enc(px), token);
+      fixCache.delete(id); imgLRU.clear(); justPaid.delete(slot);
+      endFix(); toast(t("Ton pas n°{s} est corrigé. L'image de ton NFT sera mise à jour d'ici quelques minutes.", { s: nf(slot) }), 8000);
+      if (B.refresh) B.refresh();
+      setTimeout(() => openFiche(slot), 1200);
+    } catch(e){ toast(e.message || t("La correction n'a pas pu être enregistrée.")); }
+    b.disabled = false;
+  };
   function openFiche(slot){
     ficheSlot = slot; setPlaying(false); clearInterval(ficheTimer); ficheTimer = null;
     $("fTitle").textContent = t("Pas n°{s}", { s: slot });

@@ -48,17 +48,31 @@ function crossmint_mint(string $email, array $metadata, string $wallet = ''): ar
     if (cfg('crossmint.env') === 'production' && $chain === 'polygon-amoy') $chain = 'polygon';   // ancien réglage de test
     if (cfg('crossmint.env') !== 'production' && $chain === 'polygon') $chain = 'polygon-amoy';
     $url = rtrim($base, '/') . '/api/2022-06-09/collections/' . rawurlencode(nft_collection()) . '/nfts';
-    // royalties sur les reventes (Solana : réglées sur chaque NFT, dans ses métadonnées ; les marketplaces peuvent ne pas les payer)
-    $bps = (int) cfg('royalty_bps', 1000); $rw = (string) cfg('royalty_wallet', '3Kn7fjXq8eh7fHcsq2PQ5sD7mA7cKsijYTKb4vgVo6My');
-    if ($bps > 0 && $rw !== '' && str_starts_with($chain, 'solana')) {
-        $metadata['seller_fee_basis_points'] = min($bps, 10000);
-        $metadata['properties'] = ['creators' => [['address' => $rw, 'share' => 100]]];
-    }
+    $metadata = with_royalty($metadata, $chain);
     if ($wallet === '' && str_starts_with($chain, 'solana')) $wallet = custody_wallet();   // pas d'adresse : gardé par l'éditeur, réclamable 1 an
     [$code, $body] = http_post($url, json_encode(['recipient' => ($wallet !== '' && str_starts_with($chain, 'solana')) ? "$chain:$wallet" : "email:$email:$chain", 'metadata' => $metadata, 'sendNotification' => !($wallet !== '' && str_starts_with($chain, 'solana'))], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
         ['x-api-key: ' . cfg('crossmint.api_key'), 'Content-Type: application/json']);
     if ($code < 200 || $code >= 300) throw new RuntimeException('Crossmint ' . $code . ' : ' . substr((string) ($body['message'] ?? $body['error'] ?? json_encode($body)), 0, 200));
     return $body;
+}
+
+/** Met à jour les métadonnées (dont l'image) d'un NFT déjà créé : correction par l'auteur pendant la bêta, ou retrait par la modération. */
+function crossmint_edit(string $nftId, array $metadata): array {
+    $base = cfg('crossmint.base_url') ?: (cfg('crossmint.env') === 'production' ? 'https://www.crossmint.com' : 'https://staging.crossmint.com');
+    $url = rtrim($base, '/') . '/api/2022-06-09/collections/' . rawurlencode(nft_collection()) . '/nfts/' . rawurlencode($nftId);
+    [$code, $body] = http_call('PATCH', $url, json_encode(['metadata' => with_royalty($metadata, nft_chain()), 'reuploadLinkedFiles' => true], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        ['x-api-key: ' . cfg('crossmint.api_key'), 'Content-Type: application/json']);
+    if ($code < 200 || $code >= 300) throw new RuntimeException('Crossmint ' . $code . ' : ' . substr((string) ($body['message'] ?? $body['error'] ?? json_encode($body)), 0, 200));
+    return is_array($body) ? $body : [];
+}
+/** Royalties sur les reventes (Solana : réglées sur chaque NFT, dans ses métadonnées ; les marketplaces peuvent ne pas les payer). */
+function with_royalty(array $metadata, string $chain): array {
+    $bps = (int) cfg('royalty_bps', 1000); $rw = (string) cfg('royalty_wallet', '3Kn7fjXq8eh7fHcsq2PQ5sD7mA7cKsijYTKb4vgVo6My');
+    if ($bps > 0 && $rw !== '' && str_starts_with($chain, 'solana')) {
+        $metadata['seller_fee_basis_points'] = min($bps, 10000);
+        $metadata['properties'] = ['creators' => [['address' => $rw, 'share' => 100]]];
+    }
+    return $metadata;
 }
 
 /** Détruit un NFT déjà envoyé (retrait d'un contenu contraire aux règles, prévu dans les CGV). Irréversible. */

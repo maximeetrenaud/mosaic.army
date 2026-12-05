@@ -60,6 +60,9 @@
       return r;
     },
     submissionStatus: id => api("/api/submission/" + id),
+    // bêta : l'auteur corrige son pas (7 jours) ; « token » = lien de correction ouvert depuis l'admin
+    fixInfo: (fid, token) => api("/api/fix/" + fid + "?clientId=" + clientId + (token ? "&token=" + encodeURIComponent(token) : "")),
+    fixSave: (fid, px, token) => api("/api/fix/" + fid, { px, token: token || "" }),
     async vote(id){ return api("/api/vote", { frameId: id }); },
     async report(id){ const r = await api("/api/report", { frameId: id }); if (r.hidden) setTimeout(pollState, 300); return r; },
     async saveFile(blob, filename, title, text){

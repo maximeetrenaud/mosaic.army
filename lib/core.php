@@ -209,7 +209,8 @@ const MA_BACKOFF = [60000, 300000, 900000, 3600000, 10800000, 43200000];
 function nft_due(): int {
     if (!nft_on()) return 0;
     remint_into_new_collection();
-    return (int) q("SELECT COUNT(*) FROM ma_frames WHERE nft_status IN ('pending','retry') AND nft_next <= ?", [now_ms()])->fetchColumn();
+    return (int) q("SELECT COUNT(*) FROM ma_frames WHERE (nft_status IN ('pending','retry') OR (nft_edit IN ('pending','retry') AND nft_status = 'minted')) AND nft_next <= ?", [now_ms()])->fetchColumn()
+         + (int) q("SELECT COUNT(*) FROM ma_submissions WHERE series_edit = 1 AND series_nft = 'minted'")->fetchColumn();
 }
 function run_nft(int $max = 12): int {
     remint_into_new_collection();
@@ -226,19 +227,7 @@ function run_nft(int $max = 12): int {
             $who = q('SELECT email, wallet FROM ma_submissions WHERE id = ?', [$f['submission_id']])->fetch();
             $email = (string) ($who['email'] ?? ''); $wallet = (string) ($who['wallet'] ?? '');
             if (!$email && !$wallet && !str_starts_with(nft_chain(), 'solana')) { q("UPDATE ma_frames SET nft_status = 'none', nft_error = 'e-mail introuvable' WHERE id = ?", [$f['id']]); continue; }
-            $slot = (int) $f['slot']; $name = $f['name'] !== '' ? $f['name'] : 'anonyme';
-            $meta = [
-                'name' => "mosaic.army — Pas n°$slot",
-                'image' => public_url() . '/frames/' . $f['id'] . '.png',
-                'external_url' => public_url() . '/pas/' . $slot,
-                'description' => "Un pas de mosaic.army, l'œuvre interactive qui ne sera jamais finie. Dessiné par $name. Chaque pas appartient à la personne qui l'a dessiné : pour posséder l'œuvre entière, il faudrait réunir tous ses pas.",
-                'attributes' => [
-                    ['display_type' => 'number', 'trait_type' => 'Pas', 'value' => $slot],
-                    ['trait_type' => 'Artiste', 'value' => $name],
-                    ['trait_type' => 'Pose', 'value' => pose_of($slot) . '/8'],
-                    ['trait_type' => 'Date', 'value' => gmdate('Y-m-d', intdiv((int) $f['t'], 1000))],
-                ] + (($f['country'] ?? '') !== '' ? [4 => ['trait_type' => 'Pays', 'value' => $f['country']]] : []),
-            ];
+            $slot = (int) $f['slot']; $meta = frame_meta($f);
             try {
                 $r = crossmint_mint($email, $meta, $wallet);
                 q("UPDATE ma_frames SET nft_status = 'minted', nft_error = NULL, nft_id = ? WHERE id = ?", [(string) ($r['id'] ?? $r['actionId'] ?? ''), $f['id']]);
@@ -251,6 +240,7 @@ function run_nft(int $max = 12): int {
             }
         }
         $done += run_series_nft($max);
+        $done += run_nft_edits($max);
     } finally {
         q("UPDATE ma_meta SET v = 0 WHERE k = 'nft_lock'");
     }
@@ -267,6 +257,86 @@ function remint_into_new_collection(): void {
     log_line("Nouvelle collection : $n pas à recréer.");
 }
 
+/** Métadonnées du NFT d'un pas. L'adresse de l'image porte une empreinte du dessin : après une correction,
+ *  Crossmint voit une nouvelle adresse et recopie bien la nouvelle image (au lieu d'une version en cache). */
+function frame_meta(array $f): array {
+    $slot = (int) $f['slot']; $name = $f['name'] !== '' ? $f['name'] : 'anonyme';
+    return [
+        'name' => "mosaic.army — Pas n°$slot",
+        'image' => public_url() . '/frames/' . $f['id'] . '.png?v=' . substr(md5((string) $f['px']), 0, 8),
+        'external_url' => public_url() . '/pas/' . $slot,
+        'description' => "Un pas de mosaic.army, l'œuvre interactive qui ne sera jamais finie. Dessiné par $name. Chaque pas appartient à la personne qui l'a dessiné : pour posséder l'œuvre entière, il faudrait réunir tous ses pas.",
+        'attributes' => [
+            ['display_type' => 'number', 'trait_type' => 'Pas', 'value' => $slot],
+            ['trait_type' => 'Artiste', 'value' => $name],
+            ['trait_type' => 'Pose', 'value' => pose_of($slot) . '/8'],
+            ['trait_type' => 'Date', 'value' => gmdate('Y-m-d', intdiv((int) $f['t'], 1000))],
+        ] + (($f['country'] ?? '') !== '' ? [4 => ['trait_type' => 'Pays', 'value' => $f['country']]] : []),
+    ];
+}
+
+/* ---------- bêta : correction d'un pas par son auteur ---------- */
+const MA_FIX_DAYS = 7, MA_FIX_MAX = 20;
+/** Jeton d'un lien de correction ouvert depuis l'admin (pour corriger depuis un autre appareil). */
+function fix_token(string $fid, int $until): string {
+    return substr(hash_hmac('sha256', "fix:$fid:$until", 'mosaic-fix|' . (string) cfg('admin_password') . '|' . (string) cfg('crossmint.api_key')), 0, 24);
+}
+/** Ce pas peut-il être corrigé par ce visiteur ? Renvoie [pas, soumission, date limite] ou un message d'erreur. */
+function fix_check(string $fid, string $clientId, string $token) {
+    $f = q("SELECT * FROM ma_frames WHERE id = ?", [$fid])->fetch();
+    if (!$f || $f['status'] !== 'live') return "Ce pas n'existe pas ou n'est plus dans la marche.";
+    $s = q("SELECT id, client_id, paid_at, fix_until, series_nft FROM ma_submissions WHERE id = ?", [$f['submission_id']])->fetch();
+    if (!$s) return "Ce pas n'existe pas.";
+    $until = max((int) $s['paid_at'] + MA_FIX_DAYS * 86400000, (int) $s['fix_until']);
+    $mine = ($clientId !== '' && hash_equals((string) $s['client_id'], $clientId))
+         || ($token !== '' && (int) $s['fix_until'] > 0 && hash_equals(fix_token($fid, (int) $s['fix_until']), $token));
+    if (!$mine) return "Seul l'auteur de ce pas peut le corriger, depuis l'appareil qui a servi à payer.";
+    if (now_ms() > $until) return "Le délai de correction de ce pas est passé.";
+    if ((int) $f['fix_count'] >= MA_FIX_MAX) return "Ce pas a déjà été corrigé trop de fois.";
+    return [$f, $s, $until];
+}
+/** Enregistre la correction : nouveau dessin dans la marche, et NFT à mettre à jour s'il est déjà créé. */
+function fix_apply(array $f, array $s, string $rle): void {
+    q("UPDATE ma_frames SET px = ?, avg = ?, fix_count = fix_count + 1, nft_edit = CASE WHEN nft_status = 'minted' THEN 'pending' ELSE nft_edit END WHERE id = ?", [$rle, avg_color($rle), $f['id']]);
+    if ($s['series_nft'] === 'minted') q('UPDATE ma_submissions SET series_edit = 1 WHERE id = ?', [$s['id']]);
+    foreach (glob(data_dir() . "/png/{$f['id']}*.png") ?: [] as $old) @unlink($old);
+    chunk_touch((int) $f['slot']); cache_clear();
+    log_line("Pas n°{$f['slot']} corrigé par son auteur ({$f['id']})");
+}
+/** Met à jour l'image des NFT déjà créés après une correction (ou un retrait par la modération). Sous le verrou de run_nft. */
+function run_nft_edits(int $max): int {
+    $done = 0;
+    foreach (q("SELECT * FROM ma_frames WHERE nft_edit IN ('pending','retry') AND nft_status = 'minted' AND nft_id IS NOT NULL AND nft_next <= ? LIMIT " . (int) $max, [now_ms()])->fetchAll() as $f) {
+        try { crossmint_edit((string) $f['nft_id'], frame_meta($f)); q("UPDATE ma_frames SET nft_edit = 'done', nft_error = NULL WHERE id = ?", [$f['id']]); log_line("NFT du pas n°{$f['slot']} mis à jour"); $done++; }
+        catch (Throwable $e) { q("UPDATE ma_frames SET nft_edit = 'retry', nft_next = ?, nft_error = ? WHERE id = ?", [now_ms() + 600000, substr($e->getMessage(), 0, 380), $f['id']]); log_line("Échec de mise à jour du NFT du pas n°{$f['slot']} : " . $e->getMessage()); }
+    }
+    foreach (q("SELECT * FROM ma_submissions WHERE series_edit = 1 AND series_nft = 'minted' AND series_nft_id IS NOT NULL LIMIT " . (int) $max)->fetchAll() as $s) {
+        $fr = series_frames($s['id']); if (count($fr) < 2) { q('UPDATE ma_submissions SET series_edit = 0 WHERE id = ?', [$s['id']]); continue; }
+        try { crossmint_edit((string) $s['series_nft_id'], series_meta($s, $fr)); q('UPDATE ma_submissions SET series_edit = 0 WHERE id = ?', [$s['id']]); $done++; }
+        catch (Throwable $e) { log_line("Échec de mise à jour du NFT animé ({$s['id']}) : " . $e->getMessage()); }
+    }
+    return $done;
+}
+
+/** Métadonnées du NFT animé d'une série. */
+function series_meta(array $s, array $fr): array {
+    $a = (int) $fr[0]['slot']; $z = (int) end($fr)['slot']; $name = $s['name'] !== '' ? $s['name'] : 'anonyme';
+    return [
+        'name' => "mosaic.army — Série n°$a à $z",
+        'image' => public_url() . '/series/' . $s['id'] . '.gif?v=' . substr(md5(implode(',', array_column($fr, 'px'))), 0, 8),
+        'external_url' => public_url() . '/pas/' . $a,
+        'description' => "Une série de " . count($fr) . " pas de mosaic.army, l'œuvre interactive qui ne sera jamais finie, en boucle. Dessinée par $name. Chaque pas de la série a aussi son propre NFT.",
+        'attributes' => [
+            ['trait_type' => 'Type', 'value' => 'Série animée'],
+            ['display_type' => 'number', 'trait_type' => 'Premier pas', 'value' => $a],
+            ['display_type' => 'number', 'trait_type' => 'Dernier pas', 'value' => $z],
+            ['display_type' => 'number', 'trait_type' => 'Nombre de pas', 'value' => count($fr)],
+            ['trait_type' => 'Artiste', 'value' => $name],
+            ['trait_type' => 'Date', 'value' => gmdate('Y-m-d', intdiv((int) $s['paid_at'], 1000))],
+        ] + (($s['country'] ?? '') !== '' ? [6 => ['trait_type' => 'Pays', 'value' => $s['country']]] : []),
+    ];
+}
+
 /** Pas visibles d'une série, dans l'ordre de la marche. */
 function series_frames(string $subId): array {
     return q("SELECT id, slot, px FROM ma_frames WHERE submission_id = ? AND status = 'live' ORDER BY slot", [$subId])->fetchAll();
@@ -280,21 +350,7 @@ function run_series_nft(int $max): int {
         if ((int) q("SELECT COUNT(*) FROM ma_frames WHERE submission_id = ? AND (nft_status IN ('pending','retry') OR status = 'hidden')", [$s['id']])->fetchColumn()) continue;
         $fr = series_frames($s['id']);
         if (count($fr) < 2) { q("UPDATE ma_submissions SET series_nft = 'cancelled' WHERE id = ?", [$s['id']]); continue; }
-        $a = (int) $fr[0]['slot']; $z = (int) end($fr)['slot']; $name = $s['name'] !== '' ? $s['name'] : 'anonyme';
-        $meta = [
-            'name' => "mosaic.army — Série n°$a à $z",
-            'image' => public_url() . '/series/' . $s['id'] . '.gif',
-            'external_url' => public_url() . '/pas/' . $a,
-            'description' => "Une série de " . count($fr) . " pas de mosaic.army, l'œuvre interactive qui ne sera jamais finie, en boucle. Dessinée par $name. Chaque pas de la série a aussi son propre NFT.",
-            'attributes' => [
-                ['trait_type' => 'Type', 'value' => 'Série animée'],
-                ['display_type' => 'number', 'trait_type' => 'Premier pas', 'value' => $a],
-                ['display_type' => 'number', 'trait_type' => 'Dernier pas', 'value' => $z],
-                ['display_type' => 'number', 'trait_type' => 'Nombre de pas', 'value' => count($fr)],
-                ['trait_type' => 'Artiste', 'value' => $name],
-                ['trait_type' => 'Date', 'value' => gmdate('Y-m-d', intdiv((int) $s['paid_at'], 1000))],
-            ] + (($s['country'] ?? '') !== '' ? [6 => ['trait_type' => 'Pays', 'value' => $s['country']]] : []),
-        ];
+        $a = (int) $fr[0]['slot']; $z = (int) end($fr)['slot']; $meta = series_meta($s, $fr);
         try {
             $r = crossmint_mint((string) $s['email'], $meta, (string) ($s['wallet'] ?? ''));
             q("UPDATE ma_submissions SET series_nft = 'minted', series_error = NULL, series_nft_id = ? WHERE id = ?", [(string) ($r['id'] ?? $r['actionId'] ?? ''), $s['id']]);

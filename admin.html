@@ -170,8 +170,25 @@
       // cas graves seulement (prévu dans les CGV) : le NFT est détruit pour de bon
       if (f.nft && f.nft.status==="minted" && f.status!=="live") acts.append(action("Détruire le NFT", f.id, "burn", true, "Irréversible : confirmer ?"));
       // NFT d'avant le 4/12/2026 coincé dans un portefeuille e-mail Crossmint : le recréer dans un vrai portefeuille
+      if (f.status==="live") acts.append(fixBox(f.id));
       row.append(thumb(f.px), info, acts); list.append(row);
     }
+  }
+  // bêta : permettre à l'auteur de corriger son pas depuis n'importe quel appareil, pendant 7 jours
+  function fixBox(id){
+    const box = document.createElement("div"); box.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center";
+    const b = Object.assign(document.createElement("button"), { className: "btn", textContent: "✎ autoriser une correction (7 j)" });
+    const out = document.createElement("input"); out.readOnly = true; out.style.cssText = "flex:1;min-width:200px;font:inherit;padding:6px;display:none";
+    b.onclick = async () => {
+      b.disabled = true;
+      try {
+        const r = await call(`/api/admin/frames/${id}/allow-fix`, "POST");
+        out.value = r.url; out.style.display = ""; out.select();
+        try { await navigator.clipboard.writeText(r.url); b.textContent = "lien copié : envoie-le à l'auteur"; } catch(e){ b.textContent = "lien prêt : copie-le et envoie-le à l'auteur"; }
+      } catch(e){ $("err").textContent = e.message; }
+      b.disabled = false;
+    };
+    box.append(b, out); return box;
   }
   function moveBox(id){
     const box = document.createElement("div"); box.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin-top:6px";

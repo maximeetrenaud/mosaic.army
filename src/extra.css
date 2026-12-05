@@ -231,3 +231,9 @@
   .guideChip{position:absolute;left:6px;bottom:6px;z-index:2;border:1px solid rgb(0,152,220);background:rgba(255,255,255,.92);color:rgb(0,110,170);font:inherit;font-size:12px;padding:5px 9px;cursor:pointer;touch-action:manipulation}
   .guideChip.off{background:rgb(0,152,220);color:#fff}
   .canvasWrap .guideChip{cursor:pointer}
+
+  /* bêta : mode correction d'un pas déjà publié */
+  .fixBar{border:2px solid rgb(255,200,0);background:rgba(255,200,0,.12);padding:12px 14px;margin:0 0 14px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .fixBar p{margin:0;flex:1 1 260px}
+  .fixBtns{display:flex;gap:8px;flex-wrap:wrap}
+  body.fixing #nextBtn, body.fixing #payBtn, body.fixing #shareMine, body.fixing .belowEd, body.fixing #onionRow{display:none!important}

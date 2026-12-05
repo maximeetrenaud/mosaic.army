@@ -411,6 +411,12 @@
   .guideChip.off{background:rgb(0,152,220);color:#fff}
   .canvasWrap .guideChip{cursor:pointer}
 
+  /* bêta : mode correction d'un pas déjà publié */
+  .fixBar{border:2px solid rgb(255,200,0);background:rgba(255,200,0,.12);padding:12px 14px;margin:0 0 14px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+  .fixBar p{margin:0;flex:1 1 260px}
+  .fixBtns{display:flex;gap:8px;flex-wrap:wrap}
+  body.fixing #nextBtn, body.fixing #payBtn, body.fixing #shareMine, body.fixing .belowEd, body.fixing #onionRow{display:none!important}
+
 </style>
 </head>
 <body>
@@ -451,6 +457,10 @@
 </header>
 
 <main id="dessiner">
+  <div class="fixBar hidden" id="fixBar" role="status">
+    <p id="fixText"></p>
+    <div class="fixBtns"><button class="pay" id="fixSave" data-i18n="fix.save">Enregistrer la correction</button><button class="ghostbtn" id="fixCancel" data-i18n="fix.cancel">Annuler</button></div>
+  </div>
   <div class="intro">
     <div>
       <h2 class="px" data-i18n="intro.h">Dessine la frame suivante</h2>
@@ -769,6 +779,7 @@
       <button class="ghostbtn" id="fCopy" data-i18n="f.copy">copier le lien</button>
       <button class="ghostbtn" id="fVideo">⤴ partager (image ou vidéo)</button>
       <button class="ghostbtn report" id="fFlag">⚑ signaler</button>
+      <button class="ghostbtn hidden" id="fFix" data-i18n="f.fix">✎ corriger mon pas</button>
     </div>
     <div class="vidProg hidden" id="vidProg"><i></i></div>
     <p class="note hidden" id="fNote" style="text-align:center;margin-top:10px"></p>
@@ -789,7 +800,10 @@
     "@intro.h": "Draw the next frame",
     "@intro.p": "The blue robot is only a guide: it shows the pose of your square, and it won't be in your drawing. Draw your step over it (or hide it), and the walk moves forward one step — forever.",
     "@num": "your frame will be #",
-    "@leg.onion": "your previous steps (onion skin)", "@leg.guide": "pose guide: the robot is not published", "@lg.chain": "verify on the blockchain", "@gift.n": "+ an animated NFT of your series (its steps looping, as a GIF), included.", "ph:adresse Solana (facultatif)": "Solana address (optional)", "@wallet.n": "If you have a Solana wallet (Phantom…), your NFT goes straight into it. Otherwise leave it empty: we keep it for you, and you can claim it for 1 year by writing to contact@mosaic.army with your address.", "Cette adresse de portefeuille Solana ne semble pas valide.": "This Solana wallet address doesn't look valid.",
+    "@leg.onion": "your previous steps (onion skin)", "@leg.guide": "pose guide: the robot is not published", "@lg.chain": "verify on the blockchain", "@f.fix": "✎ fix my step", "@fix.save": "Save the fix", "@fix.cancel": "Cancel",
+    "Tu corriges ton pas n°{s}. Modifie-le, puis enregistre : la marche et ton NFT seront mis à jour. Possible jusqu'au {d}.": "You're fixing your step no. {s}. Edit it, then save: the walk and your NFT will be updated. Possible until {d}.",
+    "Ton pas n°{s} est corrigé. L'image de ton NFT sera mise à jour d'ici quelques minutes.": "Your step no. {s} is fixed. Your NFT's image will be updated within a few minutes.",
+    "La correction n'a pas pu être enregistrée.": "The fix couldn't be saved.", "@gift.n": "+ an animated NFT of your series (its steps looping, as a GIF), included.", "ph:adresse Solana (facultatif)": "Solana address (optional)", "@wallet.n": "If you have a Solana wallet (Phantom…), your NFT goes straight into it. Otherwise leave it empty: we keep it for you, and you can claim it for 1 year by writing to contact@mosaic.army with your address.", "Cette adresse de portefeuille Solana ne semble pas valide.": "This Solana wallet address doesn't look valid.",
     "@zoom": "reset zoom",
     "@tool.pen": "pencil", "@tool.eraser": "eraser", "@tool.line": "line", "@tool.rect": "rectangle", "@tool.rectS": "rect.", "@tool.ellipse": "circle", "@tool.fill": "fill",
     "@tool.pick": "picker", "@tool.mirror": "mirror", "@tool.undo": "undo", "@tool.redo": "redo", "@tool.clear": "clear",
@@ -1089,6 +1103,7 @@
 <p>Si l'auteur n'indique pas d'adresse, le NFT est créé dans un portefeuille de l'éditeur, qui le conserve pour son compte. L'auteur peut le réclamer <b>pendant un an à compter de son achat</b>, en écrivant à {email} depuis l'adresse e-mail utilisée pour la commande et en indiquant l'adresse d'un portefeuille Solana : l'éditeur le lui transfère alors gratuitement. Passé ce délai, le NFT non réclamé reste la propriété de l'éditeur. Dans tous les cas, le pas reste dans la marche avec la signature de son auteur.</p>
 <p>Chaque pas donne lieu à son propre NFT. Pour une série d'au moins 2 pas, un NFT supplémentaire est offert : une image animée (GIF) qui montre les pas de la série en boucle. Il est envoyé de la même façon, à la même adresse.</p>
 <p>Chaque NFT indique une redevance de {royalty} % sur ses reventes, versée à l'éditeur. Elle est inscrite dans le NFT selon l'usage de la blockchain Solana, mais son paiement dépend des plateformes de revente, qui peuvent ne pas l'appliquer.</p>
+<p><b>Bêta.</b> Pendant la phase de bêta, l'auteur peut corriger son pas pendant 7 jours après son achat, depuis l'appareil qui a servi à payer ou par un lien que l'éditeur lui adresse. La correction remplace le dessin dans la marche et l'image de son NFT ; la case, la pose et la signature ne changent pas. Passé ce délai, le pas est définitif.</p>
 <h3>5. Droit de rétractation</h3>
 <p>Il s'agit d'un contenu numérique fourni sans support matériel, dont l'exécution commence immédiatement. Conformément à l'article L221-28, 13° du Code de la consommation, <b>l'auteur demande expressément cette exécution immédiate et renonce à son droit de rétractation</b>, en cochant la case prévue avant le paiement.</p>
 <h3>6. Règles de contenu</h3>
@@ -1148,6 +1163,7 @@
 <p>If the author provides no address, the NFT is created in a wallet of the publisher, who keeps it on the author's behalf. The author can claim it <b>for one year from the purchase</b> by writing to {email} from the email address used for the order and giving the address of a Solana wallet: the publisher then transfers it free of charge. After this period, an unclaimed NFT remains the property of the publisher. In all cases, the step stays in the walk with its author's signature.</p>
 <p>Each step gives rise to its own NFT. For a series of at least 2 steps, an additional NFT is included free of charge: an animated image (GIF) showing the steps of the series in a loop. It is sent in the same way, to the same address.</p>
 <p>Each NFT specifies a royalty of {royalty}% on its resales, paid to the publisher. It is recorded in the NFT according to Solana blockchain practice, but its payment depends on the resale platforms, which may not apply it.</p>
+<p><b>Beta.</b> During the beta phase, the author can fix their step for 7 days after purchase, from the device used to pay or through a link sent by the publisher. The fix replaces the drawing in the walk and the image of its NFT; the square, the pose and the signature do not change. After that period, the step is final.</p>
 <h3>5. Right of withdrawal</h3>
 <p>This is digital content supplied without a physical medium, whose performance begins immediately. In accordance with article L221-28, 13° of the French Consumer Code, <b>the author expressly requests immediate performance and waives the right of withdrawal</b> by ticking the box provided before payment.</p>
 <h3>6. Content rules</h3>
@@ -1261,6 +1277,9 @@
       return r;
     },
     submissionStatus: id => api("/api/submission/" + id),
+    // bêta : l'auteur corrige son pas (7 jours) ; « token » = lien de correction ouvert depuis l'admin
+    fixInfo: (fid, token) => api("/api/fix/" + fid + "?clientId=" + clientId + (token ? "&token=" + encodeURIComponent(token) : "")),
+    fixSave: (fid, px, token) => api("/api/fix/" + fid, { px, token: token || "" }),
     async vote(id){ return api("/api/vote", { frameId: id }); },
     async report(id){ const r = await api("/api/report", { frameId: id }); if (r.hidden) setTimeout(pollState, 300); return r; },
     async saveFile(blob, filename, title, text){
@@ -1498,6 +1517,7 @@
     finally { resvBusy = false; }
   }
   function touchActivity(){
+    if (fixMode) return;
     lastActivity = Date.now();
     const m = me();
     if (m.status === "none" || (m.status === "reserved" && m.until <= B.now())) reserve(batch.length + 1);
@@ -1594,20 +1614,22 @@
   // série : `batch` = tes pas déjà mis de côté ; tu peux revenir modifier l'un d'eux (editIdx), le pas en cours attend alors dans tailPx
   let editIdx = null, tailPx = null;
   let batch = [];
+  // bêta : correction d'un pas déjà publié — l'éditeur sert alors à ce seul dessin (rien n'est réservé ni payé)
+  let fixMode = null;
 
   { const d = dec(store.get("mosaic-draft")); if (d) px = d; }
   // la signature se demande au moment du paiement ; on la garde pour la prochaine fois
   let sigName = store.get("mosaic-sig") || "";
   try { const b = JSON.parse(store.get("mosaic-batch")||"[]"); if (Array.isArray(b)) batch = b.map(dec).filter(Boolean).slice(0,23); } catch(e){}
-  let saveT; const saveDraft = () => { clearTimeout(saveT); saveT = setTimeout(()=>{
+  let saveT; const saveDraft = () => { if (fixMode) return; clearTimeout(saveT); saveT = setTimeout(()=>{
     if (editIdx !== null){ batch[editIdx] = px.slice(); saveBatch(); store.set("mosaic-draft", enc(tailPx)); } else store.set("mosaic-draft", enc(px));
     renderBatch(); }, 300); };
   const saveBatch = () => store.set("mosaic-batch", JSON.stringify(batch.map(enc)));
 
-  const editSlot = () => currentSlot() || (guessSlot() + (editIdx ?? batch.length));
+  const editSlot = () => fixMode ? fixMode.slot : (currentSlot() || (guessSlot() + (editIdx ?? batch.length)));
   // pas précédents : d'abord mes propres pas mis de côté, puis la marche, puis le robot
   // calque : uniquement tes propres pas déjà dessinés dans la série (les pas des autres peuvent encore changer)
-  function prevPx(k){ const i = (editIdx ?? batch.length) - k; return i >= 0 ? batch[i] : null; }
+  function prevPx(k){ if (fixMode) return null; const i = (editIdx ?? batch.length) - k; return i >= 0 ? batch[i] : null; }
   function renderEd(){
     const d = pxImage(px);
     const tint = [[234,50,60,.32],[234,50,60,.18],[234,50,60,.1]];
@@ -2067,7 +2089,53 @@
         CONF.nft ? t("Ce pas est un NFT qui appartient à son auteur.") : "");
     } else meta.append(t("Cette case attend encore son dessin (pose {p}/8) : c'est le robot qui marche à sa place.", { p: poseOf(slot)+1 }));
     $("fFlag").classList.toggle("hidden", !f);
+    checkFix(f);
   }
+  /* ---------- bêta : l'auteur corrige son pas pendant 7 jours ---------- */
+  const fixTokens = {};   // lien de correction ouvert depuis l'admin : ?corriger=<pas>.<jeton>
+  { const q = new URLSearchParams(location.search).get("corriger"); const m = q && q.match(/^([a-f0-9]{12})\.([a-f0-9]{24})$/); if (m) fixTokens[m[1]] = m[2]; }
+  const fixCache = new Map();
+  async function checkFix(f){
+    $("fFix").classList.add("hidden");
+    if (!f || !f.id || !B.fixInfo) return;
+    let info = fixCache.get(f.id);
+    if (!info){ try { info = await B.fixInfo(f.id, fixTokens[f.id]); } catch(e){ return; } fixCache.set(f.id, info); }
+    if (ficheSlot !== info.slot && info.ok) return;
+    if (info.ok){ $("fFix").classList.remove("hidden"); $("fFix").onclick = () => startFix(f, info); }
+  }
+  function startFix(f, info){
+    const d = dec(info.px); if (!d) return;
+    fixMode = { id: f.id, slot: info.slot, token: fixTokens[f.id] || "",
+      stash: { px, batch, editIdx, tailPx, undo: undoS.splice(0), redo: redoS.splice(0) } };
+    batch = []; editIdx = null; tailPx = null; px = d;
+    document.body.classList.add("fixing");
+    $("fixText").textContent = t("Tu corriges ton pas n°{s}. Modifie-le, puis enregistre : la marche et ton NFT seront mis à jour. Possible jusqu'au {d}.", { s: nf(info.slot), d: new Date(info.until).toLocaleDateString(I18N.lang === "en" ? "en-GB" : "fr-FR") });
+    $("fixBar").classList.remove("hidden");
+    closeFiche(); refreshEditor(); renderBatch();
+    $("dessiner").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function endFix(){
+    if (!fixMode) return;
+    const st = fixMode.stash; fixMode = null;
+    px = st.px; batch = st.batch; editIdx = st.editIdx; tailPx = st.tailPx;
+    undoS.splice(0, undoS.length, ...st.undo); redoS.splice(0, redoS.length, ...st.redo);
+    document.body.classList.remove("fixing"); $("fixBar").classList.add("hidden");
+    refreshEditor(); renderBatch();
+  }
+  $("fixCancel").onclick = endFix;
+  $("fixSave").onclick = async () => {
+    if (!fixMode) return;
+    const { id, slot, token } = fixMode, b = $("fixSave");
+    b.disabled = true;
+    try {
+      await B.fixSave(id, enc(px), token);
+      fixCache.delete(id); imgLRU.clear(); justPaid.delete(slot);
+      endFix(); toast(t("Ton pas n°{s} est corrigé. L'image de ton NFT sera mise à jour d'ici quelques minutes.", { s: nf(slot) }), 8000);
+      if (B.refresh) B.refresh();
+      setTimeout(() => openFiche(slot), 1200);
+    } catch(e){ toast(e.message || t("La correction n'a pas pu être enregistrée.")); }
+    b.disabled = false;
+  };
   function openFiche(slot){
     ficheSlot = slot; setPlaying(false); clearInterval(ficheTimer); ficheTimer = null;
     $("fTitle").textContent = t("Pas n°{s}", { s: slot });

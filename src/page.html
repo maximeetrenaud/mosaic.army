@@ -68,6 +68,10 @@
 </header>
 
 <main id="dessiner">
+  <div class="fixBar hidden" id="fixBar" role="status">
+    <p id="fixText"></p>
+    <div class="fixBtns"><button class="pay" id="fixSave" data-i18n="fix.save">Enregistrer la correction</button><button class="ghostbtn" id="fixCancel" data-i18n="fix.cancel">Annuler</button></div>
+  </div>
   <div class="intro">
     <div>
       <h2 class="px" data-i18n="intro.h">Dessine la frame suivante</h2>
@@ -386,6 +390,7 @@
       <button class="ghostbtn" id="fCopy" data-i18n="f.copy">copier le lien</button>
       <button class="ghostbtn" id="fVideo">⤴ partager (image ou vidéo)</button>
       <button class="ghostbtn report" id="fFlag">⚑ signaler</button>
+      <button class="ghostbtn hidden" id="fFix" data-i18n="f.fix">✎ corriger mon pas</button>
     </div>
     <div class="vidProg hidden" id="vidProg"><i></i></div>
     <p class="note hidden" id="fNote" style="text-align:center;margin-top:10px"></p>
