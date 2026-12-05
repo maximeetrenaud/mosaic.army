@@ -209,6 +209,7 @@ const MA_BACKOFF = [60000, 300000, 900000, 3600000, 10800000, 43200000];
 function nft_due(): int {
     if (!nft_on()) return 0;
     remint_into_new_collection();
+    backfill_countries();
     return (int) q("SELECT COUNT(*) FROM ma_frames WHERE (nft_status IN ('pending','retry') OR (nft_edit IN ('pending','retry') AND nft_status = 'minted' AND status = 'live')) AND nft_next <= ?", [now_ms()])->fetchColumn()
          + (int) q("SELECT COUNT(*) FROM ma_submissions WHERE series_edit = 1 AND series_nft = 'minted'")->fetchColumn();
 }
@@ -368,6 +369,30 @@ function run_series_nft(int $max): int {
 
 /* ---------- ménage ---------- */
 /** Filet de sécurité : demande directement à Stripe si des paiements en attente ont abouti (au cas où le webhook n'arrive pas). */
+/* ---------- pays de l'auteur : l'IP (via l'hébergeur), sinon le pays connu de Stripe (carte / facturation) ---------- */
+function stripe_country(array $session): string {
+    $c = strtoupper((string) ($session['customer_details']['address']['country'] ?? ''));
+    return preg_match('/^[A-Z]{2}$/', $c) ? $c : '';
+}
+/** Complète le pays d'un achat (et de ses pas) s'il manque. Renvoie vrai si quelque chose a changé. */
+function fill_country(string $subId, string $country): bool {
+    if ($country === '') return false;
+    if (!q("UPDATE ma_submissions SET country = ? WHERE id = ? AND country = ''", [$country, $subId])->rowCount()) return false;
+    $n = q("UPDATE ma_frames SET country = ?, nft_edit = CASE WHEN nft_status = 'minted' THEN 'pending' ELSE nft_edit END WHERE submission_id = ? AND country = ''", [$country, $subId])->rowCount();
+    q("UPDATE ma_submissions SET series_edit = CASE WHEN series_nft = 'minted' THEN 1 ELSE series_edit END WHERE id = ?", [$subId]);
+    if ($n) { foreach (q('SELECT DISTINCT slot FROM ma_frames WHERE submission_id = ?', [$subId])->fetchAll() as $x) chunk_touch((int) $x['slot']); cache_clear(); }
+    return true;
+}
+/** Une seule fois : retrouve chez Stripe le pays des achats déjà payés qui n'en ont pas (le NFT est complété au passage). */
+function backfill_countries(): void {
+    if (payment_mode() !== 'stripe' || meta_get('country_bf')) return;
+    q("INSERT INTO ma_meta (k, v) VALUES ('country_bf', 1)");
+    foreach (q("SELECT id, stripe_session FROM ma_submissions WHERE status IN ('paid','paid_orphan') AND country = '' AND stripe_session IS NOT NULL AND stripe_session <> '' LIMIT 200")->fetchAll() as $r) {
+        try { if (fill_country($r['id'], stripe_country(stripe_session($r['stripe_session'])))) log_line("Pays retrouvé chez Stripe pour {$r['id']}"); }
+        catch (Throwable $e) { log_line('Pays Stripe ' . $r['id'] . ' : ' . $e->getMessage()); }
+    }
+}
+
 function reconcile_stripe(int $max = 10, ?string $only = null): int {
     if (payment_mode() !== 'stripe') return 0;
     $rows = $only !== null
@@ -377,7 +402,7 @@ function reconcile_stripe(int $max = 10, ?string $only = null): int {
     foreach ($rows as $r) {
         try {
             $s = stripe_session($r['stripe_session']);
-            if (($s['payment_status'] ?? '') === 'paid' || ($s['payment_status'] ?? '') === 'no_payment_required') { if (finalize($r['id'], 'stripe-check')) $done++; }
+            if (($s['payment_status'] ?? '') === 'paid' || ($s['payment_status'] ?? '') === 'no_payment_required') { fill_country($r['id'], stripe_country($s)); if (finalize($r['id'], 'stripe-check')) $done++; }
             elseif (($s['status'] ?? '') === 'expired') { q("UPDATE ma_submissions SET status = 'expired', frames = NULL, email = NULL WHERE id = ? AND status = 'awaiting_payment'", [$r['id']]); release($r['client_id']); }
         } catch (Throwable $e) { log_line('Vérification Stripe ' . $r['id'] . ' : ' . $e->getMessage()); }
     }

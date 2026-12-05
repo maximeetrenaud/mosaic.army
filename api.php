@@ -262,6 +262,7 @@ try {
         $obj = $ev['data']['object'] ?? []; $type = $ev['type'] ?? '';
         $subId = (string) ($obj['metadata']['submissionId'] ?? $obj['client_reference_id'] ?? '');
         if (($type === 'checkout.session.completed' && ($obj['payment_status'] ?? '') === 'paid') || $type === 'checkout.session.async_payment_succeeded') {
+            if ($subId !== '') fill_country($subId, stripe_country($obj));   // l'hébergeur n'a pas situé l'IP : on prend le pays de Stripe
             if ($subId !== '' && finalize($subId, 'stripe')) send_then(200, ['received' => true], fn() => run_nft());
         } elseif ($type === 'checkout.session.expired' || $type === 'checkout.session.async_payment_failed') {
             $sub = q('SELECT client_id, status FROM ma_submissions WHERE id = ?', [$subId])->fetch();
