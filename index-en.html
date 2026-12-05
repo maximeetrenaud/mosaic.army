@@ -417,6 +417,9 @@
   .fixBtns{display:flex;gap:8px;flex-wrap:wrap}
   body.fixing #nextBtn, body.fixing #payBtn, body.fixing #shareMine, body.fixing .belowEd, body.fixing #onionRow{display:none!important}
 
+  /* iPad + stylet : rien autour du dessin ne doit se sélectionner pendant qu on dessine */
+  .edCol, .edCol *, .legend{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+
 </style>
 </head>
 <body>
