@@ -443,6 +443,8 @@
   wrap.addEventListener("pointerdown", e => {
     if (e.target.id === "zoomReset" || e.target.id === "guideChip" || e.target.closest("#editTag")) return;
     e.preventDefault();
+    // tout premier dessin : on explique d'abord le robot (une seule fois)
+    if (!fixMode && !store.get("mosaic-howto")){ openHow(); return; }
     if (e.pointerType === "touch"){
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (touches.size === 2){
@@ -820,6 +822,28 @@
     refreshEditor(); renderBatch();
   }
   $("fixCancel").onclick = endFix;
+
+  /* ---------- explication du robot : les 8 poses en boucle ---------- */
+  let howTimer = null;
+  function openHow(){
+    const c = $("hCanvas").getContext("2d");
+    let k = 0;
+    const draw = () => {
+      const d = c.createImageData(W, H), g = GUIDE[k], col = [0,152,220];
+      for (let i = 0; i < N; i++){ const a = g[i] === 1 ? 1 : g[i] ? .35 : 0;
+        for (let j = 0; j < 3; j++) d.data[i*4+j] = Math.round(255*(1-a) + col[j]*a); d.data[i*4+3] = 255; }
+      c.putImageData(d, 0, 0);
+      $("hPose").textContent = t("pose {p}/8", { p: k + 1 });
+      k = (k + 1) % 8;
+    };
+    draw(); clearInterval(howTimer); howTimer = setInterval(draw, 1000/FPS * 2);
+    $("hYou").textContent = t("Dans l'éditeur, le robot prend la pose de ta case : il suffit de suivre ses bras et ses jambes.");
+    $("howModal").classList.add("open");
+  }
+  function closeHow(){ store.set("mosaic-howto", "1"); clearInterval(howTimer); howTimer = null; $("howModal").classList.remove("open"); }
+  $("hGo").onclick = closeHow;
+  $("howBtn").onclick = openHow;
+  $("howModal").addEventListener("click", e => { if (e.target.id === "howModal") closeHow(); });
   $("fixSave").onclick = async () => {
     if (!fixMode) return;
     const { id, slot, token } = fixMode, b = $("fixSave");

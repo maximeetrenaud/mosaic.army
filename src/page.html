@@ -122,6 +122,7 @@
       <div class="legend">
         <span id="legOnion" class="hidden"><i style="background:rgba(234,50,60,.45)"></i><span data-i18n="leg.onion">tes pas précédents (calque)</span></span>
         <span><i style="background:rgba(0,152,220,.5)"></i><span data-i18n="leg.guide">guide de pose : le robot n'est pas publié</span></span>
+        <button type="button" class="howLink" id="howBtn" data-i18n="how.link">comment suivre le robot ?</button>
       </div>
     </div>
 
@@ -365,6 +366,22 @@
   <div class="card stripeCard">
     <div class="stripeTop"><span class="px" data-i18n="stripe.h">Paiement sécurisé</span><button class="ghostbtn" id="stripeClose" data-i18n="stripe.close">← revenir au dessin</button></div>
     <div id="stripeMount"><p class="note" data-i18n="stripe.load">Chargement du paiement…</p></div>
+  </div>
+</div>
+
+<div class="modal" id="howModal" role="dialog" aria-modal="true" aria-labelledby="hTitle">
+  <div class="card how">
+    <h3 class="px" id="hTitle" data-i18n="how.t">Avant de dessiner</h3>
+    <div class="howRow">
+      <div class="howAnim"><canvas id="hCanvas" width="54" height="96"></canvas><span id="hPose"></span></div>
+      <div class="howTxt">
+        <p data-i18n="how.p1">Le <b>robot bleu</b> te montre la position des <b>bras et des jambes</b> pour ta case.</p>
+        <p data-i18n="how.p2">La marche est une <b>boucle de 8 images</b> : chaque case reprend l'une des 8 poses, dans l'ordre. En suivant le robot, ton personnage s'enchaîne avec les pas d'avant et d'après, et tout le monde marche ensemble.</p>
+        <p data-i18n="how.p3">Dessine ce que tu veux par-dessus (humain, animal, monstre…), tant qu'il garde cette position. Le robot n'est qu'un guide : <b>il n'est pas publié</b>.</p>
+        <p class="howYou" id="hYou"></p>
+      </div>
+    </div>
+    <div class="row"><button class="pay" id="hGo" data-i18n="how.go">C'est parti</button></div>
   </div>
 </div>
 

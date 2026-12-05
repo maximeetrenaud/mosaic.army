@@ -420,6 +420,18 @@
   /* iPad + stylet : rien autour du dessin ne doit se sélectionner pendant qu on dessine */
   .edCol, .edCol *, .legend{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 
+  /* explication du robot, avant le premier dessin */
+  .card.how{max-width:560px}
+  .howRow{display:flex;gap:18px;align-items:flex-start;margin:12px 0 8px}
+  .howAnim{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:6px}
+  .howAnim canvas{width:120px;aspect-ratio:9/16;image-rendering:pixelated;background:#fff;border:1px solid var(--line)}
+  .howAnim span{font-size:12px;color:var(--muted)}
+  .howTxt p{margin:0 0 10px;font-size:14px;line-height:1.55;color:var(--muted)}
+  .howTxt p b{color:var(--paper);font-weight:500}
+  .howTxt .howYou{color:rgb(255,200,0)}
+  .howLink{background:none;border:0;padding:0;color:inherit;font:inherit;font-size:inherit;text-decoration:underline;cursor:pointer;opacity:.8}
+  @media (max-width:520px){ .howRow{flex-direction:column;align-items:center} .howAnim canvas{width:96px} }
+
 </style>
 </head>
 <body>
@@ -514,6 +526,7 @@
       <div class="legend">
         <span id="legOnion" class="hidden"><i style="background:rgba(234,50,60,.45)"></i><span data-i18n="leg.onion">tes pas précédents (calque)</span></span>
         <span><i style="background:rgba(0,152,220,.5)"></i><span data-i18n="leg.guide">guide de pose : le robot n'est pas publié</span></span>
+        <button type="button" class="howLink" id="howBtn" data-i18n="how.link">comment suivre le robot ?</button>
       </div>
     </div>
 
@@ -760,6 +773,22 @@
   </div>
 </div>
 
+<div class="modal" id="howModal" role="dialog" aria-modal="true" aria-labelledby="hTitle">
+  <div class="card how">
+    <h3 class="px" id="hTitle" data-i18n="how.t">Avant de dessiner</h3>
+    <div class="howRow">
+      <div class="howAnim"><canvas id="hCanvas" width="54" height="96"></canvas><span id="hPose"></span></div>
+      <div class="howTxt">
+        <p data-i18n="how.p1">Le <b>robot bleu</b> te montre la position des <b>bras et des jambes</b> pour ta case.</p>
+        <p data-i18n="how.p2">La marche est une <b>boucle de 8 images</b> : chaque case reprend l'une des 8 poses, dans l'ordre. En suivant le robot, ton personnage s'enchaîne avec les pas d'avant et d'après, et tout le monde marche ensemble.</p>
+        <p data-i18n="how.p3">Dessine ce que tu veux par-dessus (humain, animal, monstre…), tant qu'il garde cette position. Le robot n'est qu'un guide : <b>il n'est pas publié</b>.</p>
+        <p class="howYou" id="hYou"></p>
+      </div>
+    </div>
+    <div class="row"><button class="pay" id="hGo" data-i18n="how.go">C'est parti</button></div>
+  </div>
+</div>
+
 <div class="modal" id="keepModal" role="dialog" aria-modal="true" aria-labelledby="kTitle">
   <div class="card keep">
     <h3 class="px" id="kTitle">Tu gardes ton dessin ?</h3>
@@ -803,7 +832,11 @@
     "@intro.h": "Draw the next frame",
     "@intro.p": "The blue robot is only a guide: it shows the pose of your square, and it won't be in your drawing. Draw your step over it (or hide it), and the walk moves forward one step — forever.",
     "@num": "your frame will be #",
-    "@leg.onion": "your previous steps (onion skin)", "@leg.guide": "pose guide: the robot is not published", "@lg.chain": "verify on the blockchain", "@f.fix": "✎ fix my step", "@fix.save": "Save the fix", "@fix.cancel": "Cancel",
+    "@leg.onion": "your previous steps (onion skin)", "@leg.guide": "pose guide: the robot is not published", "@lg.chain": "verify on the blockchain", "@how.t": "Before you draw", "@how.go": "Let's go", "@how.link": "how to follow the robot?",
+    "@how.p1": "The <b>blue robot</b> shows you where to put the <b>arms and legs</b> for your square.",
+    "@how.p2": "The walk is a <b>loop of 8 images</b>: each square takes one of the 8 poses, in order. By following the robot, your character links up with the steps before and after, and everyone walks together.",
+    "@how.p3": "Draw whatever you like on top (human, animal, monster…), as long as it keeps that position. The robot is only a guide: <b>it is not published</b>.",
+    "pose {p}/8": "pose {p}/8", "Dans l'éditeur, le robot prend la pose de ta case : il suffit de suivre ses bras et ses jambes.": "In the editor, the robot takes the pose of your square: just follow its arms and legs.", "@f.fix": "✎ fix my step", "@fix.save": "Save the fix", "@fix.cancel": "Cancel",
     "Tu corriges ton pas n°{s}. Modifie-le, puis enregistre : la marche et ton NFT seront mis à jour. Possible jusqu'au {d}.": "You're fixing your step no. {s}. Edit it, then save: the walk and your NFT will be updated. Possible until {d}.",
     "Ton pas n°{s} est corrigé. L'image de ton NFT sera mise à jour d'ici quelques minutes.": "Your step no. {s} is fixed. Your NFT's image will be updated within a few minutes.",
     "La correction n'a pas pu être enregistrée.": "The fix couldn't be saved.", "@gift.n": "+ an animated NFT of your series (its steps looping, as a GIF), included.", "ph:adresse Solana (facultatif)": "Solana address (optional)", "@wallet.n": "If you have a Solana wallet (Phantom…), your NFT goes straight into it. Otherwise leave it empty: we keep it for you, and you can claim it for 1 year by writing to contact@mosaic.army with your address.", "Cette adresse de portefeuille Solana ne semble pas valide.": "This Solana wallet address doesn't look valid.",
@@ -1749,6 +1782,8 @@
   wrap.addEventListener("pointerdown", e => {
     if (e.target.id === "zoomReset" || e.target.id === "guideChip" || e.target.closest("#editTag")) return;
     e.preventDefault();
+    // tout premier dessin : on explique d'abord le robot (une seule fois)
+    if (!fixMode && !store.get("mosaic-howto")){ openHow(); return; }
     if (e.pointerType === "touch"){
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (touches.size === 2){
@@ -2126,6 +2161,28 @@
     refreshEditor(); renderBatch();
   }
   $("fixCancel").onclick = endFix;
+
+  /* ---------- explication du robot : les 8 poses en boucle ---------- */
+  let howTimer = null;
+  function openHow(){
+    const c = $("hCanvas").getContext("2d");
+    let k = 0;
+    const draw = () => {
+      const d = c.createImageData(W, H), g = GUIDE[k], col = [0,152,220];
+      for (let i = 0; i < N; i++){ const a = g[i] === 1 ? 1 : g[i] ? .35 : 0;
+        for (let j = 0; j < 3; j++) d.data[i*4+j] = Math.round(255*(1-a) + col[j]*a); d.data[i*4+3] = 255; }
+      c.putImageData(d, 0, 0);
+      $("hPose").textContent = t("pose {p}/8", { p: k + 1 });
+      k = (k + 1) % 8;
+    };
+    draw(); clearInterval(howTimer); howTimer = setInterval(draw, 1000/FPS * 2);
+    $("hYou").textContent = t("Dans l'éditeur, le robot prend la pose de ta case : il suffit de suivre ses bras et ses jambes.");
+    $("howModal").classList.add("open");
+  }
+  function closeHow(){ store.set("mosaic-howto", "1"); clearInterval(howTimer); howTimer = null; $("howModal").classList.remove("open"); }
+  $("hGo").onclick = closeHow;
+  $("howBtn").onclick = openHow;
+  $("howModal").addEventListener("click", e => { if (e.target.id === "howModal") closeHow(); });
   $("fixSave").onclick = async () => {
     if (!fixMode) return;
     const { id, slot, token } = fixMode, b = $("fixSave");

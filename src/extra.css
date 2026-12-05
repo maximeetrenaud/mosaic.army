@@ -240,3 +240,15 @@
 
   /* iPad + stylet : rien autour du dessin ne doit se sélectionner pendant qu on dessine */
   .edCol, .edCol *, .legend{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+
+  /* explication du robot, avant le premier dessin */
+  .card.how{max-width:560px}
+  .howRow{display:flex;gap:18px;align-items:flex-start;margin:12px 0 8px}
+  .howAnim{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:6px}
+  .howAnim canvas{width:120px;aspect-ratio:9/16;image-rendering:pixelated;background:#fff;border:1px solid var(--line)}
+  .howAnim span{font-size:12px;color:var(--muted)}
+  .howTxt p{margin:0 0 10px;font-size:14px;line-height:1.55;color:var(--muted)}
+  .howTxt p b{color:var(--paper);font-weight:500}
+  .howTxt .howYou{color:rgb(255,200,0)}
+  .howLink{background:none;border:0;padding:0;color:inherit;font:inherit;font-size:inherit;text-decoration:underline;cursor:pointer;opacity:.8}
+  @media (max-width:520px){ .howRow{flex-direction:column;align-items:center} .howAnim canvas{width:96px} }
