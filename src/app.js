@@ -795,6 +795,13 @@
   const fixTokens = {};   // lien de correction ouvert depuis l'admin : ?corriger=<pas>.<jeton>
   { const q = new URLSearchParams(location.search).get("corriger"); const m = q && q.match(/^([a-f0-9]{12})\.([a-f0-9]{24})$/); if (m) fixTokens[m[1]] = m[2]; }
   const fixCache = new Map();
+  // lien de correction envoyé par l'éditeur : on ouvre directement l'éditeur sur ce pas
+  setTimeout(async () => {
+    const fid = Object.keys(fixTokens)[0]; if (!fid || !B.fixInfo) return;
+    try { const info = await B.fixInfo(fid, fixTokens[fid]); fixCache.set(fid, info);
+      if (info.ok) startFix({ id: fid }, info); else toast(info.reason || t("Ce lien de correction n'est plus valable."), 8000);
+    } catch(e){}
+  }, 900);
   async function checkFix(f){
     $("fFix").classList.add("hidden");
     if (!f || !f.id || !B.fixInfo) return;
@@ -809,7 +816,10 @@
       stash: { px, batch, editIdx, tailPx, undo: undoS.splice(0), redo: redoS.splice(0) } };
     batch = []; editIdx = null; tailPx = null; px = d;
     document.body.classList.add("fixing");
-    $("fixText").textContent = t("Tu corriges ton pas n°{s}. Modifie-le, puis enregistre : la marche et ton NFT seront mis à jour. Possible jusqu'au {d}.", { s: nf(info.slot), d: new Date(info.until).toLocaleDateString(I18N.lang === "en" ? "en-GB" : "fr-FR") });
+    const until = new Date(info.until).toLocaleDateString(I18N.lang === "en" ? "en-GB" : "fr-FR");
+    $("fixText").textContent = info.hidden
+      ? t("Ton pas n°{s} a été mis de côté car il ne respecte pas les règles du site. Corrige-le d'ici le {d} : il sera vérifié avant de revenir dans la marche.", { s: nf(info.slot), d: until })
+      : t("Tu corriges ton pas n°{s}. Modifie-le, puis enregistre : la marche et ton NFT seront mis à jour. Possible jusqu'au {d}.", { s: nf(info.slot), d: until });
     $("fixBar").classList.remove("hidden");
     closeFiche(); refreshEditor(); renderBatch();
     $("dessiner").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -850,9 +860,12 @@
     const { id, slot, token } = fixMode, b = $("fixSave");
     b.disabled = true;
     try {
-      await B.fixSave(id, enc(px), token);
+      const r = await B.fixSave(id, enc(px), token);
       fixCache.delete(id); imgLRU.clear(); justPaid.delete(slot);
-      endFix(); toast(t("Ton pas n°{s} est corrigé. L'image de ton NFT sera mise à jour d'ici quelques minutes.", { s: nf(slot) }), 8000);
+      endFix();
+      try { if (new URLSearchParams(location.search).has("corriger")) history.replaceState(null, "", location.pathname); } catch(e){}
+      if (r && r.review){ toast(t("Merci ! Ta correction est enregistrée : elle sera vérifiée avant que ton pas revienne dans la marche."), 9000); return; }
+      toast(t("Ton pas n°{s} est corrigé. L'image de ton NFT sera mise à jour d'ici quelques minutes.", { s: nf(slot) }), 8000);
       if (B.refresh) B.refresh();
       setTimeout(() => openFiche(slot), 1200);
     } catch(e){ toast(e.message || t("La correction n'a pas pu être enregistrée.")); }
@@ -1373,7 +1386,7 @@
   const showErr = m => { $("mErr").textContent = m; $("mErr").classList.toggle("hidden", !m); };
   $("payBtn").onclick = async () => {
     const mine = myFrames();
-    if (!mine.length){ toast(t("Ta frame est vide : dessine ton pas d'abord.")); return; }
+    if (!mine.length){ toast(t("Ton dessin est vide : dessine ton pas d'abord.")); return; }
     if (CONF.payment === "off"){ toast(t("Les contributions ne sont pas encore ouvertes. Reviens très vite !")); return; }
     if (!online){ toast(t("La marche ne répond pas pour l'instant, réessaie dans un instant.")); return; }
     let m = me();

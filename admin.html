@@ -164,13 +164,14 @@
       if (f.nft && f.nft.error) info.append(Object.assign(document.createElement("div"),{className:"small",textContent:f.nft.error}));
       const acts = document.createElement("div"); acts.className = "acts";
       if (f.nft && ["failed","retry","cancelled"].includes(f.nft.status) && f.status==="live") acts.append(action("Relancer le NFT", f.id, "retry-nft"));
-      if (f.status==="hidden" || (f.status==="live" && f.reports)) acts.append(action("Garder", f.id, "keep"));
+      if (f.status==="hidden" || (f.status==="live" && f.reports)) acts.append(action(f.status==="hidden" ? "Rétablir dans la marche" : "Garder", f.id, "keep"));
       if (f.status==="live" || f.status==="hidden") acts.append(action("Retirer", f.id, "remove", true));
       else if (!(f.nft && f.nft.status==="burned")) acts.append(action("Remettre", f.id, "restore"));
       // cas graves seulement (prévu dans les CGV) : le NFT est détruit pour de bon
       if (f.nft && f.nft.status==="minted" && f.status!=="live") acts.append(action("Détruire le NFT", f.id, "burn", true, "Irréversible : confirmer ?"));
       // NFT d'avant le 4/12/2026 coincé dans un portefeuille e-mail Crossmint : le recréer dans un vrai portefeuille
-      if (f.status==="live") acts.append(fixBox(f.id));
+      if (f.status==="live") acts.append(action("Masquer", f.id, "hide"));
+      if (f.status==="live" || f.status==="hidden") acts.append(fixBox(f.id));
       row.append(thumb(f.px), info, acts); list.append(row);
     }
   }

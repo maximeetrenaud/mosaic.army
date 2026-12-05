@@ -306,7 +306,7 @@ try {
         $c = fix_check($m[1], $cid, $tok);
         if (is_string($c)) send(200, ['ok' => false, 'reason' => $c]);
         [$f, , $until] = $c;
-        send(200, ['ok' => true, 'until' => $until, 'slot' => (int) $f['slot'], 'px' => $f['px'], 'left' => MA_FIX_MAX - (int) $f['fix_count']]);
+        send(200, ['ok' => true, 'until' => $until, 'slot' => (int) $f['slot'], 'px' => $f['px'], 'left' => MA_FIX_MAX - (int) $f['fix_count'], 'hidden' => $f['status'] === 'hidden']);
     }
     if (preg_match('#^fix/([a-f0-9]{12})$#', $r, $m) && method('POST')) {
         $b = body_json(); $cid = (string) ($b['clientId'] ?? ''); $tok = (string) ($b['token'] ?? '');
@@ -318,7 +318,7 @@ try {
         if (is_string($c)) send(403, ['error' => $c]);
         [$f, $s] = $c;
         fix_apply($f, $s, $rle);
-        send_then(200, ['ok' => true], fn() => run_nft());
+        send_then(200, ['ok' => true, 'review' => $f['status'] === 'hidden'], fn() => run_nft());
     }
 
     /* ---------- GIF animé d'une série (utilisé par le NFT de la série) ---------- */
@@ -435,12 +435,15 @@ try {
         cache_clear();
         send_then(200, ['ok' => true, 'count' => $n], fn() => run_nft(20));
     }
-    if (preg_match('#^admin/frames/([a-f0-9]{12})/(remove|restore|keep|retry-nft|burn|move|allow-fix)$#', $r, $m) && method('POST')) {
+    if (preg_match('#^admin/frames/([a-f0-9]{12})/(remove|restore|keep|retry-nft|burn|move|allow-fix|hide)$#', $r, $m) && method('POST')) {
         admin_check();
         $f = q('SELECT id, slot, status, nft_status, nft_id, submission_id FROM ma_frames WHERE id = ?', [$m[1]])->fetch();
         if (!$f) send(404, ['error' => 'Pas introuvable']);
         $slotTaken = fn() => (int) q("SELECT COUNT(*) FROM ma_frames WHERE slot = ? AND status = 'live' AND id <> ?", [$f['slot'], $f['id']])->fetchColumn() > 0;
         if ($m[2] === 'remove') { q("UPDATE ma_frames SET status = 'removed' WHERE id = ?", [$f['id']]); foreach (glob(data_dir() . "/png/{$f['id']}*.png") ?: [] as $old) @unlink($old); chunk_touch((int) $f['slot']); contig_drop((int) $f['slot']); cache_clear(); }
+        if ($m[2] === 'hide' && $f['status'] === 'live') {   // modération : masqué le temps que l'auteur corrige ; l'éditeur décide ensuite
+            q("UPDATE ma_frames SET status = 'hidden' WHERE id = ?", [$f['id']]); chunk_touch((int) $f['slot']); contig_drop((int) $f['slot']); cache_clear();
+        }
         if ($m[2] === 'restore' || $m[2] === 'keep') {
             if ($f['status'] !== 'live' && $slotTaken()) send(409, ['error' => tr("La case n°{slot} a déjà été redessinée par quelqu'un d'autre.", ['slot' => $f['slot']])]);
             if ($m[2] === 'keep') q('DELETE FROM ma_reports WHERE frame_id = ?', [$f['id']]);
@@ -458,7 +461,7 @@ try {
             q('UPDATE ma_submissions SET fix_until = ? WHERE id = ?', [$until, $f['submission_id']]);
             q('UPDATE ma_frames SET fix_count = 0 WHERE id = ?', [$f['id']]);
             log_line("Admin : correction ouverte pour le pas n°{$f['slot']}");
-            send(200, ['ok' => true, 'url' => public_url() . '/pas/' . $f['slot'] . '?corriger=' . $f['id'] . '.' . fix_token($f['id'], $until), 'until' => $until]);
+            send(200, ['ok' => true, 'url' => public_url() . '/?corriger=' . $f['id'] . '.' . fix_token($f['id'], $until), 'until' => $until]);
         }
         if ($m[2] === 'move') {   // NFT coincé dans un portefeuille e-mail Crossmint : on le détruit et on le recrée dans le portefeuille indiqué
             $w = trim((string) (body_json()['wallet'] ?? ''));

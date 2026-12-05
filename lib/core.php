@@ -209,7 +209,7 @@ const MA_BACKOFF = [60000, 300000, 900000, 3600000, 10800000, 43200000];
 function nft_due(): int {
     if (!nft_on()) return 0;
     remint_into_new_collection();
-    return (int) q("SELECT COUNT(*) FROM ma_frames WHERE (nft_status IN ('pending','retry') OR (nft_edit IN ('pending','retry') AND nft_status = 'minted')) AND nft_next <= ?", [now_ms()])->fetchColumn()
+    return (int) q("SELECT COUNT(*) FROM ma_frames WHERE (nft_status IN ('pending','retry') OR (nft_edit IN ('pending','retry') AND nft_status = 'minted' AND status = 'live')) AND nft_next <= ?", [now_ms()])->fetchColumn()
          + (int) q("SELECT COUNT(*) FROM ma_submissions WHERE series_edit = 1 AND series_nft = 'minted'")->fetchColumn();
 }
 function run_nft(int $max = 12): int {
@@ -284,13 +284,14 @@ function fix_token(string $fid, int $until): string {
 /** Ce pas peut-il être corrigé par ce visiteur ? Renvoie [pas, soumission, date limite] ou un message d'erreur. */
 function fix_check(string $fid, string $clientId, string $token) {
     $f = q("SELECT * FROM ma_frames WHERE id = ?", [$fid])->fetch();
-    if (!$f || $f['status'] !== 'live') return "Ce pas n'existe pas ou n'est plus dans la marche.";
+    if (!$f || !in_array($f['status'], ['live', 'hidden'], true)) return "Ce pas n'existe pas ou n'est plus dans la marche.";
     $s = q("SELECT id, client_id, paid_at, fix_until, series_nft FROM ma_submissions WHERE id = ?", [$f['submission_id']])->fetch();
     if (!$s) return "Ce pas n'existe pas.";
     $until = max((int) $s['paid_at'] + MA_FIX_DAYS * 86400000, (int) $s['fix_until']);
     $mine = ($clientId !== '' && hash_equals((string) $s['client_id'], $clientId))
          || ($token !== '' && (int) $s['fix_until'] > 0 && hash_equals(fix_token($fid, (int) $s['fix_until']), $token));
     if (!$mine) return "Seul l'auteur de ce pas peut le corriger, depuis l'appareil qui a servi à payer.";
+    if ($f['status'] === 'hidden' && $token === '') return "Ce pas est en cours de vérification : utilise le lien de correction reçu par e-mail.";
     if (now_ms() > $until) return "Le délai de correction de ce pas est passé.";
     if ((int) $f['fix_count'] >= MA_FIX_MAX) return "Ce pas a déjà été corrigé trop de fois.";
     return [$f, $s, $until];
@@ -306,7 +307,7 @@ function fix_apply(array $f, array $s, string $rle): void {
 /** Met à jour l'image des NFT déjà créés après une correction (ou un retrait par la modération). Sous le verrou de run_nft. */
 function run_nft_edits(int $max): int {
     $done = 0;
-    foreach (q("SELECT * FROM ma_frames WHERE nft_edit IN ('pending','retry') AND nft_status = 'minted' AND nft_id IS NOT NULL AND nft_next <= ? LIMIT " . (int) $max, [now_ms()])->fetchAll() as $f) {
+    foreach (q("SELECT * FROM ma_frames WHERE nft_edit IN ('pending','retry') AND nft_status = 'minted' AND status = 'live' AND nft_id IS NOT NULL AND nft_next <= ? LIMIT " . (int) $max, [now_ms()])->fetchAll() as $f) {
         try { crossmint_edit((string) $f['nft_id'], frame_meta($f)); q("UPDATE ma_frames SET nft_edit = 'done', nft_error = NULL WHERE id = ?", [$f['id']]); log_line("NFT du pas n°{$f['slot']} mis à jour"); $done++; }
         catch (Throwable $e) { q("UPDATE ma_frames SET nft_edit = 'retry', nft_next = ?, nft_error = ? WHERE id = ?", [now_ms() + 600000, substr($e->getMessage(), 0, 380), $f['id']]); log_line("Échec de mise à jour du NFT du pas n°{$f['slot']} : " . $e->getMessage()); }
     }
