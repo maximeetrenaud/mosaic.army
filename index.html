@@ -2397,15 +2397,18 @@
     draw(seq[0]);
     const types = ["video/mp4;codecs=avc1.42E01E","video/mp4","video/webm;codecs=vp9","video/webm"];
     const type = types.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || "";
-    const stream = cv.captureStream(fps), rec = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 6e6 } : undefined);
+    // une image envoyée à la vidéo à chaque dessin (requestFrame), à intervalles exacts : pas d'image sautée ni doublée, la boucle reste parfaite
+    let stream = cv.captureStream(0), track = stream.getVideoTracks()[0];
+    if (!track || typeof track.requestFrame !== "function"){ stream = cv.captureStream(fps); track = null; }
+    const rec = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 6e6 } : undefined);
     const chunks = []; rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
     const done = new Promise(r => rec.onstop = r);
     rec.start();
-    const total = seq.length * loops;
+    const total = seq.length * loops, t0 = performance.now();
     for (let i = 0; i < total; i++){
-      draw(seq[i % seq.length]);
+      draw(seq[i % seq.length]); if (track) track.requestFrame();
       onProgress((i + 1) / total);
-      await new Promise(r => setTimeout(r, 1000/fps));
+      await new Promise(r => setTimeout(r, Math.max(0, t0 + (i + 1) * 1000 / fps - performance.now())));
     }
     rec.stop(); await done;
     const mime = rec.mimeType || type || "video/webm", ext = mime.includes("mp4") ? "mp4" : "webm";
@@ -2498,10 +2501,12 @@
           S.blob = await new Promise(r => bigFrame(slotImage(s0), cap).toBlob(r, "image/png")); S.name = `mosaic.army-pas-${s0}.png`;
         } else {
           const count = (+S.choice) * FPS, slots = [];
-          for (let k = 0; k < count; k++) slots.push(((s0 - 1 + k) % maxSlot) + 1);
+          // la marche boucle comme sur le site : jusqu'au bout du dernier cycle de 8 (le robot marche dans les cases vides), puis le pas n°1
+          const L = loopLen();
+          for (let k = 0; k < count; k++) slots.push(((s0 - 1 + k) % L) + 1);
           btn.textContent = t("Chargement des pas…");
-          const end = s0 + Math.min(count, maxSlot) - 1;
-          await ensureRange(s0, Math.min(end, maxSlot)); if (end > maxSlot) await ensureRange(1, end - maxSlot);
+          await ensureRange(s0, Math.min(maxSlot, s0 + count - 1));
+          const wrapN = count - (L - s0 + 1); if (wrapN > 0) await ensureRange(1, Math.min(maxSlot, wrapN));
           btn.textContent = t("Création de la vidéo…");
           const last = slots[slots.length - 1];
           const { blob, ext } = await recordVideo(slots.map(slotImage), t("pas {a} à {b}", { a: nf(s0), b: nf(last) }), r => prog.firstChild.style.width = Math.round(100 * r) + "%", 1);
