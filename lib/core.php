@@ -300,6 +300,54 @@ function purchase_mail(array $s, array $fr): array {
     return [$subject, $html, implode("\n\n", $txt) . "\n\n— mosaic.army"];
 }
 
+/* ---------- place de marché ---------- */
+/** Retrouve l'adresse sur la blockchain des NFT créés (pour « Acheter / faire une offre » sur Magic Eden). */
+function fetch_mints(int $max): int {
+    $done = 0; $now = now_ms();
+    foreach (q("SELECT id, nft_id FROM ma_frames WHERE nft_status = 'minted' AND mint IS NULL AND nft_id IS NOT NULL AND status = 'live' AND mint_try <= ? LIMIT " . (int) $max, [$now])->fetchAll() as $f) {
+        try {
+            $r = crossmint_get((string) $f['nft_id']); $m = (string) ($r['onChain']['mintHash'] ?? $r['onChain']['mintAddress'] ?? '');
+            if (preg_match('/^[1-9A-HJ-NP-Za-km-z]{32,44}$/', $m)) { q('UPDATE ma_frames SET mint = ? WHERE id = ?', [$m, $f['id']]); cache_clear(); $done++; }
+            else q('UPDATE ma_frames SET mint_try = ? WHERE id = ?', [$now + 600000, $f['id']]);   // pas encore confirmé sur la blockchain
+        } catch (Throwable $e) { q('UPDATE ma_frames SET mint_try = ? WHERE id = ?', [$now + 1800000, $f['id']]); }
+    }
+    return $done;
+}
+/** « Ça m'intéresse » sur un pas dont le NFT n'est pas encore réclamé : l'auteur est prévenu (une fois par semaine au plus). */
+function interest_add(array $f, string $who): array {
+    try { q('INSERT INTO ma_interest (frame_id, who, t) VALUES (?, ?, ?)', [$f['id'], $who, now_ms()]); $new = true; } catch (PDOException $e) { $new = false; }
+    if ($new) q('UPDATE ma_frames SET interest = interest + 1 WHERE id = ?', [$f['id']]);
+    $f = q('SELECT * FROM ma_frames WHERE id = ?', [$f['id']])->fetch();
+    if ($new && $f['nft_status'] === 'claim' && (int) $f['interest_mail'] < now_ms() - 7 * 86400000) {
+        $s = q('SELECT * FROM ma_submissions WHERE id = ?', [$f['submission_id']])->fetch();
+        if ($s && is_email((string) $s['email']) && $s['claim_until'] !== null && (int) $s['claim_until'] > now_ms()) {
+            q('UPDATE ma_frames SET interest_mail = ? WHERE id = ?', [now_ms(), $f['id']]);
+            [$subject, $html, $text] = interest_mail($s, $f);
+            if (send_mail((string) $s['email'], $subject, $html, $text)) log_line("Auteur du pas n°{$f['slot']} prévenu : quelqu'un aimerait acheter son pas");
+        }
+    }
+    cache_clear();
+    return ['count' => (int) $f['interest']];
+}
+function interest_mail(array $s, array $f): array {
+    $en = ($s['lang'] ?? 'fr') === 'en'; $T = fn(string $a, string $b) => $en ? $b : $a;
+    $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+    $n = (int) $f['slot']; $c = (int) $f['interest']; $url = claim_url($s['id'], $en ? 'en' : 'fr'); $base = public_url();
+    $subject = $T("Quelqu'un aimerait acheter ton pas n°$n", "Someone would like to buy your step #$n");
+    $lines = [
+        $c > 1 ? $T("$c personnes aimeraient acheter ton pas n°$n sur mosaic.army !", "$c people would like to buy your step #$n on mosaic.army!") : $T("Quelqu'un aimerait acheter ton pas n°$n sur mosaic.army !", "Someone would like to buy your step #$n on mosaic.army!"),
+        $T("Pour pouvoir le vendre, récupère d'abord ton NFT dans ton portefeuille Solana : il y sera créé directement, et il sera à toi.", "To be able to sell it, first claim your NFT into your Solana wallet: it will be created directly there, and it will be yours."),
+        $T("Ensuite, mets-le en vente sur Magic Eden au prix que tu veux : connecte ton portefeuille sur magiceden.io, ouvre ton profil, choisis ton pas et clique « List ». Les acheteurs le trouveront depuis mosaic.army.", "Then list it on Magic Eden at the price you want: connect your wallet on magiceden.io, open your profile, pick your step and click “List”. Buyers will find it from mosaic.army."),
+    ];
+    $html = '<!doctype html><html><body style="margin:0;background:#f4efe6"><div style="max-width:560px;margin:0 auto;padding:28px 22px;font:15px/1.55 Arial,sans-serif;color:#14111a">'
+        . '<div style="font:700 22px monospace;letter-spacing:1px;margin-bottom:18px">mosaic.army</div>'
+        . '<img src="' . $h("$base/frames/{$f['id']}.png") . '" width="81" height="144" alt="" style="image-rendering:pixelated;border:1px solid #ddd;background:#fff">'
+        . implode('', array_map(fn($l) => '<p>' . $h($l) . '</p>', $lines))
+        . '<p><a href="' . $h($url) . '" style="display:inline-block;padding:12px 18px;font:600 15px Arial,sans-serif;text-decoration:none;border-radius:4px;background:#ffc825;color:#14111a">' . $h($T('Récupérer mon NFT', 'Claim my NFT')) . '</a></p>'
+        . '<p style="color:#777;font-size:12px;border-top:1px solid #ddd;padding-top:12px">' . $h($T("Tu reçois ce message au plus une fois par semaine, seulement quand quelqu'un s'intéresse à ton pas. Une question ? Réponds simplement à cet e-mail.", "You get this message at most once a week, only when someone is interested in your step. A question? Just reply to this email.")) . '</p></div></body></html>';
+    return [$subject, $html, implode("\n\n", $lines) . "\n\n" . $T('Récupérer mon NFT : ', 'Claim my NFT: ') . $url . "\n\n— mosaic.army"];
+}
+
 /* ---------- timelapse : l'historique de chaque dessin ---------- */
 // étapes séparées par « ; », chacune = plages de pixels changés « début.longueur.couleur » en base 36
 const MA_HIST_MAX = 200000;
@@ -371,7 +419,8 @@ function nft_due(): int {
     backfill_countries();
     return (int) q("SELECT COUNT(*) FROM ma_frames WHERE (nft_status IN ('pending','retry') OR (nft_edit IN ('pending','retry') AND nft_status = 'minted' AND status = 'live')) AND nft_next <= ?", [now_ms()])->fetchColumn()
          + (int) q("SELECT COUNT(*) FROM ma_submissions WHERE series_edit = 1 AND series_nft = 'minted'")->fetchColumn()
-         + (int) q("SELECT COUNT(*) FROM ma_submissions WHERE mail_status = 'pending' AND mail_next <= ?", [now_ms()])->fetchColumn();
+         + (int) q("SELECT COUNT(*) FROM ma_submissions WHERE mail_status = 'pending' AND mail_next <= ?", [now_ms()])->fetchColumn()
+         + (int) q("SELECT COUNT(*) FROM ma_frames WHERE nft_status = 'minted' AND mint IS NULL AND nft_id IS NOT NULL AND status = 'live' AND mint_try <= ?", [now_ms()])->fetchColumn();
 }
 function run_nft(int $max = 12): int {
     remint_into_new_collection();
@@ -403,6 +452,7 @@ function run_nft(int $max = 12): int {
         $done += run_series_nft($max);
         $done += run_nft_edits($max);
         run_mails($max);
+        fetch_mints($max);
     } finally {
         q("UPDATE ma_meta SET v = 0 WHERE k = 'nft_lock'");
     }

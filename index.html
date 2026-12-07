@@ -243,7 +243,7 @@
   .gPackHead{position:sticky;top:64px}
   .gPackAnim{display:block;width:100%;aspect-ratio:9/16;image-rendering:pixelated;background:#fff;border:1px solid var(--line);margin-bottom:8px}
   .gPackT{font-size:13px;color:var(--paper)}
-  .gGridRow{display:grid;grid-template-columns:repeat(8,1fr);gap:10px}
+  .gGridRow{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px}
   .gallery.noplay .gPack{grid-template-columns:1fr;gap:8px}
   .gallery.noplay .gPackHead{position:static}
   .gPos{min-width:150px;font-size:13px;padding:0 6px 0 0}
@@ -257,9 +257,15 @@
   .gCard .gInfo{padding:7px 8px 4px;font-size:11px;line-height:1.45;color:var(--muted);min-height:44px;overflow:hidden;text-overflow:ellipsis;overflow-wrap:anywhere}
   .gCard .gInfo b{color:var(--paper);font-weight:500}
   .gCard .heart{margin:4px 8px 8px;align-self:flex-start}
+  .gCard .gActs{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:4px 8px 8px}
+  .gCard .gActs .heart{margin:0}
+  .mkt{font-size:11px;padding:4px 8px;text-decoration:none;white-space:normal;text-align:left;max-width:100%}
+  a.mkt{color:var(--ink);background:var(--yellow);border:1px solid var(--yellow)}
+  .mkt.wish.on{color:var(--yellow);border-color:var(--yellow)}
+  #fMarket{display:contents}
   .gCard.robot .gInfo{font-style:italic}
   body.gLock{overflow:hidden}
-  @media (max-width:1100px){ .gGridRow{grid-template-columns:repeat(4,1fr)} }
+  @media (max-width:1100px){ .gGridRow{grid-template-columns:repeat(4,minmax(0,1fr))} }
   @media (max-width:760px){
     .gInner{padding:14px 12px 30px}
     .gGridRow{gap:6px}
@@ -269,6 +275,8 @@
     .gNav{position:static;border-bottom:0;padding:0}
     .gCard .gInfo{font-size:10px;padding:5px 5px 2px;min-height:40px}
     .gCard .heart{margin:2px 5px 6px;padding:3px 6px;font-size:11px}
+    .gCard .gActs{margin:2px 5px 6px}
+    .mkt{font-size:10px;padding:3px 6px}
     .gJump{margin-left:0;flex:1 1 100%}
     .gJump input{flex:1}
     .gPos{min-width:0;flex:1 1 100%;text-align:left;padding:4px 0;order:-1}
@@ -437,6 +445,7 @@
   .howTxt .howYou{color:rgb(255,200,0)}
   .howLink{background:none;border:0;padding:0;color:inherit;font:inherit;font-size:inherit;text-decoration:underline;cursor:pointer;opacity:.8}
   @media (max-width:520px){ .howRow{flex-direction:column;align-items:center} .howAnim canvas{width:96px} }
+  #fMarket .ghostbtn{display:block;text-align:center;font-size:13px;padding:8px;box-sizing:border-box}
 
 </style>
 </head>
@@ -814,6 +823,7 @@
       <button class="ghostbtn hidden" id="fTime">⤓ timelapse du dessin (10 s)</button>
       <button class="ghostbtn report" id="fFlag">⚑ signaler</button>
       <button class="ghostbtn hidden" id="fFix" data-i18n="f.fix">✎ corriger mon pas</button>
+      <span id="fMarket"></span>
     </div>
     <div class="vidProg hidden" id="vidProg"><i></i></div>
     <p class="note hidden" id="fNote" style="text-align:center;margin-top:10px"></p>
@@ -980,7 +990,12 @@
     "⤓ timelapse du dessin (10 s)": "⤓ drawing timelapse (10 s)",
     " Tu vas recevoir un e-mail avec un lien pour récupérer tes NFT dans ton portefeuille Solana, quand tu veux pendant 1 an.": " You'll receive an email with a link to claim your NFTs into your Solana wallet, whenever you like for 1 year.",
     " Tu vas recevoir un e-mail avec un lien pour récupérer ton NFT dans ton portefeuille Solana, quand tu veux pendant 1 an.": " You'll receive an email with a link to claim your NFT into your Solana wallet, whenever you like for 1 year.",
-    "✎ corriger mon pas": "✎ fix my step", "masquer mon dessin": "hide my drawing", "afficher mon dessin": "show my drawing", "✎ demander une modification": "✎ ask for a change", "Modification du pas n°{s}": "Change to step #{s}",
+    "✎ corriger mon pas": "✎ fix my step", "masquer mon dessin": "hide my drawing", "Son NFT n'est pas encore réclamé : on prévient son auteur que tu aimerais l'acheter.": "Its NFT hasn't been claimed yet: we'll let its author know you'd like to buy it.",
+    "✓ auteur prévenu": "✓ author notified", "ça m'intéresse": "I'm interested", "☆ j'aimerais l'acheter": "☆ I'd like to buy it",
+    "C'est noté : son auteur a été prévenu. Dès qu'il aura récupéré son NFT et l'aura mis en vente, tu pourras l'acheter ici.": "Noted: its author has been notified. Once they've claimed their NFT and listed it, you'll be able to buy it here.",
+    "C'est noté : on a prévenu son auteur. Dès qu'il aura récupéré son NFT et l'aura mis en vente, tu pourras l'acheter ici.": "Noted: we've let its author know. Once they've claimed their NFT and listed it, you'll be able to buy it here.",
+    "acheter ↗": "buy ↗", "acheter ou faire une offre ↗": "buy or make an offer ↗", "Sur Magic Eden : acheter ce pas s'il est en vente, ou faire une offre à son propriétaire": "On Magic Eden: buy this step if it's listed, or make an offer to its owner",
+    "Son NFT n'a pas encore été réclamé par son auteur.": "Its NFT hasn't been claimed by its author yet.", "afficher mon dessin": "show my drawing", "✎ demander une modification": "✎ ask for a change", "Modification du pas n°{s}": "Change to step #{s}",
     "Bonjour,\n\nJe voudrais modifier mon pas n°{s}.\nCe que je voudrais changer : \n\nMerci !": "Hello,\n\nI would like to change my step #{s}.\nWhat I would like to change: \n\nThank you!", "Timelapse du pas n°{s}": "Timelapse of step #{s}",
     "La création de ce dessin, pixel après pixel, en 10 secondes.": "How this drawing was made, pixel by pixel, in 10 seconds.",
     "Chargement du dessin…": "Loading the drawing…", "pas introuvable": "step not found",
@@ -1310,7 +1325,7 @@
       const j = await api(`/api/chunk/${k}?v=${rev}`, null, true);
       let img = null;
       if (j.frames.length) img = have && have.rev === j.rev && have.img ? have.img : await loadImg(`/chunks/${k}-${j.rev}.png`);
-      return { rev: j.rev, img, frames: j.frames.map(f => ({ slot: f.slot, id: f.id, name: f.name || "", t: f.t, sub: f.sub, v: f.v || 0, c: f.c || "", h: f.h || 0 })) };
+      return { rev: j.rev, img, frames: j.frames.map(f => ({ slot: f.slot, id: f.id, name: f.name || "", t: f.t, sub: f.sub, v: f.v || 0, c: f.c || "", h: f.h || 0, m: f.m || "", cl: f.cl || 0, i: f.i || 0 })) };
     },
     mosaicImage: () => loadImg(`/api/mosaic?v=${rev}`),
     top: async () => (await api("/api/top?limit=12", null, true)).top,
@@ -1336,6 +1351,7 @@
     // timelapse : l'historique d'un dessin, étape par étape
     hist: fid => api("/api/hist/" + fid),
     async vote(id){ return api("/api/vote", { frameId: id }); },
+    interest: id => api("/api/interest", { frameId: id }),
     async report(id){ const r = await api("/api/report", { frameId: id }); if (r.hidden) setTimeout(pollState, 300); return r; },
     async saveFile(blob, filename, title, text){
       const file = new File([blob], filename, { type: blob.type });
@@ -2077,6 +2093,33 @@
     if (!told) toast(batch.length+1 === 3 ? t("Mode libre débloqué ! Le calque montre maintenant tes propres pas.") : t("Pas {n} mis de côté. Le calque montre maintenant ton propre pas.", { n: batch.length }));
   };
 
+  /* ---------- PLACE DE MARCHÉ : acheter sur Magic Eden, ou dire à l'auteur qu'on aimerait acheter ---------- */
+  const wished = new Set(JSON.parse(store.get("mosaic-interest") || "[]"));
+  function marketBtn(f, small){
+    if (!f || !f.id || !CONF.nft) return null;
+    if (f.cl && B.interest){   // NFT pas encore réclamé : on prévient l'auteur
+      const on = wished.has(f.id), n = f.i || 0;
+      const b = el("button",{className:"chip mkt wish" + (on ? " on" : ""), title:t("Son NFT n'est pas encore réclamé : on prévient son auteur que tu aimerais l'acheter.")});
+      b.textContent = on ? t("✓ auteur prévenu") + (n ? ` · ${nf(n)}` : "") : (small ? t("ça m'intéresse") : t("☆ j'aimerais l'acheter")) + (n ? ` · ${nf(n)}` : "");
+      b.onclick = async () => {
+        if (wished.has(f.id)){ toast(t("C'est noté : son auteur a été prévenu. Dès qu'il aura récupéré son NFT et l'aura mis en vente, tu pourras l'acheter ici.")); return; }
+        b.disabled = true;
+        try { const r = await B.interest(f.id); f.i = r.count; wished.add(f.id); store.set("mosaic-interest", JSON.stringify([...wished].slice(-500)));
+          toast(t("C'est noté : on a prévenu son auteur. Dès qu'il aura récupéré son NFT et l'aura mis en vente, tu pourras l'acheter ici."), 6000);
+          if (gOpen) paintGallery(); if ($("ficheModal").classList.contains("open")) renderFiche(); }
+        catch(e){ toast(e.message); }
+        b.disabled = false;
+      };
+      return b;
+    }
+    if (f.m && CONF.market === "magiceden"){
+      const a = el("a",{className:"chip mkt", href:"https://magiceden.io/item-details/" + f.m, target:"_blank", rel:"noopener", textContent: small ? t("acheter ↗") : t("acheter ou faire une offre ↗"), title:t("Sur Magic Eden : acheter ce pas s'il est en vente, ou faire une offre à son propriétaire")});
+      a.onclick = () => track("select_item", { item_id: "pas-" + f.id, item_list_name: "magiceden" });
+      return a;
+    }
+    return null;
+  }
+
   /* ---------- VOTES + SIGNALEMENTS ---------- */
   async function vote(f){
     const was = myVotes.has(f.id);
@@ -2194,10 +2237,11 @@
     if (f === undefined) meta.append(t("Chargement…"));
     else if (f){
       meta.append(t("dessiné par "), el("b",{textContent:f.name||anon()}), fromC(f.c), t(" · {d} · pose {p}/8 · ♥ {v}", { d: fmtDate(f.t), p: poseOf(slot)+1, v: f.v||0 }), el("br"),
-        CONF.nft ? t("Ce pas est un NFT qui appartient à son auteur.") : "");
+        CONF.nft ? (f.cl ? t("Son NFT n'a pas encore été réclamé par son auteur.") : t("Ce pas est un NFT qui appartient à son auteur.")) : "");
     } else meta.append(t("Cette case attend encore son dessin (pose {p}/8) : c'est le robot qui marche à sa place.", { p: poseOf(slot)+1 }));
     $("fFlag").classList.toggle("hidden", !f);
     $("fTime").classList.toggle("hidden", !(f && f.h && B.hist));
+    { const box = $("fMarket"); box.innerHTML = ""; const m = marketBtn(f, false); if (m){ m.classList.remove("chip"); m.classList.add("ghostbtn"); box.append(m); } }
     checkFix(f);
   }
   /* ---------- bêta : l'auteur corrige son pas pendant 7 jours ---------- */
@@ -2592,7 +2636,8 @@
       const h = el("button",{className:"chip heart" + (mine ? " on" : ""), textContent:(mine ? "♥ " : "♡ ") + (f.v || 0), title:t("Coup de cœur pour ce pas")});
       h.setAttribute("aria-pressed", mine ? "true" : "false");
       h.onclick = () => vote(f);
-      card.append(h);
+      const m = marketBtn(f, true);
+      card.append(m ? el("div",{className:"gActs"}, h, m) : h);
     }
     return card;
   }

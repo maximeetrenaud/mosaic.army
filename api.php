@@ -64,16 +64,17 @@ try {
     if ($r === 'config' && method('GET')) {
         $gtm = (string) cfg('gtm_id', '');
         send(200, ['stripePk' => payment_mode() === 'stripe' ? stripe_pk() : '', 'priceCents' => price_cents(), 'priceNextCents' => price_next_cents(), 'currency' => 'eur', 'maxSeries' => max_series(), 'payment' => payment_mode(), 'window' => window_size(),
-            'turnstileSiteKey' => (string) cfg('turnstile.site_key', ''), 'gtmId' => preg_match('/^GTM-[A-Z0-9]+$/', $gtm) ? $gtm : '', 'nft' => nft_on(), 'country' => visitor_country(), 'legal' => legal_info()]);
+            'turnstileSiteKey' => (string) cfg('turnstile.site_key', ''), 'gtmId' => preg_match('/^GTM-[A-Z0-9]+$/', $gtm) ? $gtm : '', 'nft' => nft_on(), 'country' => visitor_country(), 'legal' => legal_info(), 'market' => nft_on() && meta_get('market_on') ? 'magiceden' : '']);
     }
 
     /* ---------- la marche, en flux : une tranche de 64 pas à la fois ---------- */
     if (preg_match('#^chunk/(\d{1,7})$#', $r, $m) && method('GET')) {
         $k = (int) $m[1]; $a = $k * MA_CHUNK + 1; $b = $a + MA_CHUNK - 1;
-        $rows = q("SELECT f.id, f.slot, f.t, f.name, f.submission_id, f.country, (SELECT COUNT(*) FROM ma_votes v WHERE v.frame_id = f.id) AS v
+        $rows = q("SELECT f.id, f.slot, f.t, f.name, f.submission_id, f.country, f.mint, f.nft_status, f.interest, (SELECT COUNT(*) FROM ma_votes v WHERE v.frame_id = f.id) AS v
                    FROM ma_frames f WHERE f.status = 'live' AND f.slot BETWEEN ? AND ? ORDER BY f.slot", [$a, $b])->fetchAll();
         send(200, ['k' => $k, 'rev' => chunk_rev($k), 'frames' => array_map(fn($f) => ['slot' => (int) $f['slot'], 'id' => $f['id'], 't' => (int) $f['t'],
-            'name' => $f['name'], 'sub' => short_hash($f['submission_id']), 'v' => (int) $f['v'], 'c' => $f['country'], 'h' => is_file(hist_file($f['id'])) ? 1 : 0], $rows)], ['Cache-Control: public, max-age=10']);
+            'name' => $f['name'], 'sub' => short_hash($f['submission_id']), 'v' => (int) $f['v'], 'c' => $f['country'], 'h' => is_file(hist_file($f['id'])) ? 1 : 0,
+            'm' => (string) ($f['mint'] ?? ''), 'cl' => $f['nft_status'] === 'claim' ? 1 : 0, 'i' => (int) $f['interest']], $rows)], ['Cache-Control: public, max-age=10']);
     }
     // planche PNG d'une tranche (le numéro de révision dans l'adresse permet de la garder en cache pour toujours)
     if (preg_match('#^sheet/(\d{1,7})-(\d{1,12})$#', $r, $m) && method('GET')) {
@@ -302,6 +303,16 @@ try {
         readfile($file); exit;
     }
 
+    /* ---------- « ça m'intéresse » : prévenir l'auteur d'un NFT pas encore réclamé ---------- */
+    if ($r === 'interest' && method('POST')) {
+        $b = body_json(); $fid = $b['frameId'] ?? null;
+        if (!is_client_id($b['clientId'] ?? null) || !is_string($fid) || !preg_match('/^[a-f0-9]{12}$/', $fid)) send(400, ['error' => 'Requête invalide']);
+        if (limited('interest:' . $ip, 30, 3600000)) send(429, ['error' => 'Trop de demandes, réessaie plus tard.']);
+        $f = q("SELECT * FROM ma_frames WHERE id = ? AND status = 'live'", [$fid])->fetch();
+        if (!$f) send(404, ['error' => 'Pas introuvable']);
+        send(200, interest_add($f, short_hash($b['clientId'] . '|' . $ip)));
+    }
+
     /* ---------- réclamer ses NFT (lien reçu par e-mail) ---------- */
     if (preg_match('#^claim/([a-f0-9]{24})$#', $r, $m)) {
         $b = method('POST') ? body_json() : $_GET; $tok = (string) ($b['token'] ?? '');
@@ -406,7 +417,7 @@ try {
         $stats['webhook'] = $wh; $stats['awaitingNow'] = (int) q("SELECT COUNT(*) FROM ma_submissions WHERE status = 'awaiting_payment'")->fetchColumn();
         $stats['nftStuck'] = $nftStuck; $stats['nftFailed'] = $nftStuck ? (int) q("SELECT COUNT(*) FROM ma_frames WHERE status <> 'removed' AND nft_status = 'failed'")->fetchColumn() : 0; $stats['nftError'] = $nftErr;
         send_then(200, ['frames' => $frames, 'page' => $page, 'more' => $more, 'stats' => $stats,
-            'config' => ['payment' => payment_mode(), 'nft' => nft_on() ? (cfg('crossmint.env', 'staging') . ' · ' . nft_chain() . ' · ' . nft_collection()) : 'désactivé',
+            'config' => ['market' => meta_get('market_on') ? 1 : 0, 'payment' => payment_mode(), 'nft' => nft_on() ? (cfg('crossmint.env', 'staging') . ' · ' . nft_chain() . ' · ' . nft_collection()) : 'désactivé',
                 'publicUrl' => public_url() ?: '(non défini)', 'window' => window_size(), 'reportHide' => report_hide(), 'resetAllowed' => reset_allowed()]], fn() => reconcile_stripe(10));
     }
     // remise à zéro de la marche (phase de test uniquement : refusée dès que Stripe ou Crossmint sont en réel)
@@ -469,6 +480,11 @@ try {
         send(200, ['ok' => true]);
     }
     // relancer d'un coup tous les NFT en attente ou en échec (après une recharge de crédits Crossmint)
+    if ($r === 'admin/market' && method('POST')) {   // boutons « Acheter / faire une offre » vers Magic Eden (une fois la collection validée)
+        admin_check(); $b = body_json();
+        meta_put('market_on', !empty($b['on']) ? 1 : 0); cache_clear();
+        send(200, ['ok' => true, 'on' => meta_get('market_on') ? 1 : 0]);
+    }
     if ($r === 'admin/nft/retry-all' && method('POST')) {
         admin_check();
         $n = q("UPDATE ma_frames SET nft_status = 'pending', nft_attempts = 0, nft_next = 0 WHERE status <> 'removed' AND nft_status IN ('failed','retry')")->rowCount();

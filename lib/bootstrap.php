@@ -126,7 +126,7 @@ function db(): PDO {
 function migrate(PDO $pdo, string $driver): void {
     $schema = null;
     try { $schema = (int) $pdo->query("SELECT v FROM ma_meta WHERE k = 'schema'")->fetchColumn(); } catch (Throwable $e) { /* première installation */ }
-    if ($schema === 11) return;
+    if ($schema === 12) return;
     if ($schema === 3) {   // passage à la lecture en flux
         $pdo->exec('ALTER TABLE ma_frames ADD COLUMN avg INT NOT NULL DEFAULT -1');
         $pdo->exec('CREATE TABLE IF NOT EXISTS ma_chunks (k INT PRIMARY KEY, rev BIGINT NOT NULL)' . ($driver === 'mysql' ? ' ENGINE=InnoDB' : ''));
@@ -172,13 +172,25 @@ function migrate(PDO $pdo, string $driver): void {
         $pdo->exec("ALTER TABLE ma_submissions ADD COLUMN mail_next BIGINT NOT NULL DEFAULT 0");
         $pdo->exec("ALTER TABLE ma_submissions ADD COLUMN lang VARCHAR(2) NOT NULL DEFAULT 'fr'");
         $pdo->exec("UPDATE ma_meta SET v = 11 WHERE k = 'schema'");
+        $schema = 11;
+    }
+    if ($schema === 11) {   // place de marché : adresse de chaque NFT sur la blockchain + « ça m'intéresse »
+        $suffix = $driver === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+        $pdo->exec("ALTER TABLE ma_frames ADD COLUMN mint VARCHAR(64) NULL");
+        $pdo->exec("ALTER TABLE ma_frames ADD COLUMN mint_try BIGINT NOT NULL DEFAULT 0");
+        $pdo->exec("ALTER TABLE ma_frames ADD COLUMN interest INT NOT NULL DEFAULT 0");
+        $pdo->exec("ALTER TABLE ma_frames ADD COLUMN interest_mail BIGINT NOT NULL DEFAULT 0");
+        $pdo->exec("CREATE TABLE IF NOT EXISTS ma_interest (frame_id VARCHAR(12) NOT NULL, who VARCHAR(24) NOT NULL, t BIGINT NOT NULL, PRIMARY KEY (frame_id, who))$suffix");
+        $pdo->exec("UPDATE ma_meta SET v = 12 WHERE k = 'schema'");
         return;
     }
     if ($schema !== null && $schema > 0) throw new RuntimeException("La base contient une ancienne version d'essai de mosaic.army (schéma $schema) : supprime ses tables ma_* puis recharge la page.");
     $suffix = $driver === 'mysql' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
     $pdo->exec("CREATE TABLE IF NOT EXISTS ma_frames (id VARCHAR(12) PRIMARY KEY, seq INT NOT NULL, submission_id VARCHAR(24) NOT NULL, slot INT NOT NULL, t BIGINT NOT NULL,
         name VARCHAR(100) NOT NULL DEFAULT '', px MEDIUMTEXT NOT NULL, status VARCHAR(10) NOT NULL, nft_status VARCHAR(12) NOT NULL, nft_attempts INT NOT NULL DEFAULT 0,
-        nft_next BIGINT NOT NULL DEFAULT 0, nft_error VARCHAR(400) NULL, nft_id VARCHAR(120) NULL, avg INT NOT NULL DEFAULT -1, country VARCHAR(2) NOT NULL DEFAULT '', fix_count INT NOT NULL DEFAULT 0, nft_edit VARCHAR(12) NOT NULL DEFAULT 'none')$suffix");
+        nft_next BIGINT NOT NULL DEFAULT 0, nft_error VARCHAR(400) NULL, nft_id VARCHAR(120) NULL, avg INT NOT NULL DEFAULT -1, country VARCHAR(2) NOT NULL DEFAULT '', fix_count INT NOT NULL DEFAULT 0, nft_edit VARCHAR(12) NOT NULL DEFAULT 'none',
+        mint VARCHAR(64) NULL, mint_try BIGINT NOT NULL DEFAULT 0, interest INT NOT NULL DEFAULT 0, interest_mail BIGINT NOT NULL DEFAULT 0)$suffix");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS ma_interest (frame_id VARCHAR(12) NOT NULL, who VARCHAR(24) NOT NULL, t BIGINT NOT NULL, PRIMARY KEY (frame_id, who))$suffix");
     $pdo->exec("CREATE TABLE IF NOT EXISTS ma_chunks (k INT PRIMARY KEY, rev BIGINT NOT NULL)$suffix");
     $pdo->exec("CREATE TABLE IF NOT EXISTS ma_submissions (id VARCHAR(24) PRIMARY KEY, client_id VARCHAR(40) NOT NULL, frames MEDIUMTEXT NULL, name VARCHAR(100) NOT NULL DEFAULT '',
         email VARCHAR(200) NULL, slot INT NOT NULL, created_at BIGINT NOT NULL, status VARCHAR(20) NOT NULL, amount INT NOT NULL, stripe_session VARCHAR(120) NULL,
@@ -195,13 +207,14 @@ function migrate(PDO $pdo, string $driver): void {
               'CREATE INDEX ma_frames_sub ON ma_frames (submission_id)', 'CREATE INDEX ma_frames_status_country ON ma_frames (status, country)', 'CREATE INDEX ma_votes_voter ON ma_votes (voter)'] as $sql) {
         try { $pdo->exec($sql); } catch (Throwable $e) { /* index déjà présent */ }
     }
-    foreach (['epoch' => 1, 'seq' => 0, 'nft_lock' => 0, 'slot_lock' => 0, 'rev' => 1, 'contig' => 0, 'schema' => 11] as $k => $v) {
+    foreach (['epoch' => 1, 'seq' => 0, 'nft_lock' => 0, 'slot_lock' => 0, 'rev' => 1, 'contig' => 0, 'schema' => 12, 'market_on' => 0] as $k => $v) {
         $st = $pdo->prepare('SELECT COUNT(*) FROM ma_meta WHERE k = ?'); $st->execute([$k]);
         if (!(int) $st->fetchColumn()) $pdo->prepare('INSERT INTO ma_meta (k, v) VALUES (?, ?)')->execute([$k, $v]);
     }
 }
 function q(string $sql, array $args = []): PDOStatement { $st = db()->prepare($sql); $st->execute($args); return $st; }
 function meta_get(string $k): int { return (int) q('SELECT v FROM ma_meta WHERE k = ?', [$k])->fetchColumn(); }
+function meta_put(string $k, int $v): void { if (!q('UPDATE ma_meta SET v = ? WHERE k = ?', [$v, $k])->rowCount() && !q('SELECT COUNT(*) FROM ma_meta WHERE k = ?', [$k])->fetchColumn()) q('INSERT INTO ma_meta (k, v) VALUES (?, ?)', [$k, $v]); }
 function bump_epoch(): void { q("UPDATE ma_meta SET v = v + 1 WHERE k = 'epoch'"); cache_clear(); }
 function next_seq(): int { q("UPDATE ma_meta SET v = v + 1 WHERE k = 'seq'"); return meta_get('seq'); }
 function window_size(): int { return min(32, max(1, (int) cfg('window', 8))); }

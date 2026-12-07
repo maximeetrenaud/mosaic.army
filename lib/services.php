@@ -65,6 +65,14 @@ function crossmint_edit(string $nftId, array $metadata): array {
     if ($code < 200 || $code >= 300) throw new RuntimeException('Crossmint ' . $code . ' : ' . substr((string) ($body['message'] ?? $body['error'] ?? json_encode($body)), 0, 200));
     return is_array($body) ? $body : [];
 }
+/** Infos d'un NFT créé : l'adresse sur la blockchain (onChain.mintHash) sert aux liens vers les places de marché. */
+function crossmint_get(string $nftId): array {
+    $base = cfg('crossmint.base_url') ?: (cfg('crossmint.env') === 'production' ? 'https://www.crossmint.com' : 'https://staging.crossmint.com');
+    $url = rtrim($base, '/') . '/api/2022-06-09/collections/' . rawurlencode(nft_collection()) . '/nfts/' . rawurlencode($nftId);
+    [$code, $body] = http_call('GET', $url, null, ['x-api-key: ' . cfg('crossmint.api_key')]);
+    if ($code < 200 || $code >= 300) throw new RuntimeException('Crossmint ' . $code);
+    return is_array($body) ? $body : [];
+}
 /** Royalties sur les reventes (Solana : réglées sur chaque NFT, dans ses métadonnées ; les marketplaces peuvent ne pas les payer). */
 function with_royalty(array $metadata, string $chain): array {
     $bps = (int) cfg('royalty_bps', 1000); $rw = (string) cfg('royalty_wallet', '3Kn7fjXq8eh7fHcsq2PQ5sD7mA7cKsijYTKb4vgVo6My');

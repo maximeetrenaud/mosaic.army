@@ -64,7 +64,7 @@
   .gPackHead{position:sticky;top:64px}
   .gPackAnim{display:block;width:100%;aspect-ratio:9/16;image-rendering:pixelated;background:#fff;border:1px solid var(--line);margin-bottom:8px}
   .gPackT{font-size:13px;color:var(--paper)}
-  .gGridRow{display:grid;grid-template-columns:repeat(8,1fr);gap:10px}
+  .gGridRow{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px}
   .gallery.noplay .gPack{grid-template-columns:1fr;gap:8px}
   .gallery.noplay .gPackHead{position:static}
   .gPos{min-width:150px;font-size:13px;padding:0 6px 0 0}
@@ -78,9 +78,15 @@
   .gCard .gInfo{padding:7px 8px 4px;font-size:11px;line-height:1.45;color:var(--muted);min-height:44px;overflow:hidden;text-overflow:ellipsis;overflow-wrap:anywhere}
   .gCard .gInfo b{color:var(--paper);font-weight:500}
   .gCard .heart{margin:4px 8px 8px;align-self:flex-start}
+  .gCard .gActs{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:4px 8px 8px}
+  .gCard .gActs .heart{margin:0}
+  .mkt{font-size:11px;padding:4px 8px;text-decoration:none;white-space:normal;text-align:left;max-width:100%}
+  a.mkt{color:var(--ink);background:var(--yellow);border:1px solid var(--yellow)}
+  .mkt.wish.on{color:var(--yellow);border-color:var(--yellow)}
+  #fMarket{display:contents}
   .gCard.robot .gInfo{font-style:italic}
   body.gLock{overflow:hidden}
-  @media (max-width:1100px){ .gGridRow{grid-template-columns:repeat(4,1fr)} }
+  @media (max-width:1100px){ .gGridRow{grid-template-columns:repeat(4,minmax(0,1fr))} }
   @media (max-width:760px){
     .gInner{padding:14px 12px 30px}
     .gGridRow{gap:6px}
@@ -90,6 +96,8 @@
     .gNav{position:static;border-bottom:0;padding:0}
     .gCard .gInfo{font-size:10px;padding:5px 5px 2px;min-height:40px}
     .gCard .heart{margin:2px 5px 6px;padding:3px 6px;font-size:11px}
+    .gCard .gActs{margin:2px 5px 6px}
+    .mkt{font-size:10px;padding:3px 6px}
     .gJump{margin-left:0;flex:1 1 100%}
     .gJump input{flex:1}
     .gPos{min-width:0;flex:1 1 100%;text-align:left;padding:4px 0;order:-1}
@@ -258,3 +266,4 @@
   .howTxt .howYou{color:rgb(255,200,0)}
   .howLink{background:none;border:0;padding:0;color:inherit;font:inherit;font-size:inherit;text-decoration:underline;cursor:pointer;opacity:.8}
   @media (max-width:520px){ .howRow{flex-direction:column;align-items:center} .howAnim canvas{width:96px} }
+  #fMarket .ghostbtn{display:block;text-align:center;font-size:13px;padding:8px;box-sizing:border-box}

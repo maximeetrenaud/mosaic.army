@@ -719,6 +719,33 @@
     if (!told) toast(batch.length+1 === 3 ? t("Mode libre débloqué ! Le calque montre maintenant tes propres pas.") : t("Pas {n} mis de côté. Le calque montre maintenant ton propre pas.", { n: batch.length }));
   };
 
+  /* ---------- PLACE DE MARCHÉ : acheter sur Magic Eden, ou dire à l'auteur qu'on aimerait acheter ---------- */
+  const wished = new Set(JSON.parse(store.get("mosaic-interest") || "[]"));
+  function marketBtn(f, small){
+    if (!f || !f.id || !CONF.nft) return null;
+    if (f.cl && B.interest){   // NFT pas encore réclamé : on prévient l'auteur
+      const on = wished.has(f.id), n = f.i || 0;
+      const b = el("button",{className:"chip mkt wish" + (on ? " on" : ""), title:t("Son NFT n'est pas encore réclamé : on prévient son auteur que tu aimerais l'acheter.")});
+      b.textContent = on ? t("✓ auteur prévenu") + (n ? ` · ${nf(n)}` : "") : (small ? t("ça m'intéresse") : t("☆ j'aimerais l'acheter")) + (n ? ` · ${nf(n)}` : "");
+      b.onclick = async () => {
+        if (wished.has(f.id)){ toast(t("C'est noté : son auteur a été prévenu. Dès qu'il aura récupéré son NFT et l'aura mis en vente, tu pourras l'acheter ici.")); return; }
+        b.disabled = true;
+        try { const r = await B.interest(f.id); f.i = r.count; wished.add(f.id); store.set("mosaic-interest", JSON.stringify([...wished].slice(-500)));
+          toast(t("C'est noté : on a prévenu son auteur. Dès qu'il aura récupéré son NFT et l'aura mis en vente, tu pourras l'acheter ici."), 6000);
+          if (gOpen) paintGallery(); if ($("ficheModal").classList.contains("open")) renderFiche(); }
+        catch(e){ toast(e.message); }
+        b.disabled = false;
+      };
+      return b;
+    }
+    if (f.m && CONF.market === "magiceden"){
+      const a = el("a",{className:"chip mkt", href:"https://magiceden.io/item-details/" + f.m, target:"_blank", rel:"noopener", textContent: small ? t("acheter ↗") : t("acheter ou faire une offre ↗"), title:t("Sur Magic Eden : acheter ce pas s'il est en vente, ou faire une offre à son propriétaire")});
+      a.onclick = () => track("select_item", { item_id: "pas-" + f.id, item_list_name: "magiceden" });
+      return a;
+    }
+    return null;
+  }
+
   /* ---------- VOTES + SIGNALEMENTS ---------- */
   async function vote(f){
     const was = myVotes.has(f.id);
@@ -836,10 +863,11 @@
     if (f === undefined) meta.append(t("Chargement…"));
     else if (f){
       meta.append(t("dessiné par "), el("b",{textContent:f.name||anon()}), fromC(f.c), t(" · {d} · pose {p}/8 · ♥ {v}", { d: fmtDate(f.t), p: poseOf(slot)+1, v: f.v||0 }), el("br"),
-        CONF.nft ? t("Ce pas est un NFT qui appartient à son auteur.") : "");
+        CONF.nft ? (f.cl ? t("Son NFT n'a pas encore été réclamé par son auteur.") : t("Ce pas est un NFT qui appartient à son auteur.")) : "");
     } else meta.append(t("Cette case attend encore son dessin (pose {p}/8) : c'est le robot qui marche à sa place.", { p: poseOf(slot)+1 }));
     $("fFlag").classList.toggle("hidden", !f);
     $("fTime").classList.toggle("hidden", !(f && f.h && B.hist));
+    { const box = $("fMarket"); box.innerHTML = ""; const m = marketBtn(f, false); if (m){ m.classList.remove("chip"); m.classList.add("ghostbtn"); box.append(m); } }
     checkFix(f);
   }
   /* ---------- bêta : l'auteur corrige son pas pendant 7 jours ---------- */
@@ -1234,7 +1262,8 @@
       const h = el("button",{className:"chip heart" + (mine ? " on" : ""), textContent:(mine ? "♥ " : "♡ ") + (f.v || 0), title:t("Coup de cœur pour ce pas")});
       h.setAttribute("aria-pressed", mine ? "true" : "false");
       h.onclick = () => vote(f);
-      card.append(h);
+      const m = marketBtn(f, true);
+      card.append(m ? el("div",{className:"gActs"}, h, m) : h);
     }
     return card;
   }

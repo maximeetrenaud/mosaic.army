@@ -73,6 +73,7 @@
     <div class="cfg" id="cfg"></div>
     <div style="margin:0 0 16px"><button class="btn" id="emailsBtn">⤓ Télécharger les e-mails des auteurs (tableur)</button>
       <button class="btn" id="custodyBtn">⤓ NFT gardés à envoyer (tableur)</button>
+      <button class="btn" id="marketBtn" title="À activer quand Magic Eden a validé la collection">Boutons Magic Eden : …</button>
       <span class="small" style="margin-left:8px">La colonne « accepte les nouvelles » indique à qui tu peux écrire pour une newsletter.</span></div>
     <div class="reset" id="resetBox" hidden>
       <b>Phase de test</b> — efface tous les pas, votes, signalements et paiements de test pour repartir d'une marche vierge.
@@ -128,6 +129,7 @@
     [["pas en ligne", s.live], ["artistes", s.artists], ["recettes", (s.revenueCents/100).toLocaleString("fr-FR",{style:"currency",currency:"EUR"})], ["paiements reçus", s.paid], ["paiements en cours", s.awaiting],
      ["dessinent en ce moment", s.drawing], ["dans la file", s.queue], ["pas signalés", s.reported]]
       .forEach(([k,v]) => { const d=document.createElement("div"); d.className="stat"; d.append(Object.assign(document.createElement("b"),{textContent:v}), k); $("stats").append(d); });
+    $("marketBtn").textContent = data.config.market ? "Boutons Magic Eden : activés (désactiver)" : "Boutons Magic Eden : désactivés (activer)"; $("marketBtn").dataset.on = data.config.market ? "1" : "";
     $("cfg").textContent = `Paiement : ${data.config.payment} · NFT : ${data.config.nft} · adresse publique : ${data.config.publicUrl} · ${data.config.window} personnes à la fois · masqué après ${data.config.reportHide} signalements`;
     $("resetBox").hidden = !data.config.resetAllowed;
     const wh = data.stats.webhook;
@@ -269,6 +271,11 @@
       const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob());
       a.download = "mosaic-army-nft-gardes-" + new Date().toISOString().slice(0, 10) + ".csv"; document.body.append(a); a.click(); a.remove();
     } catch (e) { $("err").textContent = e.message; }
+    b.disabled = false;
+  };
+  $("marketBtn").onclick = async () => {
+    const b = $("marketBtn"); b.disabled = true;
+    try { await call("/api/admin/market", "POST", { on: !b.dataset.on }); await load(); } catch(e){ $("err").textContent = e.message; }
     b.disabled = false;
   };
   $("nftRetryAll").onclick = async () => {

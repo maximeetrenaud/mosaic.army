@@ -40,7 +40,7 @@
       const j = await api(`/api/chunk/${k}?v=${rev}`, null, true);
       let img = null;
       if (j.frames.length) img = have && have.rev === j.rev && have.img ? have.img : await loadImg(`/chunks/${k}-${j.rev}.png`);
-      return { rev: j.rev, img, frames: j.frames.map(f => ({ slot: f.slot, id: f.id, name: f.name || "", t: f.t, sub: f.sub, v: f.v || 0, c: f.c || "", h: f.h || 0 })) };
+      return { rev: j.rev, img, frames: j.frames.map(f => ({ slot: f.slot, id: f.id, name: f.name || "", t: f.t, sub: f.sub, v: f.v || 0, c: f.c || "", h: f.h || 0, m: f.m || "", cl: f.cl || 0, i: f.i || 0 })) };
     },
     mosaicImage: () => loadImg(`/api/mosaic?v=${rev}`),
     top: async () => (await api("/api/top?limit=12", null, true)).top,
@@ -66,6 +66,7 @@
     // timelapse : l'historique d'un dessin, étape par étape
     hist: fid => api("/api/hist/" + fid),
     async vote(id){ return api("/api/vote", { frameId: id }); },
+    interest: id => api("/api/interest", { frameId: id }),
     async report(id){ const r = await api("/api/report", { frameId: id }); if (r.hidden) setTimeout(pollState, 300); return r; },
     async saveFile(blob, filename, title, text){
       const file = new File([blob], filename, { type: blob.type });
