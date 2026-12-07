@@ -172,7 +172,7 @@
       // NFT d'avant le 4/12/2026 coincé dans un portefeuille e-mail Crossmint : le recréer dans un vrai portefeuille
       if (f.status==="live") acts.append(action("Masquer", f.id, "hide"));
       if (f.nft && f.nft.status==="claim") acts.append(linkBtn("Copier le lien de réclamation", f.id, "claim-link"));
-      if (f.mail) acts.append(action(f.mail==="sent" ? "Renvoyer l'e-mail d'achat" : f.mail==="pending" ? "E-mail d'achat en attente" : "Envoyer l'e-mail d'achat", f.id, "resend-mail"));
+      if (f.mail) acts.append(mailBtn(f.mail==="sent" ? "Renvoyer l'e-mail d'achat" : "Envoyer l'e-mail d'achat", f.id));
       if (f.status==="live" || f.status==="hidden") acts.append(fixBox(f.id));
       row.append(thumb(f.px), info, acts); list.append(row);
     }
@@ -209,6 +209,17 @@
       catch(e){ msg.textContent = e.message; b.disabled = false; armed = false; b.classList.remove("armed"); b.textContent = "Recréer le NFT dans ce portefeuille"; }
     };
     box.append(inp, b, msg); return box;
+  }
+  // e-mail d'achat : envoyé tout de suite, le bouton affiche le résultat
+  function mailBtn(label, id){
+    const b = Object.assign(document.createElement("button"),{className:"btn",textContent:label});
+    b.onclick = async () => {
+      b.disabled = true; b.textContent = "Envoi…"; $("err").textContent = "";
+      try { const r = await call(`/api/admin/frames/${id}/resend-mail`, "POST"); b.textContent = "✓ envoyé à " + r.to; }
+      catch(e){ b.textContent = label; $("err").textContent = e.message; $("err").scrollIntoView({ block: "center", behavior: "smooth" }); }
+      b.disabled = false;
+    };
+    return b;
   }
   // lien à copier (réclamation des NFT)
   function linkBtn(label, id, verb){

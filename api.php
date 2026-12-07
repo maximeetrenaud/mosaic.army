@@ -483,9 +483,17 @@ try {
             $lang = (string) q('SELECT lang FROM ma_submissions WHERE id = ?', [$f['submission_id']])->fetchColumn();
             send(200, ['ok' => true, 'url' => claim_url($f['submission_id'], $lang === 'en' ? 'en' : 'fr')]);
         }
-        if ($m[2] === 'resend-mail') {
-            q("UPDATE ma_submissions SET mail_status = 'pending', mail_attempts = 0, mail_next = 0 WHERE id = ? AND email IS NOT NULL", [$f['submission_id']]);
-            send_then(200, ['ok' => true], fn() => run_nft());
+        if ($m[2] === 'resend-mail') {   // envoi immédiat, avec le résultat affiché dans l'admin
+            $s = q('SELECT * FROM ma_submissions WHERE id = ?', [$f['submission_id']])->fetch();
+            if (!$s || !is_email((string) $s['email'])) send(400, ['error' => "Pas d'e-mail enregistré pour l'achat du pas n°{$f['slot']} (sur les premiers achats, l'e-mail était effacé une fois le NFT envoyé : il n'est plus que dans Stripe)."]);
+            $fr = q("SELECT id, slot FROM ma_frames WHERE submission_id = ? AND status = 'live' ORDER BY slot", [$s['id']])->fetchAll();
+            if (!$fr) send(400, ['error' => "Aucun pas de cet achat n'est dans la marche."]);
+            [$subject, $html, $text] = purchase_mail($s, $fr);
+            if (!send_mail((string) $s['email'], $subject, $html, $text)) { log_line("Échec de l'envoi manuel de l'e-mail ({$s['id']})"); send(502, ['error' => "Le serveur d'e-mail d'OVH a refusé l'envoi. Réessaie dans quelques minutes ; si ça continue, envoie-moi l'heure de l'essai."]); }
+            q("UPDATE ma_submissions SET mail_status = 'sent' WHERE id = ?", [$s['id']]);
+            log_line("E-mail d'achat envoyé à la main ({$s['id']})");
+            $e = (string) $s['email']; $at = strpos($e, '@');
+            send(200, ['ok' => true, 'to' => substr($e, 0, min(2, $at)) . '…' . substr($e, $at)]);
         }
         $slotTaken = fn() => (int) q("SELECT COUNT(*) FROM ma_frames WHERE slot = ? AND status = 'live' AND id <> ?", [$f['slot'], $f['id']])->fetchColumn() > 0;
         if ($m[2] === 'remove') { q("UPDATE ma_frames SET status = 'removed' WHERE id = ?", [$f['id']]); foreach (glob(data_dir() . "/png/{$f['id']}*.png") ?: [] as $old) @unlink($old); chunk_touch((int) $f['slot']); contig_drop((int) $f['slot']); cache_clear(); }
