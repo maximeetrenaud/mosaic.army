@@ -319,6 +319,47 @@
   // la signature se demande au moment du paiement ; on la garde pour la prochaine fois
   let sigName = store.get("mosaic-sig") || "";
   try { const b = JSON.parse(store.get("mosaic-batch")||"[]"); if (Array.isArray(b)) batch = b.map(dec).filter(Boolean).slice(0,23); } catch(e){}
+  /* ---------- timelapse : chaque dessin garde son historique, étape par étape ---------- */
+  // une étape = les pixels qui ont changé, en plages « début.longueur.couleur » (base 36) ; étapes séparées par « ; »
+  const HIST_MAX = 120000;
+  function hDiff(a, b){ const o = [];
+    for (let i = 0; i < N; ){ if (a[i] === b[i]){ i++; continue; } const c = b[i]; let j = i + 1; while (j < N && a[j] !== b[j] && b[j] === c) j++;
+      o.push(i.toString(36) + "." + (j - i).toString(36) + "." + c.toString(36)); i = j; }
+    return o.join(","); }
+  function hApply(p, step){ for (const r of step.split(",")){ if (!r) continue; const [i, n, c] = r.split(".").map(x => parseInt(x, 36));
+      if (n > 0 && i >= 0 && i + n <= N && c >= 0 && c < PAL.length) p.fill(c, i, i + n); } return p; }
+  function hStates(h, base){ const out = [], p = base ? base.slice() : new Uint8Array(N);
+    for (const st of (h ? h.split(";") : [])) if (st){ hApply(p, st); out.push(p.slice()); } return out; }
+  function hEnd(h, base){ const p = base ? base.slice() : new Uint8Array(N); for (const st of (h ? h.split(";") : [])) if (st) hApply(p, st); return p; }
+  // trop long : on garde une étape sur deux (la dernière toujours), jusqu'à tenir dans la limite
+  function hCompact(h, base, max){
+    let st = hStates(h, base);
+    for (;;){
+      let prev = base ? base.slice() : new Uint8Array(N);
+      const out = st.map(p => { const d = hDiff(prev, p); prev = p; return d; }).filter(Boolean).join(";");
+      if (out.length <= max || st.length <= 1) return out.length <= max ? out : "";
+      st = st.filter((_, i) => i % 2 === 1 || i === st.length - 1);
+    }
+  }
+  let hist = { tail: "", batch: [] };
+  try { const h = JSON.parse(store.get("mosaic-hist") || "null"); if (h && typeof h.tail === "string" && Array.isArray(h.batch)) hist = { tail: h.tail, batch: h.batch.map(x => typeof x === "string" ? x : "") }; } catch(e){}
+  while (hist.batch.length < batch.length) hist.batch.push(""); hist.batch.length = batch.length;
+  const hGet = () => fixMode ? fixMode.hist : editIdx === null ? hist.tail : (hist.batch[editIdx] || "");
+  const hSet = v => { if (fixMode) fixMode.hist = v; else if (editIdx === null) hist.tail = v; else hist.batch[editIdx] = v; };
+  const hBase = () => fixMode ? fixMode.base : null;
+  const hSave = () => { if (!fixMode) store.set("mosaic-hist", JSON.stringify(hist)); };
+  let hLast = null, hTimer = null;   // dernier état noté du dessin en cours
+  function hFlush(){
+    clearTimeout(hTimer); hTimer = null;
+    let h = hGet(); if (!hLast) hLast = hEnd(h, hBase());
+    const d = hDiff(hLast, px); if (!d) return;
+    h = h ? h + ";" + d : d; hLast = px.slice();
+    if (h.length > HIST_MAX) h = hCompact(h, hBase(), Math.floor(HIST_MAX * 0.6));
+    hSet(h); hSave();
+  }
+  const hTick = () => { if (!hTimer) hTimer = setTimeout(hFlush, 160); };
+  const hReset = () => { clearTimeout(hTimer); hTimer = null; hLast = null; };
+
   let saveT; const saveDraft = () => { if (fixMode) return; clearTimeout(saveT); saveT = setTimeout(()=>{
     if (editIdx !== null){ batch[editIdx] = px.slice(); saveBatch(); store.set("mosaic-draft", enc(tailPx)); } else store.set("mosaic-draft", enc(px));
     renderBatch(); }, 300); };
@@ -366,6 +407,7 @@
       for (let y=8;y<H;y+=8){ ectx.moveTo(0,y*s+.5); ectx.lineTo(ed.width,y*s+.5); }
       ectx.strokeStyle="rgba(20,17,26,.15)"; ectx.stroke();
     }
+    hTick();
   }
   function refreshEditor(){
     const s = editSlot(), approx = !currentSlot();
@@ -568,13 +610,14 @@
   // passer d'un pas de la série à un autre (null = le pas en cours, à la fin)
   function editFrame(i){
     if (i === editIdx) return;
+    hFlush(); hReset();
     if (editIdx === null) tailPx = px.slice(); else batch[editIdx] = px.slice();
     if (i === null){ px = tailPx || new Uint8Array(N); tailPx = null; } else px = batch[i].slice();
     editIdx = i; undoS.length = 0; redoS.length = 0;
     saveBatch(); store.set("mosaic-draft", enc(tailOf()));
     renderBatch(); refreshEditor(); touchActivity();
   }
-  function resetSeries(){ snapshot(); editIdx = null; tailPx = null; px.fill(0); batch = []; saveBatch(); store.set("mosaic-draft", enc(px)); }
+  function resetSeries(){ snapshot(); editIdx = null; tailPx = null; px.fill(0); batch = []; saveBatch(); store.set("mosaic-draft", enc(px)); hReset(); hist = { tail: "", batch: [] }; hSave(); }
   async function contextSeq(firstSlot, count, extra){ // images : `count` cases avant firstSlot, puis `extra`
     await ensureRange(firstSlot - count, firstSlot - 1);
     const seq = [];
@@ -619,7 +662,7 @@
     const box = $("batch"); box.innerHTML = "";
     seriesFrames().forEach((b,i) => {
       const x = el("button",{textContent:"×",title:t("Retirer le pas {n}", { n: i+1 })}); x.setAttribute("aria-label",t("Retirer le pas {n}", { n: i+1 }));
-      x.onclick = e => { e.stopPropagation(); if (editIdx !== null) editFrame(null); batch.splice(i,1); saveBatch(); renderBatch(); refreshEditor(); };
+      x.onclick = e => { e.stopPropagation(); if (editIdx !== null) editFrame(null); batch.splice(i,1); hist.batch.splice(i,1); hSave(); saveBatch(); renderBatch(); refreshEditor(); };
       const th = el("div",{className:"thumb" + (i === editIdx ? " on" : ""), title:t("Modifier le pas {n}", { n: i+1 })}, canvasOf(pxImage(b)), el("span",{textContent:i+1}), x);
       th.onclick = () => editFrame(i);
       box.appendChild(th);
@@ -664,6 +707,7 @@
       else if (r && r.extendFailed) toast(t("Pas de place à la suite pour l'instant : continue ta série, une place lui sera trouvée au moment de payer."), 6500);
       if (r && r.status === "queued"){ toast(t("Tu es dans la file d'attente : tu pourras continuer ta série dès qu'une place se libère."), 5000); }
     }
+    hFlush(); hReset(); hist.batch.push(hist.tail); hist.tail = ""; hSave();
     batch.push(px.slice()); saveBatch(); snapshot(); px.fill(0); saveDraft();
     renderBatch(); refreshEditor();
     if (!told) toast(batch.length+1 === 3 ? t("Mode libre débloqué ! Le calque montre maintenant tes propres pas.") : t("Pas {n} mis de côté. Le calque montre maintenant ton propre pas.", { n: batch.length }));
@@ -789,6 +833,7 @@
         CONF.nft ? t("Ce pas est un NFT qui appartient à son auteur.") : "");
     } else meta.append(t("Cette case attend encore son dessin (pose {p}/8) : c'est le robot qui marche à sa place.", { p: poseOf(slot)+1 }));
     $("fFlag").classList.toggle("hidden", !f);
+    $("fTime").classList.toggle("hidden", !(f && f.h && B.hist));
     checkFix(f);
   }
   /* ---------- bêta : l'auteur corrige son pas pendant 7 jours ---------- */
@@ -812,7 +857,8 @@
   }
   function startFix(f, info){
     const d = dec(info.px); if (!d) return;
-    fixMode = { id: f.id, slot: info.slot, token: fixTokens[f.id] || "",
+    if (!fixMode){ hFlush(); } hReset();
+    fixMode = { id: f.id, slot: info.slot, token: fixTokens[f.id] || "", hist: "", base: d.slice(),
       stash: { px, batch, editIdx, tailPx, undo: undoS.splice(0), redo: redoS.splice(0) } };
     batch = []; editIdx = null; tailPx = null; px = d;
     document.body.classList.add("fixing");
@@ -826,7 +872,7 @@
   }
   function endFix(){
     if (!fixMode) return;
-    const st = fixMode.stash; fixMode = null;
+    const st = fixMode.stash; hReset(); fixMode = null;
     px = st.px; batch = st.batch; editIdx = st.editIdx; tailPx = st.tailPx;
     undoS.splice(0, undoS.length, ...st.undo); redoS.splice(0, redoS.length, ...st.redo);
     document.body.classList.remove("fixing"); $("fixBar").classList.add("hidden");
@@ -860,7 +906,8 @@
     const { id, slot, token } = fixMode, b = $("fixSave");
     b.disabled = true;
     try {
-      const r = await B.fixSave(id, enc(px), token);
+      hFlush();
+      const r = await B.fixSave(id, enc(px), token, fixMode.hist);
       fixCache.delete(id); imgLRU.clear(); justPaid.delete(slot);
       endFix();
       try { if (new URLSearchParams(location.search).has("corriger")) history.replaceState(null, "", location.pathname); } catch(e){}
@@ -877,7 +924,7 @@
     renderFiche();
     $("fVideo").disabled = false;
     $("fNote").classList.add("hidden"); $("vidProg").classList.add("hidden");
-    $("fLoop").textContent = t("▶ voir le mouvement"); $("fFlag").textContent = t("⚑ signaler"); $("fVideo").textContent = t("⤴ partager (image ou vidéo)");
+    $("fLoop").textContent = t("▶ voir le mouvement"); $("fFlag").textContent = t("⚑ signaler"); $("fVideo").textContent = t("⤴ partager (image ou vidéo)"); $("fTime").textContent = t("⤓ timelapse du dessin (10 s)");
     $("ficheModal").classList.add("open");
     try { if (location.hash !== "#pas-"+slot) history.replaceState(null, "", B.routeFor ? B.routeFor(slot) : "#pas-"+slot); } catch(e){}
   }
@@ -923,7 +970,8 @@
 
   /* ---------- VIDÉO VERTICALE 1080 × 1920 (stories Instagram) ---------- */
   // enregistre une suite d'images en vidéo verticale 1080 × 1920, avec un bandeau « mosaic.army » + une ligne de légende
-  async function recordVideo(seq, caption, onProgress, loopsWanted){
+  async function recordVideo(seq, caption, onProgress, loopsWanted, fpsWanted){
+    const fps = fpsWanted || FPS;
     const loops = loopsWanted || Math.max(2, Math.ceil(40 / seq.length));
     const W2 = 1080, H2 = 1920, cv = el("canvas",{width:W2,height:H2}), c = cv.getContext("2d");
     const small = el("canvas",{width:W,height:H}), sc = small.getContext("2d");
@@ -936,7 +984,7 @@
     draw(seq[0]);
     const types = ["video/mp4;codecs=avc1.42E01E","video/mp4","video/webm;codecs=vp9","video/webm"];
     const type = types.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || "";
-    const stream = cv.captureStream(FPS), rec = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 6e6 } : undefined);
+    const stream = cv.captureStream(fps), rec = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 6e6 } : undefined);
     const chunks = []; rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
     const done = new Promise(r => rec.onstop = r);
     rec.start();
@@ -944,7 +992,7 @@
     for (let i = 0; i < total; i++){
       draw(seq[i % seq.length]);
       onProgress((i + 1) / total);
-      await new Promise(r => setTimeout(r, 1000/FPS));
+      await new Promise(r => setTimeout(r, 1000/fps));
     }
     rec.stop(); await done;
     const mime = rec.mimeType || type || "video/webm", ext = mime.includes("mp4") ? "mp4" : "webm";
@@ -972,6 +1020,7 @@
   const siteUrl = () => B.siteUrl ? B.siteUrl() : location.origin;
   let sh = null;   // { kind: "walk" | "mine", slot, choice, blob, name }
   function shChoices(){
+    if (sh.kind === "time") return [["vid", t("vidéo 10 s")]];
     return sh.kind === "walk"
       ? [["img", t("image")], ["10", t("vidéo 10 s")], ["20", t("vidéo 20 s")], ["30", t("vidéo 30 s")]]
       : myFrames().length > 1 ? [["img", t("image")], ["vid", t("vidéo")]] : [["img", t("image")]];
@@ -979,10 +1028,10 @@
   function openShare(kind, slot, choice, back){
     setPlaying(false); closeFullPv();
     if (kind === "mine" && !myFrames().length){ toast(t("Dessine d'abord ton pas.")); return; }
-    sh = { kind, slot, back, choice: choice || (kind === "walk" ? "10" : (myFrames().length > 1 ? "vid" : "img")), blob: null };
+    sh = { kind, slot, back, choice: choice || (kind === "walk" ? "10" : kind === "time" ? "vid" : (myFrames().length > 1 ? "vid" : "img")), blob: null };
     $("shClose").textContent = back ? t("← revenir à la fiche") : t("Fermer");
-    $("shTitle").textContent = kind === "walk" ? t("Partager ce moment de la marche") : (myFrames().length > 1 ? t("Partager ma série") : t("Partager mon dessin"));
-    $("shSub").textContent = kind === "walk" ? t("À partir du pas n°{s}. Une image de ce pas, ou une vidéo de la marche telle qu'elle défile.", { s: nf(slot) })
+    $("shTitle").textContent = kind === "time" ? t("Timelapse du pas n°{s}", { s: nf(slot) }) : kind === "walk" ? t("Partager ce moment de la marche") : (myFrames().length > 1 ? t("Partager ma série") : t("Partager mon dessin"));
+    $("shSub").textContent = kind === "time" ? t("La création de ce dessin, pixel après pixel, en 10 secondes.") : kind === "walk" ? t("À partir du pas n°{s}. Une image de ce pas, ou une vidéo de la marche telle qu'elle défile.", { s: nf(slot) })
                                            : t("Ton dessin, même sans l'avoir publié : la marche est aussi un bac à sable.");
     renderShare(); $("shareModal").classList.add("open");
   }
@@ -994,9 +1043,9 @@
       b.onclick = () => { if (sh.busy) return; sh.choice = k; sh.blob = null; renderShare(); };
       box.append(b);
     }
-    const img = sh.kind === "walk" ? slotImage(sh.slot) : pxImage(!isEmpty(px) ? px : myFrames().slice(-1)[0]);
+    const img = sh.kind !== "mine" ? slotImage(sh.slot) : pxImage(!isEmpty(px) ? px : myFrames().slice(-1)[0]);
     $("shCanvas").getContext("2d").putImageData(img, 0, 0);
-    const secs = sh.choice === "img" ? 0 : sh.kind === "walk" ? +sh.choice : Math.max(2, Math.ceil(myFrames().length / FPS * 3));
+    const secs = sh.choice === "img" ? 0 : sh.kind === "time" ? 10 : sh.kind === "walk" ? +sh.choice : Math.max(2, Math.ceil(myFrames().length / FPS * 3));
     if (!sh.busy) $("shMake").textContent = sh.choice === "img" ? t("⤓ Enregistrer l'image") : t("⤓ Enregistrer la vidéo");
     // sur téléphone, la feuille de partage demande un nouveau geste une fois le fichier prêt
     $("shMake").classList.toggle("hidden", !!sh.blob); $("shGo").classList.toggle("hidden", !sh.blob);
@@ -1015,7 +1064,20 @@
     if (S.choice !== "img") btn.textContent = t("Préparation de la vidéo…");
     try {
       try { await document.fonts.load("40px Silkscreen"); } catch(e){}
-      if (S.kind === "walk"){
+      if (S.kind === "time"){
+        const f = frameAt(S.slot); if (!f || !f.id) throw new Error(t("pas introuvable"));
+        btn.textContent = t("Chargement du dessin…");
+        const r = await B.hist(f.id), fin = dec(r.px); if (!fin) throw new Error(t("pas introuvable"));
+        // 10 s à 24 images/s : 7,5 s de construction, puis le dessin fini pendant 2,5 s
+        const st = [new Uint8Array(N), ...hStates(r.hist, null)], BUILD = 180, HOLD = 60, seq = [];
+        for (let k = 0; k < BUILD; k++) seq.push(st[Math.min(st.length - 1, Math.floor(k * st.length / BUILD))]);
+        for (let k = 0; k < HOLD; k++) seq.push(fin);
+        btn.textContent = t("Création de la vidéo…");
+        const imgs = seq.map((p, k) => k && p === seq[k - 1] ? null : pxImage(p));
+        for (let k = 1; k < imgs.length; k++) if (!imgs[k]) imgs[k] = imgs[k - 1];
+        const { blob, ext } = await recordVideo(imgs, t("pas n°{s} · par {name}", { s: S.slot, name: f.name || anon() }), r => prog.firstChild.style.width = Math.round(100 * r) + "%", 1, 24);
+        S.blob = blob; S.name = `mosaic.army-pas-${S.slot}-timelapse.${ext}`;
+      } else if (S.kind === "walk"){
         const s0 = S.slot;
         if (S.choice === "img"){
           await ensureRange(s0, s0);
@@ -1052,7 +1114,7 @@
   }
   async function sendShare(){
     if (!sh || !sh.blob) return;
-    track("share", { method: "enregistrement", content_type: sh.choice === "img" ? "image" : "video", item_id: sh.kind === "walk" ? "pas-" + sh.slot : "mon-dessin" });
+    track("share", { method: "enregistrement", content_type: sh.choice === "img" ? "image" : "video", item_id: sh.kind === "time" ? "timelapse-" + sh.slot : sh.kind === "walk" ? "pas-" + sh.slot : "mon-dessin" });
     const text = t("mosaic.army — une marche infinie dessinée pas à pas par des inconnus. Ajoute le tien : {u}", { u: siteUrl() });
     try { await B.saveFile(sh.blob, sh.name, "mosaic.army", text); }
     catch(e){ if (e && e.name !== "AbortError") toast(e.message || String(e)); }
@@ -1067,6 +1129,7 @@
   $("shareModal").addEventListener("click", e => { if (e.target.id === "shareModal") closeShare(); });
 
   $("shareBtn").onclick = () => { if (maxSlot) openShare("walk", idx + 1); };
+  $("fTime").onclick = () => { const s = ficheSlot, note = $("fNote").classList.contains("hidden") ? "" : $("fNote").textContent; closeFiche(); openShare("time", s, "vid", { slot: s, note }); };
   $("fVideo").onclick = () => { const s = ficheSlot, note = $("fNote").classList.contains("hidden") ? "" : $("fNote").textContent; closeFiche(); openShare("walk", s, undefined, { slot: s, note }); };
   $("pvVideoBtn").onclick = () => openShare("mine");
   $("shareMine").onclick = () => openShare("mine");
@@ -1440,7 +1503,7 @@
     setPlaying(true);
     toast(n > 1 ? (slot ? t("Merci ! Tes pas n°{a} à {z} sont dans la marche.", { a: nf(slot), z: nf(slot + n - 1) }) : t("Merci ! Tes {n} pas sont dans la marche.", { n })) + (CONF.nft ? (toWallet ? t(" Tes NFT arrivent dans ton portefeuille Solana d'ici quelques minutes.") : t(" On garde tes NFT pour toi : réclame-les quand tu veux, pendant 1 an, en écrivant à contact@mosaic.army avec ton adresse Solana.")) : "")
                 : t("Merci ! Ton pas est dans la marche.") + (CONF.nft ? (toWallet ? t(" Ton NFT arrive dans ton portefeuille Solana d'ici quelques minutes.") : t(" On garde ton NFT pour toi : réclame-le quand tu veux, pendant 1 an, en écrivant à contact@mosaic.army avec ton adresse Solana.")) : ""), 10000);
-    if (slot) setTimeout(() => { openFiche(slot); $("fNote").textContent = (n > 1 ? t("Tes pas n°{a} à {z} sont dans la marche ! Crée la vidéo de ta série pour la partager en story.", { a: nf(slot), z: nf(slot + n - 1) }) : t("Ton pas est dans la marche ! Crée sa vidéo pour la partager en story.")) + (CONF.nft && toWallet ? " " + (n > 1 ? t("Tes NFT arrivent dans ton portefeuille Solana d'ici quelques minutes.") : t("Ton NFT arrive dans ton portefeuille Solana d'ici quelques minutes.")) : ""); $("fNote").classList.remove("hidden"); }, 600);
+    if (slot) setTimeout(() => { openFiche(slot); $("fNote").textContent = (n > 1 ? t("Tes pas n°{a} à {z} sont dans la marche ! Télécharge le timelapse de chaque dessin, ou crée la vidéo de ta série pour la partager en story.", { a: nf(slot), z: nf(slot + n - 1) }) : t("Ton pas est dans la marche ! Télécharge le timelapse de ton dessin, ou crée sa vidéo pour la partager en story.")) + (CONF.nft && toWallet ? " " + (n > 1 ? t("Tes NFT arrivent dans ton portefeuille Solana d'ici quelques minutes.") : t("Ton NFT arrive dans ton portefeuille Solana d'ici quelques minutes.")) : ""); $("fNote").classList.remove("hidden"); }, 600);
   }
   $("confirm").onclick = async () => {
     const em = $("email").value.trim();
@@ -1457,7 +1520,9 @@
     const mine = myFrames(), slot = me().start;
     track("begin_checkout", { ecommerce: { value: seriesCents(mine.length) / 100, currency: "EUR", items: [{ item_id: "pas", item_name: "Pas de la marche", quantity: mine.length }] } });
     try {
-      const r = await B.publish({ frames: mine.map(enc), name: $("mSigIn").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot, cgv: $("cgvOk").checked, newsletter: $("newsOk").checked, wallet: wal, embedded: !!CONF.stripePk });
+      hFlush();
+      const hl = [...hist.batch, ...(isEmpty(tailOf()) ? [] : [hist.tail])], per = Math.min(HIST_MAX, Math.floor(650000 / Math.max(1, hl.length)));
+      const r = await B.publish({ hist: hl.map(h => h.length > per ? hCompact(h, null, per) : h), frames: mine.map(enc), name: $("mSigIn").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot, cgv: $("cgvOk").checked, newsletter: $("newsOk").checked, wallet: wal, embedded: !!CONF.stripePk });
       if (r.clientSecret){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot, w: wal ? 1 : 0 })); closePay(); openStripe(r.clientSecret, r.submissionId); return; }
       if (r.url){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot, w: wal ? 1 : 0 })); leavingForPay = true; window.location.href = r.url; return; }
       closePay(); state.me = { status: "none" }; renderResv();

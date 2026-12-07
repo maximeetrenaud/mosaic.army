@@ -73,7 +73,7 @@ try {
         $rows = q("SELECT f.id, f.slot, f.t, f.name, f.submission_id, f.country, (SELECT COUNT(*) FROM ma_votes v WHERE v.frame_id = f.id) AS v
                    FROM ma_frames f WHERE f.status = 'live' AND f.slot BETWEEN ? AND ? ORDER BY f.slot", [$a, $b])->fetchAll();
         send(200, ['k' => $k, 'rev' => chunk_rev($k), 'frames' => array_map(fn($f) => ['slot' => (int) $f['slot'], 'id' => $f['id'], 't' => (int) $f['t'],
-            'name' => $f['name'], 'sub' => short_hash($f['submission_id']), 'v' => (int) $f['v'], 'c' => $f['country']], $rows)], ['Cache-Control: public, max-age=10']);
+            'name' => $f['name'], 'sub' => short_hash($f['submission_id']), 'v' => (int) $f['v'], 'c' => $f['country'], 'h' => is_file(hist_file($f['id'])) ? 1 : 0], $rows)], ['Cache-Control: public, max-age=10']);
     }
     // planche PNG d'une tranche (le numéro de révision dans l'adresse permet de la garder en cache pour toujours)
     if (preg_match('#^sheet/(\d{1,7})-(\d{1,12})$#', $r, $m) && method('GET')) {
@@ -224,6 +224,10 @@ try {
             send(409, ['error' => $me['status'] === 'queued' ? "Tu es dans la file d'attente : tu pourras publier dès qu'une case se libère." : "Les cases qui suivent la tienne ont été prises : retire un pas de ta série ou publie-la en plusieurs fois.", 'me' => $me]);
         }
         $slot = $me['start']; $last = $slot + count($frames) - 1;
+        // timelapse : l'historique de chaque dessin attend le paiement dans un fichier à part
+        $hl = is_array($b['hist'] ?? null) ? $b['hist'] : []; $hists = [];
+        foreach ($frames as $k => $rle) $hists[] = hist_clean($hl[$k] ?? '', array_fill(0, MA_N, 0), rle_decode($rle));
+        try { file_put_contents(hist_dir() . "/sub-$id.json", json_encode($hists)); } catch (Throwable $e) {}
         q('INSERT INTO ma_submissions (id, client_id, frames, name, email, slot, created_at, status, amount, country, newsletter, wallet) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [$id, $cid, json_encode($frames), clean_name($b['name'] ?? ''), $email ?: null, $slot, $now, 'awaiting_payment', series_cents(count($frames)), visitor_country(), ($email !== '' && !empty($b['newsletter'])) ? 1 : 0, $wallet ?: null]);
 
@@ -298,6 +302,14 @@ try {
         readfile($file); exit;
     }
 
+    /* ---------- timelapse d'un dessin ---------- */
+    if (preg_match('#^hist/([a-f0-9]{12})$#', $r, $m) && method('GET')) {
+        $px = q("SELECT px FROM ma_frames WHERE id = ? AND status = 'live'", [$m[1]])->fetchColumn();
+        $file = hist_file($m[1]);
+        if (!$px || !is_file($file)) send(404, ['error' => "Ce pas n'a pas de timelapse."]);
+        send(200, ['hist' => (string) file_get_contents($file), 'px' => $px], ['Cache-Control: public, max-age=60']);
+    }
+
     /* ---------- bêta : l'auteur corrige son pas (7 jours après l'achat) ---------- */
     if (preg_match('#^fix/([a-f0-9]{12})$#', $r, $m) && method('GET')) {
         $cid = (string) ($_GET['clientId'] ?? ''); $tok = (string) ($_GET['token'] ?? '');
@@ -318,7 +330,7 @@ try {
         $c = fix_check($m[1], $cid, $tok);
         if (is_string($c)) send(403, ['error' => $c]);
         [$f, $s] = $c;
-        fix_apply($f, $s, $rle);
+        fix_apply($f, $s, $rle, $b['hist'] ?? '');
         send_then(200, ['ok' => true, 'review' => $f['status'] === 'hidden'], fn() => run_nft());
     }
 

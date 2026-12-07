@@ -40,7 +40,7 @@
       const j = await api(`/api/chunk/${k}?v=${rev}`, null, true);
       let img = null;
       if (j.frames.length) img = have && have.rev === j.rev && have.img ? have.img : await loadImg(`/chunks/${k}-${j.rev}.png`);
-      return { rev: j.rev, img, frames: j.frames.map(f => ({ slot: f.slot, id: f.id, name: f.name || "", t: f.t, sub: f.sub, v: f.v || 0, c: f.c || "" })) };
+      return { rev: j.rev, img, frames: j.frames.map(f => ({ slot: f.slot, id: f.id, name: f.name || "", t: f.t, sub: f.sub, v: f.v || 0, c: f.c || "", h: f.h || 0 })) };
     },
     mosaicImage: () => loadImg(`/api/mosaic?v=${rev}`),
     top: async () => (await api("/api/top?limit=12", null, true)).top,
@@ -54,15 +54,17 @@
     releaseNow(){ try { navigator.sendBeacon("/api/release", new Blob([JSON.stringify({ clientId })], { type: "application/json" })); } catch(e){} },
     async cancelCheckout(submissionId){ try { await api("/api/checkout/cancel", { submissionId }); } catch(e){} },
     refresh(){ pollState(); },
-    async publish({ frames, name, email, turnstileToken, cgv, newsletter, wallet, embedded }){
-      const r = await api("/api/checkout", { frames, name, email, turnstileToken, cgv: !!cgv, newsletter: !!newsletter, wallet: wallet || "", embedded: !!embedded });
+    async publish({ frames, hist, name, email, turnstileToken, cgv, newsletter, wallet, embedded }){
+      const r = await api("/api/checkout", { frames, hist: hist || [], name, email, turnstileToken, cgv: !!cgv, newsletter: !!newsletter, wallet: wallet || "", embedded: !!embedded });
       if (!r.url && !r.clientSecret) setTimeout(pollState, 300);
       return r;
     },
     submissionStatus: id => api("/api/submission/" + id),
     // bêta : l'auteur corrige son pas (7 jours) ; « token » = lien de correction ouvert depuis l'admin
     fixInfo: (fid, token) => api("/api/fix/" + fid + "?clientId=" + clientId + (token ? "&token=" + encodeURIComponent(token) : "")),
-    fixSave: (fid, px, token) => api("/api/fix/" + fid, { px, token: token || "" }),
+    fixSave: (fid, px, token, hist) => api("/api/fix/" + fid, { px, token: token || "", hist: hist || "" }),
+    // timelapse : l'historique d'un dessin, étape par étape
+    hist: fid => api("/api/hist/" + fid),
     async vote(id){ return api("/api/vote", { frameId: id }); },
     async report(id){ const r = await api("/api/report", { frameId: id }); if (r.hidden) setTimeout(pollState, 300); return r; },
     async saveFile(blob, filename, title, text){

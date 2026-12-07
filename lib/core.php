@@ -174,10 +174,11 @@ function finalize(string $subId, string $via): int {
         // du robot. Les trous laissés par ceux qui abandonnent sont ainsi repris par ceux qui paient.
         $start = first_paid_place($n, pose_of(max(1, $planned)));
         if ($start !== $planned) { q('UPDATE ma_submissions SET slot = ? WHERE id = ?', [$start, $subId]); log_line("Paiement $subId : case prévue $planned, placé à la case $start."); }
-        $now = now_ms(); $nft = nft_on() && $sub['email'] ? 'pending' : 'none';
+        $now = now_ms(); $nft = nft_on() && $sub['email'] ? 'pending' : 'none'; $ids = [];
         foreach ($frames as $k => $px) {
+            $ids[$k] = rid(6);
             q('INSERT INTO ma_frames (id, seq, submission_id, slot, t, name, px, status, nft_status, avg, country) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                [rid(6), next_seq(), $subId, $start + $k, $now, $sub['name'], $px, 'live', $nft, avg_color($px), (string) ($sub['country'] ?? '')]);
+                [$ids[$k], next_seq(), $subId, $start + $k, $now, $sub['name'], $px, 'live', $nft, avg_color($px), (string) ($sub['country'] ?? '')]);
             chunk_touch($start + $k);
         }
         contig_advance();
@@ -185,9 +186,59 @@ function finalize(string $subId, string $via): int {
         release($sub['client_id']);
         $pdo->commit();
         cache_clear();
+        try { hist_attach($subId, $ids); } catch (Throwable $e) { log_line("Timelapse non enregistré ($subId) : " . $e->getMessage()); }
         log_line("Paiement $subId validé ($via) : $n pas, cases $start à " . ($start + $n - 1));
         return $n;
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+}
+
+/* ---------- timelapse : l'historique de chaque dessin ---------- */
+// étapes séparées par « ; », chacune = plages de pixels changés « début.longueur.couleur » en base 36
+const MA_HIST_MAX = 200000;
+function hist_dir(): string { $d = data_dir() . '/hist'; if (!is_dir($d)) @mkdir($d, 0750, true); return $d; }
+function hist_file(string $fid): string { return data_dir() . "/hist/$fid.txt"; }
+/** Rejoue l'historique sur $px ; null s'il est illisible. */
+function hist_replay(string $h, array $px): ?array {
+    if ($h === '') return $px;
+    $nc = count(palette());
+    foreach (explode(';', $h) as $step) {
+        if ($step === '') continue;
+        foreach (explode(',', $step) as $run) {
+            $p = explode('.', $run);
+            if (count($p) !== 3 || !ctype_alnum($p[0] . $p[1] . $p[2]) || $p[0] === '' || $p[1] === '' || $p[2] === '') return null;
+            $i = intval($p[0], 36); $n = intval($p[1], 36); $c = intval($p[2], 36);
+            if ($n < 1 || $i + $n > MA_N || $c >= $nc) return null;
+            for ($k = 0; $k < $n; $k++) $px[$i + $k] = $c;
+        }
+    }
+    return $px;
+}
+function hist_diff(array $a, array $b): string {
+    $o = [];
+    for ($i = 0; $i < MA_N; ) {
+        if ($a[$i] === $b[$i]) { $i++; continue; }
+        $c = $b[$i]; $j = $i + 1;
+        while ($j < MA_N && $a[$j] !== $b[$j] && $b[$j] === $c) $j++;
+        $o[] = base_convert((string) $i, 10, 36) . '.' . base_convert((string) ($j - $i), 10, 36) . '.' . base_convert((string) $c, 10, 36);
+        $i = $j;
+    }
+    return implode(',', $o);
+}
+/** Historique reçu, vérifié et terminé exactement sur le dessin final. */
+function hist_clean($h, array $base, array $final): string {
+    if (!is_string($h) || strlen($h) > MA_HIST_MAX) $h = '';
+    $end = hist_replay($h, $base);
+    if ($end === null) { $h = ''; $end = $base; }
+    $fix = hist_diff($end, $final);
+    return $fix === '' ? $h : ($h === '' ? $fix : "$h;$fix");
+}
+/** Après le paiement : chaque pas reçoit l'historique de son dessin. */
+function hist_attach(string $subId, array $frameIds): void {
+    $tmp = data_dir() . "/hist/sub-$subId.json";
+    if (!is_file($tmp)) return;
+    $hs = json_decode((string) file_get_contents($tmp), true);
+    if (is_array($hs)) foreach ($frameIds as $k => $fid) if (is_string($hs[$k] ?? null) && $hs[$k] !== '') file_put_contents(hist_file($fid), $hs[$k]);
+    @unlink($tmp);
 }
 
 /* ---------- signalements ---------- */
@@ -298,7 +349,18 @@ function fix_check(string $fid, string $clientId, string $token) {
     return [$f, $s, $until];
 }
 /** Enregistre la correction : nouveau dessin dans la marche, et NFT à mettre à jour s'il est déjà créé. */
-function fix_apply(array $f, array $s, string $rle): void {
+function fix_apply(array $f, array $s, string $rle, $hist = ''): void {
+    // timelapse : la correction s'ajoute à la suite de l'historique du dessin
+    try {
+        $prev = rle_decode($f['px']); $new = rle_decode($rle); $file = hist_file($f['id']);
+        if ($prev && $new) {
+            hist_dir();
+            $old = hist_clean(is_file($file) ? (string) file_get_contents($file) : '', array_fill(0, MA_N, 0), $prev);
+            $add = hist_clean($hist, $prev, $new);
+            $all = $old === '' ? $add : ($add === '' ? $old : "$old;$add");
+            if (strlen($all) <= 2 * MA_HIST_MAX) file_put_contents($file, $all);
+        }
+    } catch (Throwable $e) { log_line('Timelapse de la correction non enregistré : ' . $e->getMessage()); }
     q("UPDATE ma_frames SET px = ?, avg = ?, fix_count = fix_count + 1, nft_edit = CASE WHEN nft_status = 'minted' THEN 'pending' ELSE nft_edit END WHERE id = ?", [$rle, avg_color($rle), $f['id']]);
     if ($s['series_nft'] === 'minted') q('UPDATE ma_submissions SET series_edit = 1 WHERE id = ?', [$s['id']]);
     foreach (glob(data_dir() . "/png/{$f['id']}*.png") ?: [] as $old) @unlink($old);
@@ -415,6 +477,7 @@ function cleanup(): void {
     q("UPDATE ma_submissions SET status = 'expired', frames = NULL, email = NULL WHERE status = 'awaiting_payment' AND created_at < ?", [$now - 48 * 3600 * 1000]);
     q('DELETE FROM ma_resv WHERE until_ms <= ?', [$now - 60000]);
     q('DELETE FROM ma_limits WHERE reset_ms < ?', [$now]);
+    foreach (glob(data_dir() . '/hist/sub-*.json') ?: [] as $f) if (@filemtime($f) < time() - 3 * 86400) @unlink($f);   // achats jamais payés
 }
 
 /* ---------- images servies : planches de 64 pas et mosaïque ---------- */
