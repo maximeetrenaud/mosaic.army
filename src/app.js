@@ -1257,10 +1257,13 @@
     const cv = canvasOf(slotImage(slot));
     const img = el("button",{className:"gImg",title:t("Ouvrir la fiche de ce pas")}, cv); img.setAttribute("aria-label", t("Pas n°{s}", { s: slot }));
     img.onclick = () => openFiche(slot);
+    // une information par ligne, toujours au même endroit : numéro, nom, pays (les textes trop longs sont coupés par « … »)
+    const line = (txt, cls) => el("span",{className:"gL" + (cls ? " " + cls : ""), textContent:txt, title:txt});
     const info = el("div",{className:"gInfo"});
-    if (f === undefined) info.append(t("pas n°{s}", { s: nf(slot) }), el("br"), t("Chargement…"));
-    else if (f) info.append((rank ? `#${rank} · ` : "") + t("pas n°{s}", { s: nf(slot) }), el("br"), el("b",{textContent:f.name||anon()}), fromC(f.c));
-    else info.append(t("pas n°{s}", { s: nf(slot) }), el("br"), t("en attente d'un dessin (pose {p}/8)", { p: poseOf(slot) + 1 }));
+    const num = line((rank ? `#${rank} · ` : "") + t("pas n°{s}", { s: nf(slot) }));
+    if (f === undefined) info.append(num, line(t("Chargement…")), line("\u00a0"));
+    else if (f) info.append(num, line(f.name || anon(), "gName"), line(f.c ? `${flag(f.c)} ${cname(f.c)}` : "\u00a0"));
+    else info.append(num, line(t("case libre"), "gName"), line(t("pose {p}/8", { p: poseOf(slot) + 1 })));
     const card = el("div",{className:"gCard" + (f ? "" : " robot")}, img, info);
     if (f){
       const mine = myVotes.has(f.id);

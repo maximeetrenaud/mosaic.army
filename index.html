@@ -254,8 +254,10 @@
   .gCard.playing{border-color:var(--yellow)}
   .gCard .gImg{padding:0;border:0;background:#fff;cursor:pointer}
   .gCard canvas{display:block;width:100%;aspect-ratio:9/16;image-rendering:pixelated}
-  .gCard .gInfo{padding:7px 8px 4px;font-size:11px;line-height:1.45;color:var(--muted);min-height:44px;overflow:hidden;text-overflow:ellipsis;overflow-wrap:anywhere}
-  .gCard .gInfo b{color:var(--paper);font-weight:500}
+  .gCard .gInfo{padding:7px 8px 4px;font-size:11px;line-height:1.5;color:var(--muted);display:flex;flex-direction:column;min-width:0}
+  .gCard .gL{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .gCard .gName{color:var(--paper);font-weight:500}
+  .gCard.robot .gName{color:var(--muted);font-weight:400}
   .gCard .heart{margin:4px 8px 8px;align-self:flex-start}
   .gCard .gActs{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:4px 8px 8px}
   .gCard .gActs .heart{margin:0}
@@ -273,7 +275,7 @@
     .gPackHead{position:static;display:grid;grid-template-columns:44px 1fr;column-gap:10px;align-items:center}
     .gPackAnim{grid-row:span 2;margin:0}
     .gNav{position:static;border-bottom:0;padding:0}
-    .gCard .gInfo{font-size:10px;padding:5px 5px 2px;min-height:40px}
+    .gCard .gInfo{font-size:10px;padding:5px 5px 2px}
     .gCard .heart{margin:2px 5px 6px;padding:3px 6px;font-size:11px}
     .gCard .gActs{margin:2px 5px 6px}
     .mkt{font-size:10px;padding:3px 6px}
@@ -1018,7 +1020,7 @@
     "@fr.go.l": "go to step #", "@fr.go": "go", "Il n'y a pas encore de pas n°{s} : la marche en compte {n}.": "There's no step #{s} yet: the walk has {n}.",
     "@fr.img": "⤓ image", "@fr.fiche": "see its page",
     "Clique sur un pas pour l'enregistrer en image, ou en vidéo de 10, 20 ou 30 secondes à partir de lui.": "Click a step to save it as an image, or as a 10, 20 or 30-second video starting from it.",
-    "en attente d'un dessin": "waiting for a drawing",
+    "case libre": "free square",
     "⤓ Enregistrer l'image": "⤓ Save the image", "⤓ Enregistrer la vidéo": "⤓ Save the video", "Préparation de la vidéo…": "Preparing the video…",
     "Partager mon dessin": "Share my drawing", "C'est enregistré dans tes téléchargements.": "Saved to your downloads.",
     "Dans la liste qui s'ouvre, choisis « Enregistrer » pour la garder dans tes photos, ou directement Instagram, TikTok…": "In the list that opens, choose “Save” to keep it in your photos, or Instagram, TikTok… directly.",
@@ -2631,10 +2633,13 @@
     const cv = canvasOf(slotImage(slot));
     const img = el("button",{className:"gImg",title:t("Ouvrir la fiche de ce pas")}, cv); img.setAttribute("aria-label", t("Pas n°{s}", { s: slot }));
     img.onclick = () => openFiche(slot);
+    // une information par ligne, toujours au même endroit : numéro, nom, pays (les textes trop longs sont coupés par « … »)
+    const line = (txt, cls) => el("span",{className:"gL" + (cls ? " " + cls : ""), textContent:txt, title:txt});
     const info = el("div",{className:"gInfo"});
-    if (f === undefined) info.append(t("pas n°{s}", { s: nf(slot) }), el("br"), t("Chargement…"));
-    else if (f) info.append((rank ? `#${rank} · ` : "") + t("pas n°{s}", { s: nf(slot) }), el("br"), el("b",{textContent:f.name||anon()}), fromC(f.c));
-    else info.append(t("pas n°{s}", { s: nf(slot) }), el("br"), t("en attente d'un dessin (pose {p}/8)", { p: poseOf(slot) + 1 }));
+    const num = line((rank ? `#${rank} · ` : "") + t("pas n°{s}", { s: nf(slot) }));
+    if (f === undefined) info.append(num, line(t("Chargement…")), line("\u00a0"));
+    else if (f) info.append(num, line(f.name || anon(), "gName"), line(f.c ? `${flag(f.c)} ${cname(f.c)}` : "\u00a0"));
+    else info.append(num, line(t("case libre"), "gName"), line(t("pose {p}/8", { p: poseOf(slot) + 1 })));
     const card = el("div",{className:"gCard" + (f ? "" : " robot")}, img, info);
     if (f){
       const mine = myVotes.has(f.id);

@@ -183,7 +183,7 @@
     "@fr.go.l": "go to step #", "@fr.go": "go", "Il n'y a pas encore de pas n°{s} : la marche en compte {n}.": "There's no step #{s} yet: the walk has {n}.",
     "@fr.img": "⤓ image", "@fr.fiche": "see its page",
     "Clique sur un pas pour l'enregistrer en image, ou en vidéo de 10, 20 ou 30 secondes à partir de lui.": "Click a step to save it as an image, or as a 10, 20 or 30-second video starting from it.",
-    "en attente d'un dessin": "waiting for a drawing",
+    "case libre": "free square",
     "⤓ Enregistrer l'image": "⤓ Save the image", "⤓ Enregistrer la vidéo": "⤓ Save the video", "Préparation de la vidéo…": "Preparing the video…",
     "Partager mon dessin": "Share my drawing", "C'est enregistré dans tes téléchargements.": "Saved to your downloads.",
     "Dans la liste qui s'ouvre, choisis « Enregistrer » pour la garder dans tes photos, ou directement Instagram, TikTok…": "In the list that opens, choose “Save” to keep it in your photos, or Instagram, TikTok… directly.",

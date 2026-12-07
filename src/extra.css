@@ -75,8 +75,10 @@
   .gCard.playing{border-color:var(--yellow)}
   .gCard .gImg{padding:0;border:0;background:#fff;cursor:pointer}
   .gCard canvas{display:block;width:100%;aspect-ratio:9/16;image-rendering:pixelated}
-  .gCard .gInfo{padding:7px 8px 4px;font-size:11px;line-height:1.45;color:var(--muted);min-height:44px;overflow:hidden;text-overflow:ellipsis;overflow-wrap:anywhere}
-  .gCard .gInfo b{color:var(--paper);font-weight:500}
+  .gCard .gInfo{padding:7px 8px 4px;font-size:11px;line-height:1.5;color:var(--muted);display:flex;flex-direction:column;min-width:0}
+  .gCard .gL{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .gCard .gName{color:var(--paper);font-weight:500}
+  .gCard.robot .gName{color:var(--muted);font-weight:400}
   .gCard .heart{margin:4px 8px 8px;align-self:flex-start}
   .gCard .gActs{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:4px 8px 8px}
   .gCard .gActs .heart{margin:0}
@@ -94,7 +96,7 @@
     .gPackHead{position:static;display:grid;grid-template-columns:44px 1fr;column-gap:10px;align-items:center}
     .gPackAnim{grid-row:span 2;margin:0}
     .gNav{position:static;border-bottom:0;padding:0}
-    .gCard .gInfo{font-size:10px;padding:5px 5px 2px;min-height:40px}
+    .gCard .gInfo{font-size:10px;padding:5px 5px 2px}
     .gCard .heart{margin:2px 5px 6px;padding:3px 6px;font-size:11px}
     .gCard .gActs{margin:2px 5px 6px}
     .mkt{font-size:10px;padding:3px 6px}
