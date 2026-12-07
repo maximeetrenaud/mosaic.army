@@ -166,6 +166,9 @@
   @media (min-width:901px) and (max-height:820px){ .sideA{width:230px;gap:10px} .pal{grid-template-columns:repeat(13,1fr);grid-auto-rows:auto} .pal .sw{aspect-ratio:1;height:auto} }
   .belowEd .pay{white-space:normal;line-height:1.35}
   .actBox{display:flex;flex-direction:column;gap:8px}
+  .actBox .nextLink{border-style:dashed;font-size:12px;padding:9px 6px;white-space:normal;line-height:1.35}
+  .actBox .soft{opacity:.38;filter:grayscale(1)}
+  .actHint{margin:0;font-size:11px;text-align:center}
   .actBox .pay{white-space:nowrap;font-size:12px;padding:13px 4px;overflow:hidden;text-overflow:ellipsis}
   @media (max-width:900px){ .actBox{margin-top:4px} }
 

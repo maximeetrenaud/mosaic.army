@@ -389,6 +389,7 @@
         d.data[i*4+1] = Math.round(d.data[i*4+1]*(1-a) + (c[1]*.4+gg*.6)*a);
         d.data[i*4+2] = Math.round(d.data[i*4+2]*(1-a) + (c[2]*.4+b*.6)*a); }
     }
+    if (typeof syncActs === "function") syncActs();
     if (showGuide || hideMine){
       const g = GUIDE[poseOf(editSlot())], b = [0,152,220];
       for (let i=0;i<N;i++) if (g[i] && (hideMine || px[i]===0)){ const a = g[i]===1 ? .5 : .14;
@@ -680,7 +681,7 @@
     box.style.display = batch.length ? "grid" : "none";
     $("editTag").classList.toggle("hidden", editIdx === null);
     if (editIdx !== null) $("editTagTxt").textContent = t("Tu modifies le pas {n} de ta série", { n: editIdx + 1 });
-    $("nextBtn").textContent = editIdx !== null ? t("← revenir au pas en cours") : t("＋ dessiner le pas suivant ({p})", { p: "+" + nextPrice() });
+    $("nextBtn").textContent = editIdx !== null ? t("← revenir au pas en cours") : t("ou dessiner un pas de plus à la suite ({p})", { p: "+" + nextPrice() });
     $("batchCount").textContent = batch.length ? (batch.length === 1 ? t("· 1 pas en attente") : t("· {n} pas en attente", { n: batch.length })) : "";
     $("nextBtn").disabled = editIdx === null && batch.length >= CONF.maxSeries-1;
     const free = batch.length + 1 >= 3;
@@ -688,7 +689,8 @@
     if (free) $("freeNote").textContent = t("✦ Mode libre débloqué. Tes pas du milieu peuvent danser, sauter, tomber… Seule règle : ton dernier pas reprend la pose du robot, pour que la marche continue après toi.");
     $("seriesNote").classList.toggle("hidden", free);
     const n = Math.max(1, myFrames().length);
-    $("payBtn").textContent = n > 1 ? t("+ mes {n} pas · {p}", { n, p: euros(n) }) : t("+ mon pas · {p}", { p: euros(1) });
+    $("payBtn").textContent = n > 1 ? t("Publier mes {n} pas · {p}", { n, p: euros(n) }) : t("Publier mon pas · {p}", { p: euros(1) });
+    syncActs();
     // l'aperçu du mouvement n'apparaît qu'à partir de 2 pas
     const showPv = myFrames().length >= 2;
     // le calque n'a de sens qu'à partir du 2e pas de ta série
@@ -700,6 +702,15 @@
     $("shareMine").textContent = nm > 1 ? t("⤴ partager ma série") : t("⤴ partager mon dessin");
     if (!showPv && pvTimer){ clearInterval(pvTimer); pvTimer = null; $("pvBtn").textContent = t("▶ jouer"); }
     if (!pvTimer) renderPvStill();
+  }
+  // une seule action principale : publier. Dessiner un pas de plus est une option, grisée tant que le pas en cours est vide
+  function syncActs(){
+    const emptyNow = isEmpty(px), none = !myFrames().length;
+    $("payBtn").classList.toggle("soft", none);
+    $("nextBtn").classList.toggle("soft", editIdx === null && emptyNow);
+    $("actHint").textContent = none ? t("Dessine ton pas pour pouvoir le publier.")
+      : editIdx === null && emptyNow ? t("Dessine ce nouveau pas, ou publie déjà ceux que tu as faits.")
+      : batch.length ? t("Une série = plusieurs pas à la suite, payés en une fois.") : "";
   }
   $("editTagBack").onclick = () => editFrame(null);
   $("nextBtn").onclick = async () => {

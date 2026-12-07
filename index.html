@@ -345,6 +345,9 @@
   @media (min-width:901px) and (max-height:820px){ .sideA{width:230px;gap:10px} .pal{grid-template-columns:repeat(13,1fr);grid-auto-rows:auto} .pal .sw{aspect-ratio:1;height:auto} }
   .belowEd .pay{white-space:normal;line-height:1.35}
   .actBox{display:flex;flex-direction:column;gap:8px}
+  .actBox .nextLink{border-style:dashed;font-size:12px;padding:9px 6px;white-space:normal;line-height:1.35}
+  .actBox .soft{opacity:.38;filter:grayscale(1)}
+  .actHint{margin:0;font-size:11px;text-align:center}
   .actBox .pay{white-space:nowrap;font-size:12px;padding:13px 4px;overflow:hidden;text-overflow:ellipsis}
   @media (max-width:900px){ .actBox{margin-top:4px} }
 
@@ -569,8 +572,9 @@
           <label class="toggle" style="margin-top:6px"><input type="checkbox" id="grid" checked> <span data-i18n="grid.l">grille</span> <span class="note">(#)</span></label>
         </div>
         <div class="actBox">
-          <button class="ghostbtn" id="nextBtn" data-i18n="nextBtn">＋ dessiner le pas suivant</button>
-          <button class="pay" id="payBtn">+ mon pas · 2 €</button>
+          <button class="pay" id="payBtn">Publier mon pas · 2 €</button>
+          <button class="ghostbtn nextLink" id="nextBtn">ou dessiner un pas de plus à la suite (+1 €)</button>
+          <p class="note actHint" id="actHint"></p>
           <button class="ghostbtn hidden" id="shareMine">⤴ partager mon dessin</button>
         </div>
       </div>
@@ -992,7 +996,9 @@
     "⤓ timelapse du dessin (10 s)": "⤓ drawing timelapse (10 s)",
     " Tu vas recevoir un e-mail avec un lien pour récupérer tes NFT dans ton portefeuille Solana, quand tu veux pendant 1 an.": " You'll receive an email with a link to claim your NFTs into your Solana wallet, whenever you like for 1 year.",
     " Tu vas recevoir un e-mail avec un lien pour récupérer ton NFT dans ton portefeuille Solana, quand tu veux pendant 1 an.": " You'll receive an email with a link to claim your NFT into your Solana wallet, whenever you like for 1 year.",
-    "✎ corriger mon pas": "✎ fix my step", "masquer mon dessin": "hide my drawing", "Son NFT n'est pas encore réclamé : on prévient son auteur que tu aimerais l'acheter.": "Its NFT hasn't been claimed yet: we'll let its author know you'd like to buy it.",
+    "✎ corriger mon pas": "✎ fix my step", "masquer mon dessin": "hide my drawing", "Publier mon pas · {p}": "Publish my step · {p}", "Publier mes {n} pas · {p}": "Publish my {n} steps · {p}",
+    "ou dessiner un pas de plus à la suite ({p})": "or draw one more step right after ({p})", "Dessine ton pas pour pouvoir le publier.": "Draw your step to be able to publish it.",
+    "Dessine ce nouveau pas, ou publie déjà ceux que tu as faits.": "Draw this new step, or publish the ones you have already made.", "Une série = plusieurs pas à la suite, payés en une fois.": "A series = several steps in a row, paid at once.", "Son NFT n'est pas encore réclamé : on prévient son auteur que tu aimerais l'acheter.": "Its NFT hasn't been claimed yet: we'll let its author know you'd like to buy it.",
     "✓ auteur prévenu": "✓ author notified", "ça m'intéresse": "I'm interested", "☆ j'aimerais l'acheter": "☆ I'd like to buy it",
     "C'est noté : son auteur a été prévenu. Dès qu'il aura récupéré son NFT et l'aura mis en vente, tu pourras l'acheter ici.": "Noted: its author has been notified. Once they've claimed their NFT and listed it, you'll be able to buy it here.",
     "C'est noté : on a prévenu son auteur. Dès qu'il aura récupéré son NFT et l'aura mis en vente, tu pourras l'acheter ici.": "Noted: we've let its author know. Once they've claimed their NFT and listed it, you'll be able to buy it here.",
@@ -1765,6 +1771,7 @@
         d.data[i*4+1] = Math.round(d.data[i*4+1]*(1-a) + (c[1]*.4+gg*.6)*a);
         d.data[i*4+2] = Math.round(d.data[i*4+2]*(1-a) + (c[2]*.4+b*.6)*a); }
     }
+    if (typeof syncActs === "function") syncActs();
     if (showGuide || hideMine){
       const g = GUIDE[poseOf(editSlot())], b = [0,152,220];
       for (let i=0;i<N;i++) if (g[i] && (hideMine || px[i]===0)){ const a = g[i]===1 ? .5 : .14;
@@ -2056,7 +2063,7 @@
     box.style.display = batch.length ? "grid" : "none";
     $("editTag").classList.toggle("hidden", editIdx === null);
     if (editIdx !== null) $("editTagTxt").textContent = t("Tu modifies le pas {n} de ta série", { n: editIdx + 1 });
-    $("nextBtn").textContent = editIdx !== null ? t("← revenir au pas en cours") : t("＋ dessiner le pas suivant ({p})", { p: "+" + nextPrice() });
+    $("nextBtn").textContent = editIdx !== null ? t("← revenir au pas en cours") : t("ou dessiner un pas de plus à la suite ({p})", { p: "+" + nextPrice() });
     $("batchCount").textContent = batch.length ? (batch.length === 1 ? t("· 1 pas en attente") : t("· {n} pas en attente", { n: batch.length })) : "";
     $("nextBtn").disabled = editIdx === null && batch.length >= CONF.maxSeries-1;
     const free = batch.length + 1 >= 3;
@@ -2064,7 +2071,8 @@
     if (free) $("freeNote").textContent = t("✦ Mode libre débloqué. Tes pas du milieu peuvent danser, sauter, tomber… Seule règle : ton dernier pas reprend la pose du robot, pour que la marche continue après toi.");
     $("seriesNote").classList.toggle("hidden", free);
     const n = Math.max(1, myFrames().length);
-    $("payBtn").textContent = n > 1 ? t("+ mes {n} pas · {p}", { n, p: euros(n) }) : t("+ mon pas · {p}", { p: euros(1) });
+    $("payBtn").textContent = n > 1 ? t("Publier mes {n} pas · {p}", { n, p: euros(n) }) : t("Publier mon pas · {p}", { p: euros(1) });
+    syncActs();
     // l'aperçu du mouvement n'apparaît qu'à partir de 2 pas
     const showPv = myFrames().length >= 2;
     // le calque n'a de sens qu'à partir du 2e pas de ta série
@@ -2076,6 +2084,15 @@
     $("shareMine").textContent = nm > 1 ? t("⤴ partager ma série") : t("⤴ partager mon dessin");
     if (!showPv && pvTimer){ clearInterval(pvTimer); pvTimer = null; $("pvBtn").textContent = t("▶ jouer"); }
     if (!pvTimer) renderPvStill();
+  }
+  // une seule action principale : publier. Dessiner un pas de plus est une option, grisée tant que le pas en cours est vide
+  function syncActs(){
+    const emptyNow = isEmpty(px), none = !myFrames().length;
+    $("payBtn").classList.toggle("soft", none);
+    $("nextBtn").classList.toggle("soft", editIdx === null && emptyNow);
+    $("actHint").textContent = none ? t("Dessine ton pas pour pouvoir le publier.")
+      : editIdx === null && emptyNow ? t("Dessine ce nouveau pas, ou publie déjà ceux que tu as faits.")
+      : batch.length ? t("Une série = plusieurs pas à la suite, payés en une fois.") : "";
   }
   $("editTagBack").onclick = () => editFrame(null);
   $("nextBtn").onclick = async () => {
