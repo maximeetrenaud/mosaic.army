@@ -22,6 +22,13 @@ return [
         'password' => '',
     ],
 
+    // E-mails aux acheteurs (lien pour récupérer le NFT, etc.), envoyés depuis la boîte nft@ créée chez OVH.
+    // Mets ici le mot de passe de cette boîte : sans lui, le site utilise l'envoi de l'hébergement, qui arrive plus souvent en spam.
+    'mail' => [
+        'from' => 'nft@mosaic.army',
+        'smtp' => ['host' => 'smtp.mail.ovh.net', 'port' => 465, 'user' => 'nft@mosaic.army', 'pass' => ''],
+    ],
+
     // Admin (page /admin) : 12 caractères minimum, sinon l'admin reste désactivé
     'admin_password' => '',
 

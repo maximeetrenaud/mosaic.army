@@ -505,7 +505,7 @@ try {
             $fr = q("SELECT id, slot FROM ma_frames WHERE submission_id = ? AND status = 'live' ORDER BY slot", [$s['id']])->fetchAll();
             if (!$fr) send(400, ['error' => "Aucun pas de cet achat n'est dans la marche."]);
             [$subject, $html, $text] = purchase_mail($s, $fr);
-            if (!send_mail((string) $s['email'], $subject, $html, $text)) { log_line("Échec de l'envoi manuel de l'e-mail ({$s['id']})"); send(502, ['error' => "Le serveur d'e-mail d'OVH a refusé l'envoi. Réessaie dans quelques minutes ; si ça continue, envoie-moi l'heure de l'essai."]); }
+            if (!send_mail((string) $s['email'], $subject, $html, $text)) { log_line("Échec de l'envoi manuel de l'e-mail ({$s['id']})"); send(502, ['error' => "Le serveur d'e-mail d'OVH a refusé l'envoi" . (!empty($GLOBALS['ma_mail_err']) ? ' : ' . $GLOBALS['ma_mail_err'] . (str_contains($GLOBALS['ma_mail_err'], '535') ? " (mot de passe de la boîte nft@ incorrect dans config.php ?)" : '') : '') . ". Réessaie dans quelques minutes ; si ça continue, envoie-moi ce message."]); }
             q("UPDATE ma_submissions SET mail_status = 'sent' WHERE id = ?", [$s['id']]);
             log_line("E-mail d'achat envoyé à la main ({$s['id']})");
             $e = (string) $s['email']; $at = strpos($e, '@');

@@ -225,15 +225,44 @@ function claim_expire(): void {
     }
 }
 function send_mail(string $to, string $subject, string $html, string $text): bool {
-    $from = mail_from(); $b = 'b' . bin2hex(random_bytes(8));
-    $headers = ['From: mosaic.army <' . $from . '>', 'Reply-To: ' . $from, 'MIME-Version: 1.0', "Content-Type: multipart/alternative; boundary=\"$b\""];
+    $from = mail_from(); $b = 'b' . bin2hex(random_bytes(8)); $dom = substr(strrchr($from, '@') ?: '@mosaic.army', 1);
+    $headers = ['From: mosaic.army <' . $from . '>', 'Reply-To: ' . $from, 'Date: ' . date(DATE_RFC2822), 'Message-ID: <' . bin2hex(random_bytes(12)) . '@' . $dom . '>',
+        'MIME-Version: 1.0', "Content-Type: multipart/alternative; boundary=\"$b\""];
     $body = "--$b\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($text))
           . "--$b\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($html)) . "--$b--\r\n";
     $subj = '=?UTF-8?B?' . base64_encode($subject) . '?=';
     $dir = (string) cfg('mail.dir', '');   // essais en local : le message est écrit dans un fichier au lieu d'être envoyé
     if ($dir !== '') { if (!is_dir($dir)) @mkdir($dir, 0750, true);
         return (bool) file_put_contents("$dir/" . now_ms() . '-' . preg_replace('/[^a-z0-9@.]/i', '_', $to) . '.eml', "To: $to\r\nSubject: $subj\r\n" . implode("\r\n", $headers) . "\r\n\r\n$body"); }
+    // envoi conseillé par OVH : SMTP authentifié avec la boîte nft@ (meilleure délivrabilité, signature DKIM) ; sinon la fonction mail() de l'hébergement
+    if (cfg('mail.smtp.pass')) {
+        try { smtp_send($from, $to, "To: $to\r\nSubject: $subj\r\n" . implode("\r\n", $headers) . "\r\n\r\n" . $body); return true; }
+        catch (Throwable $e) { $GLOBALS['ma_mail_err'] = $e->getMessage(); log_line('SMTP : ' . $e->getMessage()); return false; }
+    }
     return @mail($to, $subj, $body, implode("\r\n", $headers), '-f' . $from);
+}
+function smtp_send(string $from, string $to, string $data): void {
+    $host = (string) cfg('mail.smtp.host', 'smtp.mail.ovh.net'); $port = (int) cfg('mail.smtp.port', 465);
+    $secure = (string) cfg('mail.smtp.secure', 'ssl');   // « ssl » (port 465) ; « none » seulement pour les essais en local
+    $fp = @stream_socket_client(($secure === 'ssl' ? 'ssl://' : 'tcp://') . "$host:$port", $errno, $errstr, 15);
+    if (!$fp) throw new RuntimeException("connexion à $host:$port impossible ($errstr)");
+    stream_set_timeout($fp, 20);
+    $read = function () use ($fp) { $out = ''; while (($l = fgets($fp, 1024)) !== false) { $out .= $l; if (strlen($l) < 4 || $l[3] === ' ') break; } return $out; };
+    $cmd = function (?string $c, array $ok) use ($fp, $read) {
+        if ($c !== null) fwrite($fp, $c . "\r\n");
+        $r = $read(); $code = (int) substr($r, 0, 3);
+        if (!in_array($code, $ok, true)) throw new RuntimeException('le serveur a répondu « ' . trim(substr($r, 0, 160)) . ' »' . ($c !== null && preg_match('/^(EHLO|MAIL|RCPT|DATA)/', $c) ? ' à ' . strtok($c, ':') : ''));
+        return $r;
+    };
+    try {
+        $cmd(null, [220]);
+        $cmd('EHLO ' . (parse_url(public_url(), PHP_URL_HOST) ?: 'mosaic.army'), [250]);
+        $cmd('AUTH LOGIN', [334]); $cmd(base64_encode((string) cfg('mail.smtp.user', $from)), [334]); $cmd(base64_encode((string) cfg('mail.smtp.pass')), [235]);
+        $cmd("MAIL FROM:<$from>", [250]); $cmd("RCPT TO:<$to>", [250, 251]); $cmd('DATA', [354]);
+        $data = preg_replace('/^\./m', '..', str_replace(["\r\n", "\n"], ["\n", "\r\n"], $data));
+        fwrite($fp, $data . "\r\n.\r\n"); $cmd(null, [250]);
+        $cmd('QUIT', [221]);
+    } finally { fclose($fp); }
 }
 /** E-mails après l'achat : tout de suite si le NFT est à réclamer, sinon une fois les NFT créés (2 h au plus tard). */
 function run_mails(int $max): int {
