@@ -369,8 +369,9 @@
   // pas précédents : d'abord mes propres pas mis de côté, puis la marche, puis le robot
   // calque : uniquement tes propres pas déjà dessinés dans la série (les pas des autres peuvent encore changer)
   function prevPx(k){ if (fixMode) return null; const i = (editIdx ?? batch.length) - k; return i >= 0 ? batch[i] : null; }
+  let hideMine = false;   // masquer un instant son dessin pour bien voir la pose du robot
   function renderEd(){
-    const d = pxImage(px);
+    const d = pxImage(hideMine ? new Uint8Array(N) : px);
     const tint = [[234,50,60,.32],[234,50,60,.18],[234,50,60,.1]];
     for (let k = Math.min(onion,3); k >= 1; k--){
       const g = prevPx(k); if (!g) continue;
@@ -388,9 +389,9 @@
         d.data[i*4+1] = Math.round(d.data[i*4+1]*(1-a) + (c[1]*.4+gg*.6)*a);
         d.data[i*4+2] = Math.round(d.data[i*4+2]*(1-a) + (c[2]*.4+b*.6)*a); }
     }
-    if (showGuide){
+    if (showGuide || hideMine){
       const g = GUIDE[poseOf(editSlot())], b = [0,152,220];
-      for (let i=0;i<N;i++) if (g[i] && px[i]===0){ const a = g[i]===1 ? .5 : .14;
+      for (let i=0;i<N;i++) if (g[i] && (hideMine || px[i]===0)){ const a = g[i]===1 ? .5 : .14;
         for (let c=0;c<3;c++) d.data[i*4+c] = Math.round(d.data[i*4+c]*(1-a) + b[c]*a); }
     }
     octx.putImageData(d,0,0);
@@ -484,8 +485,9 @@
   }
   $("zoomReset").onclick = () => { zoom = { s:1, x:0, y:0 }; applyZoom(); };
   wrap.addEventListener("pointerdown", e => {
-    if (e.target.id === "zoomReset" || e.target.id === "guideChip" || e.target.closest("#editTag")) return;
+    if (e.target.id === "zoomReset" || e.target.id === "guideChip" || e.target.id === "mineChip" || e.target.closest("#editTag")) return;
     e.preventDefault();
+    if (hideMine){ setHideMine(false); return; }   // on ne dessine pas à l'aveugle : un toucher fait réapparaître le dessin
     // tout premier dessin : on explique d'abord le robot (une seule fois)
     if (!fixMode && !store.get("mosaic-howto")){ openHow(); return; }
     if (e.pointerType === "touch"){
@@ -518,7 +520,7 @@
   // curseur : le carré de pixels que le pinceau va toucher (taille 1 = 1 pixel, 2 = 2 × 2, 3 = 3 × 3)
   const brushCur = $("brushCur");
   function moveBrushCur(e){
-    if (e.pointerType === "touch" || (e.target && e.target.closest && e.target.closest("#editTag, #zoomReset, #guideChip"))){ brushCur.classList.add("hidden"); return; }
+    if (e.pointerType === "touch" || (e.target && e.target.closest && e.target.closest("#editTag, #zoomReset, #guideChip, #mineChip"))){ brushCur.classList.add("hidden"); return; }
     const [x, y] = cell(e), s = (tool === "fill" || tool === "pick") ? 1 : size, o = Math.floor((s - 1) / 2);
     const x0 = Math.max(0, x - o), y0 = Math.max(0, y - o), x1 = Math.min(W, x - o + s), y1 = Math.min(H, y - o + s);
     Object.assign(brushCur.style, { left: x0 / W * 100 + "%", top: y0 / H * 100 + "%", width: (x1 - x0) / W * 100 + "%", height: (y1 - y0) / H * 100 + "%" });
@@ -583,6 +585,10 @@
   $("guide").onchange = e => { showGuide=e.target.checked; renderEd(); syncGuideChip(); };
   $("guideChip").onclick = e => { e.stopPropagation(); $("guide").click(); };
   syncGuideChip();
+  function setHideMine(v){ hideMine = v; syncMineChip(); renderEd(); }
+  function syncMineChip(){ const c = $("mineChip"); c.textContent = hideMine ? "✎ " + t("afficher mon dessin") : "◌ " + t("masquer mon dessin"); c.classList.toggle("off", hideMine); }
+  $("mineChip").onclick = e => { e.stopPropagation(); setHideMine(!hideMine); };
+  syncMineChip();
 
   document.addEventListener("keydown", e => {
     if (e.target.tagName==="INPUT") return;
@@ -1671,7 +1677,7 @@
 
   /* ---------- LANGUE ---------- */
   function applyLang(){
-    I18N.applyStatic(); if ($("guideChip")) $("guideChip").textContent = "👁 " + t(showGuide ? "robot guide · masquer" : "afficher le robot guide");
+    I18N.applyStatic(); if ($("guideChip")) $("guideChip").textContent = "👁 " + t(showGuide ? "robot guide · masquer" : "afficher le robot guide"); if ($("mineChip")) syncMineChip();
     document.querySelectorAll(".langSw button").forEach(x => x.classList.toggle("on", x.dataset.lang === I18N.lang));
     document.querySelectorAll(".unitPrice").forEach(x => x.textContent = euros(1));
     document.querySelectorAll(".nextPrice").forEach(x => x.textContent = nextPrice());

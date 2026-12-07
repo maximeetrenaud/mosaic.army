@@ -155,7 +155,7 @@
     "⤓ timelapse du dessin (10 s)": "⤓ drawing timelapse (10 s)",
     " Tu vas recevoir un e-mail avec un lien pour récupérer tes NFT dans ton portefeuille Solana, quand tu veux pendant 1 an.": " You'll receive an email with a link to claim your NFTs into your Solana wallet, whenever you like for 1 year.",
     " Tu vas recevoir un e-mail avec un lien pour récupérer ton NFT dans ton portefeuille Solana, quand tu veux pendant 1 an.": " You'll receive an email with a link to claim your NFT into your Solana wallet, whenever you like for 1 year.",
-    "✎ corriger mon pas": "✎ fix my step", "✎ demander une modification": "✎ ask for a change", "Modification du pas n°{s}": "Change to step #{s}",
+    "✎ corriger mon pas": "✎ fix my step", "masquer mon dessin": "hide my drawing", "afficher mon dessin": "show my drawing", "✎ demander une modification": "✎ ask for a change", "Modification du pas n°{s}": "Change to step #{s}",
     "Bonjour,\n\nJe voudrais modifier mon pas n°{s}.\nCe que je voudrais changer : \n\nMerci !": "Hello,\n\nI would like to change my step #{s}.\nWhat I would like to change: \n\nThank you!", "Timelapse du pas n°{s}": "Timelapse of step #{s}",
     "La création de ce dessin, pixel après pixel, en 10 secondes.": "How this drawing was made, pixel by pixel, in 10 seconds.",
     "Chargement du dessin…": "Loading the drawing…", "pas introuvable": "step not found",
