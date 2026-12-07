@@ -394,11 +394,11 @@ try {
             'nft' => "f.nft_status IN ('failed','retry','pending')"][$filter] ?? '1 = 1';
         $args = [];
         if (isset($_GET['slot']) && ctype_digit((string) $_GET['slot'])) { $where .= ' AND f.slot = ?'; $args[] = (int) $_GET['slot']; }
-        $rows = q("SELECT f.*, (SELECT mail_status FROM ma_submissions s WHERE s.id = f.submission_id) AS mail, (SELECT COUNT(*) FROM ma_votes v WHERE v.frame_id = f.id) AS votes, (SELECT COUNT(*) FROM ma_reports r WHERE r.frame_id = f.id) AS reports
+        $rows = q("SELECT f.*, (SELECT mail_status FROM ma_submissions s WHERE s.id = f.submission_id) AS mail, (SELECT CASE WHEN s.email IS NULL OR s.email = '' THEN 0 ELSE 1 END FROM ma_submissions s WHERE s.id = f.submission_id AND s.status = 'paid') AS has_email, (SELECT COUNT(*) FROM ma_votes v WHERE v.frame_id = f.id) AS votes, (SELECT COUNT(*) FROM ma_reports r WHERE r.frame_id = f.id) AS reports
                    FROM ma_frames f WHERE $where ORDER BY f.seq DESC LIMIT " . ($per + 1) . ' OFFSET ' . ($page * $per), $args)->fetchAll();
         $more = count($rows) > $per; if ($more) array_pop($rows);
         $frames = array_map(fn($f) => ['id' => $f['id'], 'position' => (int) $f['slot'], 'name' => $f['name'], 'country' => $f['country'], 't' => (int) $f['t'], 'status' => $f['status'], 'px' => $f['px'],
-            'votes' => (int) $f['votes'], 'reports' => (int) $f['reports'], 'mail' => (string) $f['mail'], 'nft' => ['status' => $f['nft_status'], 'error' => $f['nft_error'], 'attempts' => (int) $f['nft_attempts']]], $rows);
+            'votes' => (int) $f['votes'], 'reports' => (int) $f['reports'], 'mail' => (string) $f['mail'], 'hasEmail' => $f['has_email'] === null ? null : (int) $f['has_email'], 'nft' => ['status' => $f['nft_status'], 'error' => $f['nft_error'], 'attempts' => (int) $f['nft_attempts']]], $rows);
         $stats = cache_get('adminstats', 10000, function () {
             $count = fn(string $st) => (int) q('SELECT COUNT(*) FROM ma_submissions WHERE status = ?', [$st])->fetchColumn();
             $now = now_ms();
@@ -491,10 +491,17 @@ try {
         cache_clear();
         send_then(200, ['ok' => true, 'count' => $n], fn() => run_nft(20));
     }
-    if (preg_match('#^admin/frames/([a-f0-9]{12})/(remove|restore|keep|retry-nft|burn|move|allow-fix|hide|claim-link|resend-mail)$#', $r, $m) && method('POST')) {
+    if (preg_match('#^admin/frames/([a-f0-9]{12})/(remove|restore|keep|retry-nft|burn|move|allow-fix|hide|claim-link|resend-mail|set-email)$#', $r, $m) && method('POST')) {
         admin_check();
         $f = q('SELECT id, slot, status, nft_status, nft_id, submission_id FROM ma_frames WHERE id = ?', [$m[1]])->fetch();
         if (!$f) send(404, ['error' => 'Pas introuvable']);
+        if ($m[2] === 'set-email') {   // retrouver l'e-mail d'un ancien achat (effacé par les premières versions du site ; il est dans Stripe)
+            $e = trim((string) (body_json()['email'] ?? ''));
+            if (!is_email($e)) send(400, ['error' => 'Cet e-mail ne semble pas valide.']);
+            q("UPDATE ma_submissions SET email = ? WHERE id = ? AND status = 'paid'", [$e, $f['submission_id']]);
+            log_line("E-mail ajouté à la main pour l'achat du pas n°{$f['slot']}");
+            send(200, ['ok' => true]);
+        }
         if ($m[2] === 'claim-link') {   // lien de réclamation des NFT, à renvoyer à l'auteur
             $lang = (string) q('SELECT lang FROM ma_submissions WHERE id = ?', [$f['submission_id']])->fetchColumn();
             send(200, ['ok' => true, 'url' => claim_url($f['submission_id'], $lang === 'en' ? 'en' : 'fr')]);

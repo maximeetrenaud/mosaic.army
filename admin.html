@@ -174,6 +174,7 @@
       // NFT d'avant le 4/12/2026 coincé dans un portefeuille e-mail Crossmint : le recréer dans un vrai portefeuille
       if (f.status==="live") acts.append(action("Masquer", f.id, "hide"));
       if (f.nft && f.nft.status==="claim") acts.append(linkBtn("Copier le lien de réclamation", f.id, "claim-link"));
+      if (f.hasEmail === 0) acts.append(emailBox(f.id));
       if (f.mail) acts.append(mailBtn(f.mail==="sent" ? "Renvoyer l'e-mail d'achat" : "Envoyer l'e-mail d'achat", f.id));
       if (f.status==="live" || f.status==="hidden") acts.append(fixBox(f.id));
       row.append(thumb(f.px), info, acts); list.append(row);
@@ -211,6 +212,18 @@
       catch(e){ msg.textContent = e.message; b.disabled = false; armed = false; b.classList.remove("armed"); b.textContent = "Recréer le NFT dans ce portefeuille"; }
     };
     box.append(inp, b, msg); return box;
+  }
+  // anciens achats : l'e-mail avait été effacé ; on le remet à la main (il est dans Stripe)
+  function emailBox(id){
+    const box = document.createElement("form"); box.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center";
+    const inp = Object.assign(document.createElement("input"), { type: "email", placeholder: "e-mail de l'acheteur (manquant)", required: true });
+    inp.style.cssText = "flex:1;min-width:200px;font:inherit;padding:6px";
+    const b = Object.assign(document.createElement("button"), { className: "btn", textContent: "Enregistrer l'e-mail" });
+    box.append(inp, b);
+    box.onsubmit = async e => { e.preventDefault(); b.disabled = true;
+      try { await call(`/api/admin/frames/${id}/set-email`, "POST", { email: inp.value.trim() }); await load(); }
+      catch(err){ $("err").textContent = err.message; b.disabled = false; } };
+    return box;
   }
   // e-mail d'achat : envoyé tout de suite, le bouton affiche le résultat
   function mailBtn(label, id){
