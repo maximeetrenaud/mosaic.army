@@ -255,21 +255,15 @@
       <h2 class="px" id="gTitle" data-i18n="g.h">Galerie</h2>
       <div class="gModes" role="group" aria-label="Ordre de la galerie"><button class="chip on" data-gm="order"><span data-i18n="g.order">dans l'ordre</span></button><button class="chip" data-gm="top"><span data-i18n="g.top">les plus aimés</span></button></div>
     </div>
-    <p class="note" data-i18n="g.p">Tous les pas, par paquets de 8 : un paquet, c'est un cycle de marche complet, de la pose 1 à la pose 8. Donne un cœur à tes préférés — clique sur un dessin pour ouvrir sa fiche.</p>
+    <p class="note" data-i18n="g.p">Toute la collection, par paquets de 8 : un paquet, c'est un cycle de marche complet, de la pose 1 à la pose 8. Fais défiler pour tout voir, donne un cœur à tes préférés — clique sur un dessin pour ouvrir sa fiche.</p>
     <div class="gNav">
-      <button class="chip" id="gFirst" title="Premier paquet" aria-label="Premier paquet">⇤</button>
-      <button class="chip" id="gPrev" title="Paquet précédent" aria-label="Paquet précédent">◀</button>
       <span class="gPos px" id="gPos"></span>
-      <button class="chip" id="gNext" title="Paquet suivant" aria-label="Paquet suivant">▶</button>
-      <button class="chip" id="gLast" title="Derniers pas" aria-label="Derniers pas">⇥</button>
+      <button class="chip" id="gFirst"><span data-i18n="g.first">⇤ début</span></button>
+      <button class="chip" id="gLast"><span data-i18n="g.last">derniers pas ⇥</span></button>
       <button class="chip" id="gRand"><span data-i18n="g.rand">au hasard</span></button>
       <form id="gJump" class="gJump"><input id="gJumpQ" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="aller au pas n°" data-i18n-ph="g.jump" aria-label="Aller au pas numéro"><button class="chip" data-i18n="g.go">ok</button></form>
     </div>
-    <div class="gBody">
-      <div class="gPlay" id="gPlay"><canvas id="gAnim" width="54" height="96"></canvas><div class="note" id="gAnimL"></div></div>
-      <div class="gGrid" id="gGrid"></div>
-    </div>
-    <p class="note gHint" data-i18n="g.hint">← → au clavier · glisse sur mobile</p>
+    <div class="gList" id="gGrid"></div>
   </div>
 </div>
 

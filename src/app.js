@@ -1156,108 +1156,173 @@
   }
   setInterval(() => { if (!document.hidden) loadCountries(); }, 300000);
 
-  /* ---------- GALERIE : tous les pas, 8 par 8 (un cycle de marche complet), pour voter ---------- */
-  const GP = 8;
-  let gOpen = false, gMode = "order", gPage = 0, gTop = { page: 0, items: [], more: false }, gTimer = null, gSlots = [], gSeq = 0;
+  /* ---------- GALERIE : tous les pas comme une collection, par paquets de 8 (un cycle de marche complet), en défilement continu ---------- */
+  const GP = 8, G_BATCH = 3;
+  let gOpen = false, gMode = "order", gPage = 0, gTop = { page: 0, items: [], more: false }, gTimer = null, gSeq = 0;
+  let gFrom = 0, gTo = 0, gBusy = false, gTick = 0, gPosT = null;
+  const gVisible = new Set();   // paquets à l'écran : seuls eux s'animent
   const gPages = () => Math.max(1, Math.ceil(maxSlot / GP));
   const gRoute = () => B.galleryRoute ? B.galleryRoute(gMode === "order" ? gPage + 1 : 0) : "#galerie";
+  const gScroller = () => $("gallery");
+  const gList = () => $("gGrid");
+  const packSlots = p => { const a = p * GP + 1, out = []; for (let s = a; s < a + GP && s <= Math.max(maxSlot, 1); s++) out.push(s); return out; };
+  let gObs = null;
   function openGallery(page){
     gOpen = true; setPlaying(false);
     if (page === null || page === undefined) page = Math.floor(idx / GP);   // par défaut : là où en est la marche
-    gPage = Math.max(0, Math.min(gPages() - 1, page));
     $("gallery").classList.remove("hidden"); document.body.classList.add("gLock");
-    loadGallery(); $("gBack").focus();
+    gStart(page); $("gBack").focus();
   }
   function closeGallery(){
-    gOpen = false; clearInterval(gTimer); gTimer = null;
+    gOpen = false; clearInterval(gTimer); gTimer = null; gVisible.clear();
     $("gallery").classList.add("hidden"); document.body.classList.remove("gLock");
     try { history.replaceState(null, "", B.routeFor ? B.routeFor(0) : location.pathname); } catch(e){}
     setPlaying(true);
   }
-  // charge le paquet affiché (et prépare le suivant)
-  async function loadGallery(){
+  // (re)part d'un paquet : la liste se remplit ensuite vers le haut et vers le bas au fil du défilement
+  function gStart(page){
     const my = ++gSeq;
-    $("gallery").classList.toggle("noplay", gMode !== "order");
     document.querySelectorAll("[data-gm]").forEach(b => b.classList.toggle("on", b.dataset.gm === gMode));
-    try { history.replaceState(null, "", gRoute()); } catch(e){}
+    $("gallery").classList.toggle("noplay", gMode !== "order");
+    gList().innerHTML = ""; gVisible.clear();
+    if (gObs) gObs.disconnect();
+    gObs = new IntersectionObserver(es => { for (const e of es){ const p = +e.target.dataset.p; if (e.isIntersecting) gVisible.add(p); else gVisible.delete(p); } gUpdatePos(); }, { root: gScroller(), threshold: 0.25 });
     if (gMode === "order"){
-      const a = gPage * GP + 1; gSlots = []; for (let s = a; s < a + GP && s <= Math.max(maxSlot, 1); s++) gSlots.push(s);
-      paintGallery();
-      await ensureRange(a, a + GP - 1);
-      if (my !== gSeq) return;
-      want(chunkOf(Math.min(maxSlot, a + GP)));
+      gPage = Math.max(0, Math.min(gPages() - 1, page || 0)); gFrom = gTo = gPage;
+      if (!maxSlot){ gList().append(el("p",{className:"note",textContent:t("aucun pas pour l'instant")})); gUpdatePos(); return; }
+      gAppend(my).then(() => { if (my === gSeq){ const sec = gList().querySelector(`[data-p="${gPage}"]`); if (sec) gScroller().scrollTop = sec.offsetTop - 8; gFill(); } });
     } else {
-      paintGallery();
-      try { const r = await B.topPage(gTop.page * GP, GP); if (my !== gSeq) return; gTop.items = r.top; gTop.more = r.more; } catch(e){ toast(e.message); }
-      gSlots = gTop.items.map(x => x.slot);
-      for (const s of gSlots) await ensureRange(s, s);
-      if (my !== gSeq) return;
+      gTop = { page: 0, items: [], more: true }; gFrom = 0; gTo = 0;
+      gScroller().scrollTop = 0; gAppend(my);
     }
-    paintGallery();
+    clearInterval(gTimer); gTimer = setInterval(gAnimate, 1000 / FPS);
+    gUpdatePos();
   }
+  // une section = un paquet de 8 (ordre) ou 8 places du classement
+  function gSection(p, slots, ranks){
+    const order = gMode === "order";
+    const sec = el("section",{className:"gPack"}); sec.dataset.p = p;
+    const head = el("div",{className:"gPackHead"});
+    if (order){
+      const a = p * GP + 1, z = Math.min(Math.max(maxSlot, a), a + GP - 1);
+      const cv = el("canvas",{width:W,height:H,className:"gPackAnim"}); cv.title = t("le cycle de 8 en mouvement");
+      head.append(cv, el("div",{className:"gPackT px",textContent:t("pas {a} à {z}", { a: nf(a), z: nf(z) })}), el("div",{className:"note",textContent:t("paquet {p} / {n}", { p: nf(p + 1), n: nf(gPages()) })}));
+    } else head.append(el("div",{className:"gPackT px",textContent:t("classement : n°{a} à {z}", { a: ranks[0], z: ranks[ranks.length - 1] })}));
+    const grid = el("div",{className:"gGridRow"});
+    sec.append(head, grid); sec._slots = slots; sec._ranks = ranks;
+    gPaintSection(sec);
+    return sec;
+  }
+  function gCard(slot, rank){
+    const f = frameAt(slot);
+    const cv = canvasOf(slotImage(slot));
+    const img = el("button",{className:"gImg",title:t("Ouvrir la fiche de ce pas")}, cv); img.setAttribute("aria-label", t("Pas n°{s}", { s: slot }));
+    img.onclick = () => openFiche(slot);
+    const info = el("div",{className:"gInfo"});
+    if (f === undefined) info.append(t("pas n°{s}", { s: nf(slot) }), el("br"), t("Chargement…"));
+    else if (f) info.append((rank ? `#${rank} · ` : "") + t("pas n°{s}", { s: nf(slot) }), el("br"), el("b",{textContent:f.name||anon()}), fromC(f.c));
+    else info.append(t("pas n°{s}", { s: nf(slot) }), el("br"), t("en attente d'un dessin (pose {p}/8)", { p: poseOf(slot) + 1 }));
+    const card = el("div",{className:"gCard" + (f ? "" : " robot")}, img, info);
+    if (f){
+      const mine = myVotes.has(f.id);
+      const h = el("button",{className:"chip heart" + (mine ? " on" : ""), textContent:(mine ? "♥ " : "♡ ") + (f.v || 0), title:t("Coup de cœur pour ce pas")});
+      h.setAttribute("aria-pressed", mine ? "true" : "false");
+      h.onclick = () => vote(f);
+      card.append(h);
+    }
+    return card;
+  }
+  function gPaintSection(sec){
+    const grid = sec.querySelector(".gGridRow"); grid.innerHTML = "";
+    sec._slots.forEach((slot, i) => grid.append(gCard(slot, sec._ranks ? sec._ranks[i] : 0)));
+  }
+  // charge et ajoute la suite (en bas)
+  async function gAppend(my){
+    if (gBusy) return; gBusy = true;
+    try {
+      if (gMode === "order"){
+        const end = Math.min(gPages(), gTo + G_BATCH); if (gTo >= end) return;
+        const secs = []; for (let p = gTo; p < end; p++){ const sec = gSection(p, packSlots(p)); secs.push(sec); gList().append(sec); gObs.observe(sec); }
+        gTo = end;
+        await ensureRange(secs[0]._slots[0], secs[secs.length - 1]._slots.slice(-1)[0]);
+        if (my !== gSeq) return; secs.forEach(gPaintSection);
+      } else {
+        if (!gTop.more) return;
+        const r = await B.topPage(gTop.page * GP, GP); if (my !== gSeq) return;
+        gTop.more = r.more;
+        if (!r.top.length && !gTop.page){ gList().append(el("p",{className:"note",textContent:t("Pas encore de coup de cœur. Passe en « dans l'ordre » pour voter.")})); return; }
+        const slots = r.top.map(x => x.slot), ranks = slots.map((_, i) => gTop.page * GP + i + 1);
+        const sec = gSection(gTop.page, slots, ranks); gList().append(sec); gObs.observe(sec); gTop.page++;
+        for (const s of slots) await ensureRange(s, s);
+        if (my !== gSeq) return; gPaintSection(sec);
+      }
+    } catch(e){ toast(e.message || String(e)); }
+    finally { gBusy = false; }
+    if (my === gSeq) setTimeout(gFill, 50);
+  }
+  // charge les paquets d'avant (en haut), sans faire sauter l'écran
+  async function gPrepend(my){
+    if (gBusy || gMode !== "order" || gFrom <= 0) return; gBusy = true;
+    try {
+      const start = Math.max(0, gFrom - G_BATCH), sc = gScroller(), h0 = sc.scrollHeight, first = gList().firstChild, secs = [];
+      for (let p = start; p < gFrom; p++){ const sec = gSection(p, packSlots(p)); secs.push(sec); gList().insertBefore(sec, first); gObs.observe(sec); }
+      sc.scrollTop += sc.scrollHeight - h0;
+      gFrom = start;
+      await ensureRange(secs[0]._slots[0], secs[secs.length - 1]._slots.slice(-1)[0]);
+      if (my !== gSeq) return;
+      const h1 = sc.scrollHeight; secs.forEach(gPaintSection); sc.scrollTop += sc.scrollHeight - h1;
+    } finally { gBusy = false; }
+  }
+  // tant que le bas (ou le haut) de la liste est en vue, on en charge davantage
+  function gFill(){
+    if (!gOpen || gBusy) return;
+    const sc = gScroller(), my = gSeq;
+    if (sc.scrollTop + sc.clientHeight > sc.scrollHeight - 900) { if (gMode === "order" ? gTo < gPages() : gTop.more) { gAppend(my); return; } }
+    if (gMode === "order" && sc.scrollTop < 500 && gFrom > 0) gPrepend(my);
+  }
+  // le paquet en haut de l'écran : affiché dans la barre et dans l'adresse
+  function gUpdatePos(){
+    if (!gOpen) return;
+    if (gMode === "order"){
+      const sc = gScroller(), top = sc.scrollTop + 80;
+      let cur = gFrom; for (const sec of gList().children) { if (sec.dataset && sec.dataset.p !== undefined && sec.offsetTop <= top) cur = +sec.dataset.p; }
+      gPage = cur;
+      const a = gPage * GP + 1, z = Math.min(maxSlot, a + GP - 1);
+      $("gPos").textContent = maxSlot ? t("pas {a} à {z} · sur {n}", { a: nf(a), z: nf(Math.max(a, z)), n: nf(maxSlot) }) : t("aucun pas pour l'instant");
+    } else $("gPos").textContent = t("les plus aimés, du premier au dernier");
+    clearTimeout(gPosT); gPosT = setTimeout(() => { try { if (gOpen) history.replaceState(null, "", gRoute()); } catch(e){} }, 400);
+  }
+  // chaque paquet visible joue son cycle de 8 ; la carte en cours est soulignée
+  function gAnimate(){
+    if (!gOpen || gMode !== "order" || document.hidden) return;
+    gTick++;
+    for (const p of gVisible){
+      const sec = gList().querySelector(`[data-p="${p}"]`); if (!sec) continue;
+      const k = gTick % sec._slots.length, cv = sec.querySelector(".gPackAnim");
+      if (cv) cv.getContext("2d").putImageData(slotImage(sec._slots[k]), 0, 0);
+      [...sec.querySelector(".gGridRow").children].forEach((c, j) => c.classList.toggle("playing", j === k));
+    }
+  }
+  // données mises à jour (votes, pas chargés) : on repeint ce qui est affiché
   function paintGallery(){
     if (!gOpen) return;
-    const order = gMode === "order";
-    if (order){
-      const a = gPage * GP + 1, z = Math.min(maxSlot, a + GP - 1);
-      $("gPos").textContent = maxSlot ? t("paquet {p} / {n} · pas {a} à {z}", { p: nf(gPage + 1), n: nf(gPages()), a: nf(a), z: nf(Math.max(a, z)) }) : t("aucun pas pour l'instant");
-      $("gPrev").disabled = $("gFirst").disabled = gPage === 0;
-      $("gNext").disabled = $("gLast").disabled = gPage >= gPages() - 1;
-    } else {
-      const a = gTop.page * GP + 1;
-      $("gPos").textContent = gTop.items.length ? t("classement : n°{a} à {z}", { a, z: a + gTop.items.length - 1 }) : t("pas encore de coup de cœur");
-      $("gPrev").disabled = $("gFirst").disabled = gTop.page === 0;
-      $("gNext").disabled = !gTop.more; $("gLast").disabled = true;
-    }
-    const grid = $("gGrid"); grid.innerHTML = "";
-    if (!order && !gTop.items.length){ grid.append(el("p",{className:"note",textContent:t("Pas encore de coup de cœur. Passe en « dans l'ordre » pour voter.")})); }
-    gSlots.forEach((slot, i) => {
-      const f = frameAt(slot);
-      const cv = canvasOf(slotImage(slot));
-      const img = el("button",{className:"gImg",title:t("Ouvrir la fiche de ce pas")}, cv); img.setAttribute("aria-label", t("Pas n°{s}", { s: slot }));
-      img.onclick = () => openFiche(slot);
-      const info = el("div",{className:"gInfo"});
-      if (f === undefined) info.append(t("pas n°{s}", { s: nf(slot) }), el("br"), t("Chargement…"));
-      else if (f) info.append((order ? "" : `#${gTop.page * GP + i + 1} · `) + t("pas n°{s}", { s: nf(slot) }), el("br"), el("b",{textContent:f.name||anon()}), fromC(f.c));
-      else info.append(t("pas n°{s}", { s: nf(slot) }), el("br"), t("en attente d'un dessin (pose {p}/8)", { p: poseOf(slot) + 1 }));
-      const card = el("div",{className:"gCard" + (f ? "" : " robot")}, img, info);
-      if (f){
-        const mine = myVotes.has(f.id);
-        const h = el("button",{className:"chip heart" + (mine ? " on" : ""), textContent:(mine ? "♥ " : "♡ ") + (f.v || 0), title:t("Coup de cœur pour ce pas")});
-        h.setAttribute("aria-pressed", mine ? "true" : "false");
-        h.onclick = () => vote(f);
-        card.append(h);
-      }
-      grid.append(card);
-    });
-    // le cycle de 8 joue en boucle à côté (mode « dans l'ordre »)
-    clearInterval(gTimer); gTimer = null;
-    if (order && gSlots.length){
-      const ctx = $("gAnim").getContext("2d"); let k = 0;
-      const show = () => { const s = gSlots[k % gSlots.length]; ctx.putImageData(slotImage(s), 0, 0);
-        [...grid.children].forEach((c, j) => c.classList.toggle("playing", j === k % gSlots.length));
-        $("gAnimL").textContent = t("pas n°{s} · pose {p}/8", { s: nf(s), p: poseOf(s) + 1 }); k++; };
-      show(); gTimer = setInterval(show, 1000 / FPS);
-    }
+    for (const sec of gList().children) if (sec._slots) gPaintSection(sec);
+    gUpdatePos();
   }
-  function gStep(d){
-    if (gMode === "order"){ const p = Math.max(0, Math.min(gPages() - 1, gPage + d)); if (p !== gPage){ gPage = p; loadGallery(); } }
-    else { if (d < 0 && gTop.page > 0){ gTop.page--; loadGallery(); } else if (d > 0 && gTop.more){ gTop.page++; loadGallery(); } }
+  function gStep(d){   // flèches du clavier : un paquet plus haut ou plus bas
+    const sc = gScroller(), secs = [...gList().children].filter(x => x._slots);
+    const cur = secs.findIndex(x => +x.dataset.p === gPage), target = secs[Math.max(0, Math.min(secs.length - 1, cur + d))];
+    if (target) sc.scrollTo({ top: target.offsetTop - 8, behavior: "smooth" });
   }
+  $("gallery").addEventListener("scroll", () => { gUpdatePos(); gFill(); }, { passive: true });
   ["galleryBtn","galleryBtn2"].forEach(id => $(id).onclick = () => openGallery(null));
   $("gBack").onclick = closeGallery;
-  $("gPrev").onclick = () => gStep(-1); $("gNext").onclick = () => gStep(1);
-  $("gFirst").onclick = () => { if (gMode === "order"){ gPage = 0; } else gTop.page = 0; loadGallery(); };
-  $("gLast").onclick = () => { gPage = gPages() - 1; loadGallery(); };
-  $("gRand").onclick = () => { gMode = "order"; gPage = Math.floor(Math.random() * gPages()); loadGallery(); };
+  $("gFirst").onclick = () => { gMode = "order"; gStart(0); };
+  $("gLast").onclick = () => { gMode = "order"; gStart(gPages() - 1); };
+  $("gRand").onclick = () => { gMode = "order"; gStart(Math.floor(Math.random() * gPages())); };
   $("gJump").onsubmit = e => { e.preventDefault(); const n = parseInt($("gJumpQ").value.replace(/\D/g, ""), 10);
-    if (!n){ return; } gMode = "order"; gPage = Math.max(0, Math.min(gPages() - 1, Math.floor((n - 1) / GP))); $("gJumpQ").value = ""; $("gJumpQ").blur(); loadGallery(); };
-  document.querySelectorAll("[data-gm]").forEach(b => b.onclick = () => { if (gMode === b.dataset.gm) return; gMode = b.dataset.gm; gTop.page = 0; loadGallery(); });
-  // glisser du doigt pour changer de paquet
-  { let sx = null, sy = 0;
-    $("gGrid").addEventListener("touchstart", e => { if (e.touches.length === 1){ sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
-    $("gGrid").addEventListener("touchend", e => { if (sx === null) return; const t0 = e.changedTouches[0], dx = t0.clientX - sx, dy = t0.clientY - sy; sx = null;
-      if (Math.abs(dx) > 60 && Math.abs(dy) < 50) gStep(dx < 0 ? 1 : -1); }, { passive: true }); }
+    if (!n){ return; } gMode = "order"; $("gJumpQ").value = ""; $("gJumpQ").blur(); gStart(Math.floor((Math.min(n, Math.max(1, maxSlot)) - 1) / GP)); };
+  document.querySelectorAll("[data-gm]").forEach(b => b.onclick = () => { if (gMode === b.dataset.gm) return; gMode = b.dataset.gm; gStart(0); });
 
   /* ---------- PAGES LÉGALES (mentions, conditions de vente, confidentialité) ---------- */
   const LG_SLUG = { mentions: "mentions-legales", cgv: "cgv", privacy: "confidentialite" };
