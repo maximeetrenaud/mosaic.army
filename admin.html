@@ -108,7 +108,7 @@
     for (let i=0;i<N;i++){ const k=RGB[p[i]]; d.data[i*4]=k[0]; d.data[i*4+1]=k[1]; d.data[i*4+2]=k[2]; d.data[i*4+3]=255; }
     c.getContext("2d").putImageData(d,0,0); return c;
   }
-  const NFT_LABEL = { minted:["NFT envoyé","ok"], pending:["NFT en attente","warn"], retry:["NFT : nouvel essai prévu","warn"], failed:["NFT en échec","bad"], none:["sans NFT","muted"], cancelled:["NFT annulé","muted"], burned:["NFT détruit","muted"] };
+  const NFT_LABEL = { claim:["NFT à réclamer par l'auteur","muted"], minted:["NFT envoyé","ok"], pending:["NFT en attente","warn"], retry:["NFT : nouvel essai prévu","warn"], failed:["NFT en échec","bad"], none:["sans NFT","muted"], cancelled:["NFT annulé","muted"], burned:["NFT détruit","muted"] };
 
   async function load(){
     try {
@@ -171,6 +171,8 @@
       if (f.nft && f.nft.status==="minted" && f.status!=="live") acts.append(action("Détruire le NFT", f.id, "burn", true, "Irréversible : confirmer ?"));
       // NFT d'avant le 4/12/2026 coincé dans un portefeuille e-mail Crossmint : le recréer dans un vrai portefeuille
       if (f.status==="live") acts.append(action("Masquer", f.id, "hide"));
+      if (f.nft && f.nft.status==="claim") acts.append(linkBtn("Copier le lien de réclamation", f.id, "claim-link"));
+      if (f.mail) acts.append(action(f.mail==="sent" ? "Renvoyer l'e-mail d'achat" : f.mail==="pending" ? "E-mail d'achat en attente" : "Envoyer l'e-mail d'achat", f.id, "resend-mail"));
       if (f.status==="live" || f.status==="hidden") acts.append(fixBox(f.id));
       row.append(thumb(f.px), info, acts); list.append(row);
     }
@@ -207,6 +209,18 @@
       catch(e){ msg.textContent = e.message; b.disabled = false; armed = false; b.classList.remove("armed"); b.textContent = "Recréer le NFT dans ce portefeuille"; }
     };
     box.append(inp, b, msg); return box;
+  }
+  // lien à copier (réclamation des NFT)
+  function linkBtn(label, id, verb){
+    const b = Object.assign(document.createElement("button"),{className:"btn",textContent:label});
+    b.onclick = async () => {
+      b.disabled = true;
+      try { const r = await call(`/api/admin/frames/${id}/${verb}`, "POST");
+        try { await navigator.clipboard.writeText(r.url); b.textContent = "lien copié"; } catch(e){ window.prompt("Lien à copier :", r.url); } }
+      catch(e){ $("err").textContent = e.message; }
+      b.disabled = false;
+    };
+    return b;
   }
   function action(label, id, verb, danger, confirmText){
     const b = Object.assign(document.createElement("button"),{className:"btn"+(danger?" danger":""),textContent:label});

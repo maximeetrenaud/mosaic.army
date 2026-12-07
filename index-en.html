@@ -628,7 +628,7 @@
         <li>Huit personnes peuvent dessiner en même temps. Si la marche est pleine, tu attends ton tour dans la file — tu peux t'entraîner en attendant.</li>
         <li>Une case abandonnée montre le robot jusqu'à ce que quelqu'un la reprenne : la marche ne s'arrête jamais.</li>
         <li>Enchaîne plusieurs pas si tu veux. À partir de 3, prends le contrôle : fais danser, sauter, tomber le personnage — seule règle, ton dernier pas revient à la pose du guide pour ne pas briser la chaîne.</li>
-        <li>Ton premier pas coûte <span class="unitPrice">2 €</span>, chaque pas suivant de ta série seulement <span class="nextPrice">1 €</span> — le tout en un seul paiement. Chaque pas devient ton NFT, envoyé dans ton portefeuille Solana — ou gardé pour toi pendant 1 an si tu n'en as pas encore. Dès 2 pas, ta série te vaut en plus un NFT animé : ses pas en boucle, en GIF.</li>
+        <li>Ton premier pas coûte <span class="unitPrice">2 €</span>, chaque pas suivant de ta série seulement <span class="nextPrice">1 €</span> — le tout en un seul paiement. Chaque pas devient ton NFT, créé directement dans ton portefeuille Solana — si tu n'en as pas encore, tu reçois un lien par e-mail pour le récupérer quand tu veux, pendant 1 an. Dès 2 pas, ta série te vaut en plus un NFT animé : ses pas en boucle, en GIF.</li>
       </ul>
       <h3 class="px" data-i18n="about.h3">À qui appartient-elle ?</h3>
       <p data-i18n="about.p3">Chaque pas est un NFT, qui appartient à la personne qui l'a dessiné. L'œuvre appartient donc à tous ses créateurs à la fois, et à aucun en particulier. Pour la posséder en entier, il faudrait racheter chacun de ses pas, un par un, à chacun de ses auteurs — et pendant ce temps, d'autres pas viendraient s'ajouter. Posséder une œuvre, est-ce en détenir chaque morceau, ou en faire partie ?</p>
@@ -715,9 +715,9 @@
     <div class="field"><input id="mSigIn" maxlength="24" placeholder="ta signature : nom ou pseudo (obligatoire)" data-i18n-ph="msig.ph" autocomplete="nickname" aria-label="Ta signature, obligatoire">
       <p class="note" style="margin:6px 0 0" data-i18n="msig.n">Elle apparaît avec ton pas, dans les crédits et sur ton NFT.</p></div>
     <div class="field" id="emailField" style="margin-top:10px"><input id="email" type="email" placeholder="ton e-mail" data-i18n-ph="email.ph" autocomplete="email" aria-describedby="emailNote">
-      <p class="note" id="emailNote" style="margin:6px 0 0" data-i18n="email.n">Pour ta confirmation, et pour réclamer ton NFT si tu n'indiques pas de portefeuille. Elle n'est jamais affichée.</p></div>
+      <p class="note" id="emailNote" style="margin:6px 0 0" data-i18n="email.n">Pour ta confirmation, et pour recevoir le lien qui te permet de récupérer ton NFT. Elle n'est jamais affichée.</p></div>
     <div class="field" id="walletField" style="margin-top:10px"><input id="wallet" type="text" placeholder="adresse Solana (facultatif)" data-i18n-ph="wallet.ph" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="44" aria-describedby="walletNote">
-      <p class="note" id="walletNote" style="margin:6px 0 0" data-i18n="wallet.n">Si tu as un portefeuille Solana (Phantom…), ton NFT y arrive directement. Sinon, laisse vide : on le garde pour toi, et tu peux le réclamer pendant 1 an en écrivant à contact@mosaic.army avec ton adresse.</p></div>
+      <p class="note" id="walletNote" style="margin:6px 0 0" data-i18n="wallet.n">Si tu as un portefeuille Solana (Phantom…), ton NFT y arrive directement. Sinon, laisse vide : tu recevras un e-mail avec un lien pour le récupérer quand tu veux, pendant 1 an.</p></div>
     <label class="cgvBox" id="newsBox"><input type="checkbox" id="newsOk"> <span data-i18n="news.ok">Je veux bien recevoir de temps en temps des nouvelles de mosaic.army par e-mail (désinscription à tout moment).</span></label>
     <label class="cgvBox"><input type="checkbox" id="cgvOk"> <span data-i18n="cgv.ok">J'accepte les <a href="/cgv" data-legal="cgv">conditions générales de vente</a> et je demande que mon pas et mon NFT me soient fournis tout de suite : je renonce donc à mon droit de rétractation.</span></label>
     <div id="ts" style="margin-top:12px"></div>
@@ -843,7 +843,7 @@
     "La correction n'a pas pu être enregistrée.": "The fix couldn't be saved.",
     "Ton pas n°{s} a été mis de côté car il ne respecte pas les règles du site. Corrige-le d'ici le {d} : il sera vérifié avant de revenir dans la marche.": "Your step no. {s} was set aside because it doesn't follow the site's rules. Fix it by {d}: it will be checked before it returns to the walk.",
     "Merci ! Ta correction est enregistrée : elle sera vérifiée avant que ton pas revienne dans la marche.": "Thanks! Your fix is saved: it will be checked before your step returns to the walk.",
-    "Ce lien de correction n'est plus valable.": "This fix link is no longer valid.", "@gift.n": "+ an animated NFT of your series (its steps looping, as a GIF), included.", "ph:adresse Solana (facultatif)": "Solana address (optional)", "@wallet.n": "If you have a Solana wallet (Phantom…), your NFT goes straight into it. Otherwise leave it empty: we keep it for you, and you can claim it for 1 year by writing to contact@mosaic.army with your address.", "Cette adresse de portefeuille Solana ne semble pas valide.": "This Solana wallet address doesn't look valid.",
+    "Ce lien de correction n'est plus valable.": "This fix link is no longer valid.", "@gift.n": "+ an animated NFT of your series (its steps looping, as a GIF), included.", "ph:adresse Solana (facultatif)": "Solana address (optional)", "@wallet.n": "If you have a Solana wallet (Phantom…), your NFT goes straight into it. Otherwise leave it empty: you'll get an email with a link to claim it whenever you like, for 1 year.", "Cette adresse de portefeuille Solana ne semble pas valide.": "This Solana wallet address doesn't look valid.",
     "@zoom": "reset zoom",
     "@tool.pen": "pencil", "@tool.eraser": "eraser", "@tool.line": "line", "@tool.rect": "rectangle", "@tool.rectS": "rect.", "@tool.ellipse": "circle", "@tool.fill": "fill",
     "@tool.pick": "picker", "@tool.mirror": "mirror", "@tool.undo": "undo", "@tool.redo": "redo", "@tool.clear": "clear",
@@ -857,7 +857,7 @@
     "@about.h1": "A walk with a thousand hands",
     "@about.p1": "mosaic.army is an interactive, collective artwork. A character walks, and each of its steps is drawn by a different person. Like the Surrealists' exquisite corpse, everyone draws their step following only the robot: no one knows what the steps around theirs will look like.",
     "@about.h2": "How it works",
-    "@about.ul": "<li>Every square of the walk has its pose, from 1 to 8. Draw your step in pixel art following the robot in the background: your square is held for you while you draw.</li><li>Eight people can draw at the same time. If the walk is full, you wait your turn in the queue — you can practise in the meantime.</li><li>An abandoned square shows the robot until someone takes it over: the walk never stops.</li><li>Draw several steps in a row if you like. From 3 on, take control: make the character dance, jump, fall — the only rule is that your last step returns to the guide's pose so the chain isn't broken.</li><li>Your first step costs <span class=\"unitPrice\">€2</span>, each following step of your series only <span class=\"nextPrice\">€1</span> — all in a single payment. Each step becomes your NFT, sent to your Solana wallet — or kept for you for 1 year if you don't have one yet. From 2 steps, your series also earns you an animated NFT: its steps looping, as a GIF.</li>",
+    "@about.ul": "<li>Every square of the walk has its pose, from 1 to 8. Draw your step in pixel art following the robot in the background: your square is held for you while you draw.</li><li>Eight people can draw at the same time. If the walk is full, you wait your turn in the queue — you can practise in the meantime.</li><li>An abandoned square shows the robot until someone takes it over: the walk never stops.</li><li>Draw several steps in a row if you like. From 3 on, take control: make the character dance, jump, fall — the only rule is that your last step returns to the guide's pose so the chain isn't broken.</li><li>Your first step costs <span class=\"unitPrice\">€2</span>, each following step of your series only <span class=\"nextPrice\">€1</span> — all in a single payment. Each step becomes your NFT, created directly in your Solana wallet — if you don't have one yet, you get an email link to claim it whenever you like, for 1 year. From 2 steps, your series also earns you an animated NFT: its steps looping, as a GIF.</li>",
     "@about.h3": "Who does it belong to?",
     "@about.p3": "Every step is an NFT owned by the person who drew it. The work therefore belongs to all its creators at once, and to none of them in particular. To own it whole, you would have to buy back every one of its steps, one by one, from each of their authors — and meanwhile, new steps would keep being added. Does owning an artwork mean holding every piece of it, or being part of it?",
     "@about.h4": "A never-ending work",
@@ -867,7 +867,7 @@
     "@consent.p": "mosaic.army uses Google Tag Manager to count its visits. Do you accept these audience measurement cookies?",
     "@consent.no": "Decline", "@consent.yes": "Accept",
     "@m.signed": "signed",
-    "@email.n": "For your confirmation, and to claim your NFT if you don't enter a wallet. It's never displayed.",
+    "@email.n": "For your confirmation, and to receive the link to claim your NFT. It's never displayed.",
     "@news.ok": "I'd like to receive occasional news from mosaic.army by email (unsubscribe at any time).",
     "@mock.n": "<b>Test mode —</b> payment is simulated, nothing is charged.",
     "@stripe.n": "Secure payment by Stripe. You'll come straight back here afterwards.",
@@ -975,7 +975,11 @@
     "pas {a} à {b}": "steps {a} to {b}",
     "mosaic.army — une marche infinie dessinée pas à pas par des inconnus. Ajoute le tien : {u}": "mosaic.army — an endless walk drawn step by step by strangers. Add yours: {u}",
     "⤴ partager (image ou vidéo)": "⤴ share (image or video)",
-    "⤓ timelapse du dessin (10 s)": "⤓ drawing timelapse (10 s)", "Timelapse du pas n°{s}": "Timelapse of step #{s}",
+    "⤓ timelapse du dessin (10 s)": "⤓ drawing timelapse (10 s)",
+    " Tu vas recevoir un e-mail avec un lien pour récupérer tes NFT dans ton portefeuille Solana, quand tu veux pendant 1 an.": " You'll receive an email with a link to claim your NFTs into your Solana wallet, whenever you like for 1 year.",
+    " Tu vas recevoir un e-mail avec un lien pour récupérer ton NFT dans ton portefeuille Solana, quand tu veux pendant 1 an.": " You'll receive an email with a link to claim your NFT into your Solana wallet, whenever you like for 1 year.",
+    "✎ corriger mon pas": "✎ fix my step", "✎ demander une modification": "✎ ask for a change", "Modification du pas n°{s}": "Change to step #{s}",
+    "Bonjour,\n\nJe voudrais modifier mon pas n°{s}.\nCe que je voudrais changer : \n\nMerci !": "Hello,\n\nI would like to change my step #{s}.\nWhat I would like to change: \n\nThank you!", "Timelapse du pas n°{s}": "Timelapse of step #{s}",
     "La création de ce dessin, pixel après pixel, en 10 secondes.": "How this drawing was made, pixel by pixel, in 10 seconds.",
     "Chargement du dessin…": "Loading the drawing…", "pas introuvable": "step not found",
     "Ton pas est dans la marche ! Télécharge le timelapse de ton dessin, ou crée sa vidéo pour la partager en story.": "Your step is in the walk! Download the timelapse of your drawing, or create its video to share as a story.",
@@ -1144,11 +1148,11 @@
 <h3>3. Commande et paiement</h3>
 <p>L'auteur dessine un ou plusieurs pas, indique son e-mail, accepte les présentes conditions, puis paie en ligne par l'intermédiaire de Stripe. L'éditeur n'a jamais accès aux données bancaires. La commande est conclue dès que Stripe confirme le paiement.</p>
 <h3>4. Exécution immédiate</h3>
-<p>Dès le paiement confirmé, le pas est placé dans la marche et le NFT est créé sur la blockchain {chain}, par l'intermédiaire de Crossmint. Si l'auteur indique l'adresse d'un portefeuille Solana dont il a le contrôle, le NFT y est envoyé directement : l'exactitude de cette adresse relève de sa responsabilité, un envoi sur la blockchain ne pouvant pas être annulé.</p>
-<p>Si l'auteur n'indique pas d'adresse, le NFT est créé dans un portefeuille de l'éditeur, qui le conserve pour son compte. L'auteur peut le réclamer <b>pendant un an à compter de son achat</b>, en écrivant à {email} depuis l'adresse e-mail utilisée pour la commande et en indiquant l'adresse d'un portefeuille Solana : l'éditeur le lui transfère alors gratuitement. Passé ce délai, le NFT non réclamé reste la propriété de l'éditeur. Dans tous les cas, le pas reste dans la marche avec la signature de son auteur.</p>
+<p>Dès le paiement confirmé, le pas est placé dans la marche. Le NFT est créé sur la blockchain {chain}, par l'intermédiaire de Crossmint, directement dans le portefeuille Solana indiqué par l'auteur : au moment de la commande, ou plus tard par le lien reçu par e-mail. L'exactitude de cette adresse relève de la responsabilité de l'auteur, un envoi sur la blockchain ne pouvant pas être annulé.</p>
+<p>Si l'auteur n'indique pas d'adresse, il reçoit par e-mail un lien personnel qui lui permet de récupérer son NFT <b>pendant un an à compter de son achat</b> : il lui suffit d'y indiquer l'adresse d'un portefeuille Solana dont il a le contrôle, et le NFT y est alors créé directement. Ce lien est personnel : l'auteur est responsable de sa conservation. Passé ce délai, le NFT non réclamé est créé dans un portefeuille de l'éditeur et reste sa propriété. Dans tous les cas, le pas reste dans la marche avec la signature de son auteur.</p>
 <p>Chaque pas donne lieu à son propre NFT. Pour une série d'au moins 2 pas, un NFT supplémentaire est offert : une image animée (GIF) qui montre les pas de la série en boucle. Il est envoyé de la même façon, à la même adresse.</p>
 <p>Chaque NFT indique une redevance de {royalty} % sur ses reventes, versée à l'éditeur. Elle est inscrite dans le NFT selon l'usage de la blockchain Solana, mais son paiement dépend des plateformes de revente, qui peuvent ne pas l'appliquer.</p>
-<p><b>Bêta.</b> Pendant la phase de bêta, l'auteur peut corriger son pas pendant 7 jours après son achat, depuis l'appareil qui a servi à payer ou par un lien que l'éditeur lui adresse. La correction remplace le dessin dans la marche et l'image de son NFT ; la case, la pose et la signature ne changent pas. Passé ce délai, le pas est définitif.</p>
+<p><b>Bêta.</b> Pendant la phase de bêta, l'auteur peut demander à modifier son pas en écrivant à {mailNft}. Si l'éditeur l'accepte, il lui adresse un lien de correction valable 7 jours. La correction remplace le dessin dans la marche et l'image de son NFT ; la case, la pose et la signature ne changent pas. L'éditeur reste libre de refuser une modification, notamment lorsque le NFT a changé de propriétaire.</p>
 <p><b>Dessin non conforme.</b> Si un pas ne respecte pas les règles de contenu sans être manifestement illicite, l'éditeur peut le masquer et proposer à son auteur, par e-mail, de le corriger dans un délai de 7 jours. Si la correction est jugée conforme, le pas est rétabli à sa place. À défaut de correction conforme dans ce délai, le pas est retiré, sans remboursement. Les contenus manifestement illicites sont retirés sans délai.</p>
 <h3>5. Droit de rétractation</h3>
 <p>Il s'agit d'un contenu numérique fourni sans support matériel, dont l'exécution commence immédiatement. Conformément à l'article L221-28, 13° du Code de la consommation, <b>l'auteur demande expressément cette exécution immédiate et renonce à son droit de rétractation</b>, en cochant la case prévue avant le paiement.</p>
@@ -1168,7 +1172,7 @@
 <h3>Ce que le site enregistre</h3>
 <ul>
 <li><b>Ta signature</b> (facultative) : affichée publiquement avec ton pas, dans les crédits et sur le NFT.</li>
-<li><b>Ton e-mail</b> : sert à te contacter au sujet de ta commande et à vérifier que c'est bien toi quand tu réclames ton NFT. Il n'est jamais affiché ni vendu. Si tu as coché la case prévue, il sert aussi à t'envoyer de temps en temps des nouvelles de mosaic.army : chaque e-mail permet de se désinscrire, et tu peux retirer ton accord à tout moment en écrivant à {email}.</li>
+<li><b>Ton e-mail</b> : sert à te contacter au sujet de ta commande et à t'envoyer le lien pour récupérer ton NFT. Il n'est jamais affiché ni vendu. Si tu as coché la case prévue, il sert aussi à t'envoyer de temps en temps des nouvelles de mosaic.army : chaque e-mail permet de se désinscrire, et tu peux retirer ton accord à tout moment en écrivant à {email}.</li>
 <li><b>Ton adresse de portefeuille Solana</b> (facultative) : sert uniquement à t'envoyer ton NFT. Comme tout ce qui est inscrit sur la blockchain, elle devient publique en tant que propriétaire du NFT.</li>
 <li><b>Ton pays</b>, déduit de ton adresse IP au moment du paiement : affiché avec ton pas et dans le classement des pays. Ton adresse IP elle-même n'est pas publiée.</li>
 <li><b>Ton adresse IP</b> : utilisée brièvement pour la sécurité (réservation des cases, limites anti-abus), puis effacée.</li>
@@ -1205,11 +1209,11 @@
 <h3>3. Order and payment</h3>
 <p>The author draws one or more steps, enters an email address, accepts these terms, then pays online through Stripe. The publisher never has access to card details. The order is concluded as soon as Stripe confirms the payment.</p>
 <h3>4. Immediate performance</h3>
-<p>As soon as payment is confirmed, the step is placed in the walk and the NFT is created on the {chain} blockchain, through Crossmint. If the author provides the address of a Solana wallet they control, the NFT is sent straight to it: the author is responsible for that address being correct, as a transfer on the blockchain cannot be reversed.</p>
-<p>If the author provides no address, the NFT is created in a wallet of the publisher, who keeps it on the author's behalf. The author can claim it <b>for one year from the purchase</b> by writing to {email} from the email address used for the order and giving the address of a Solana wallet: the publisher then transfers it free of charge. After this period, an unclaimed NFT remains the property of the publisher. In all cases, the step stays in the walk with its author's signature.</p>
+<p>As soon as payment is confirmed, the step is placed in the walk. The NFT is created on the {chain} blockchain, through Crossmint, directly in the Solana wallet given by the author: when ordering, or later through the link received by email. The author is responsible for that address being correct, as a transfer on the blockchain cannot be reversed.</p>
+<p>If the author provides no address, they receive by email a personal link that lets them claim their NFT <b>for one year from the purchase</b>: they simply enter the address of a Solana wallet they control, and the NFT is then created directly in it. This link is personal: the author is responsible for keeping it. After this period, an unclaimed NFT is created in a wallet of the publisher and remains its property. In all cases, the step stays in the walk with its author's signature.</p>
 <p>Each step gives rise to its own NFT. For a series of at least 2 steps, an additional NFT is included free of charge: an animated image (GIF) showing the steps of the series in a loop. It is sent in the same way, to the same address.</p>
 <p>Each NFT specifies a royalty of {royalty}% on its resales, paid to the publisher. It is recorded in the NFT according to Solana blockchain practice, but its payment depends on the resale platforms, which may not apply it.</p>
-<p><b>Beta.</b> During the beta phase, the author can fix their step for 7 days after purchase, from the device used to pay or through a link sent by the publisher. The fix replaces the drawing in the walk and the image of its NFT; the square, the pose and the signature do not change. After that period, the step is final.</p>
+<p><b>Beta.</b> During the beta phase, the author can ask to change their step by writing to {mailNft}. If the publisher agrees, it sends them a fix link valid for 7 days. The fix replaces the drawing in the walk and the image of its NFT; the square, the pose and the signature do not change. The publisher remains free to refuse a change, in particular when the NFT has changed hands.</p>
 <p><b>Non-compliant drawing.</b> If a step breaks the content rules without being manifestly unlawful, the publisher may hide it and offer its author, by email, to fix it within 7 days. If the fix is deemed compliant, the step is restored to its place. Without a compliant fix within that period, the step is removed, without refund. Manifestly unlawful content is removed without delay.</p>
 <h3>5. Right of withdrawal</h3>
 <p>This is digital content supplied without a physical medium, whose performance begins immediately. In accordance with article L221-28, 13° of the French Consumer Code, <b>the author expressly requests immediate performance and waives the right of withdrawal</b> by ticking the box provided before payment.</p>
@@ -1229,7 +1233,7 @@
 <h3>What the website records</h3>
 <ul>
 <li><b>Your signature</b> (optional): shown publicly with your step, in the credits and on the NFT.</li>
-<li><b>Your email</b>: used to contact you about your order and to check it's really you when you claim your NFT. It is never displayed or sold. If you ticked the box, it is also used to send you occasional news from mosaic.army: every email lets you unsubscribe, and you can withdraw your consent at any time by writing to {email}.</li>
+<li><b>Your email</b>: used to contact you about your order and to send you the link to claim your NFT. It is never displayed or sold. If you ticked the box, it is also used to send you occasional news from mosaic.army: every email lets you unsubscribe, and you can withdraw your consent at any time by writing to {email}.</li>
 <li><b>Your Solana wallet address</b> (optional): used only to send you your NFT. Like everything recorded on the blockchain, it becomes public as the owner of the NFT.</li>
 <li><b>Your country</b>, derived from your IP address at payment: shown with your step and in the country ranking. Your IP address itself is never published.</li>
 <li><b>Your IP address</b>: used briefly for security (square reservations, anti-abuse limits), then deleted.</li>
@@ -1252,7 +1256,7 @@
     get(page, lang, info){
       const set = (lang === "en" ? EN : FR)[page]; if (!set) return null;
       const html = set.html.replace(/\{(\w+)\}/g, (_, k) => {
-        const v = (info && info[k]) || (k === "chain" ? "Solana" : "");
+        const v = (info && info[k]) || (k === "chain" ? "Solana" : k === "mailNft" ? "nft@mosaic.army" : "");
         return v ? esc(v) : `<mark class="todo">${MISSING[lang === "en" ? "en" : "fr"]}</mark>`;
       });
       return { title: set.title, html };
@@ -1318,8 +1322,8 @@
     releaseNow(){ try { navigator.sendBeacon("/api/release", new Blob([JSON.stringify({ clientId })], { type: "application/json" })); } catch(e){} },
     async cancelCheckout(submissionId){ try { await api("/api/checkout/cancel", { submissionId }); } catch(e){} },
     refresh(){ pollState(); },
-    async publish({ frames, hist, name, email, turnstileToken, cgv, newsletter, wallet, embedded }){
-      const r = await api("/api/checkout", { frames, hist: hist || [], name, email, turnstileToken, cgv: !!cgv, newsletter: !!newsletter, wallet: wallet || "", embedded: !!embedded });
+    async publish({ frames, hist, lang, name, email, turnstileToken, cgv, newsletter, wallet, embedded }){
+      const r = await api("/api/checkout", { lang: lang || "fr", frames, hist: hist || [], name, email, turnstileToken, cgv: !!cgv, newsletter: !!newsletter, wallet: wallet || "", embedded: !!embedded });
       if (!r.url && !r.clientSecret) setTimeout(pollState, 300);
       return r;
     },
@@ -2205,7 +2209,12 @@
     let info = fixCache.get(f.id);
     if (!info){ try { info = await B.fixInfo(f.id, fixTokens[f.id]); } catch(e){ return; } fixCache.set(f.id, info); }
     if (ficheSlot !== info.slot && info.ok) return;
-    if (info.ok){ $("fFix").classList.remove("hidden"); $("fFix").onclick = () => startFix(f, info); }
+    if (info.ok){ $("fFix").textContent = t("✎ corriger mon pas"); $("fFix").classList.remove("hidden"); $("fFix").onclick = () => startFix(f, info); }
+    else if (info.mine && info.ask){   // l'auteur demande une modification à l'éditeur, qui lui envoie un lien de correction
+      const subj = t("Modification du pas n°{s}", { s: info.slot || ficheSlot }), body = t("Bonjour,\n\nJe voudrais modifier mon pas n°{s}.\nCe que je voudrais changer : \n\nMerci !", { s: info.slot || ficheSlot });
+      $("fFix").textContent = t("✎ demander une modification"); $("fFix").classList.remove("hidden");
+      $("fFix").onclick = () => { location.href = "mailto:" + info.ask + "?subject=" + encodeURIComponent(subj) + "&body=" + encodeURIComponent(body); };
+    }
   }
   function startFix(f, info){
     const d = dec(info.px); if (!d) return;
@@ -2853,8 +2862,8 @@
     clearTimeout(listsTimer); listsTimer = setTimeout(refreshLists, 2500);
     if (slot){ idx = Math.max(0, slot - 1); }
     setPlaying(true);
-    toast(n > 1 ? (slot ? t("Merci ! Tes pas n°{a} à {z} sont dans la marche.", { a: nf(slot), z: nf(slot + n - 1) }) : t("Merci ! Tes {n} pas sont dans la marche.", { n })) + (CONF.nft ? (toWallet ? t(" Tes NFT arrivent dans ton portefeuille Solana d'ici quelques minutes.") : t(" On garde tes NFT pour toi : réclame-les quand tu veux, pendant 1 an, en écrivant à contact@mosaic.army avec ton adresse Solana.")) : "")
-                : t("Merci ! Ton pas est dans la marche.") + (CONF.nft ? (toWallet ? t(" Ton NFT arrive dans ton portefeuille Solana d'ici quelques minutes.") : t(" On garde ton NFT pour toi : réclame-le quand tu veux, pendant 1 an, en écrivant à contact@mosaic.army avec ton adresse Solana.")) : ""), 10000);
+    toast(n > 1 ? (slot ? t("Merci ! Tes pas n°{a} à {z} sont dans la marche.", { a: nf(slot), z: nf(slot + n - 1) }) : t("Merci ! Tes {n} pas sont dans la marche.", { n })) + (CONF.nft ? (toWallet ? t(" Tes NFT arrivent dans ton portefeuille Solana d'ici quelques minutes.") : t(" Tu vas recevoir un e-mail avec un lien pour récupérer tes NFT dans ton portefeuille Solana, quand tu veux pendant 1 an.")) : "")
+                : t("Merci ! Ton pas est dans la marche.") + (CONF.nft ? (toWallet ? t(" Ton NFT arrive dans ton portefeuille Solana d'ici quelques minutes.") : t(" Tu vas recevoir un e-mail avec un lien pour récupérer ton NFT dans ton portefeuille Solana, quand tu veux pendant 1 an.")) : ""), 10000);
     if (slot) setTimeout(() => { openFiche(slot); $("fNote").textContent = (n > 1 ? t("Tes pas n°{a} à {z} sont dans la marche ! Télécharge le timelapse de chaque dessin, ou crée la vidéo de ta série pour la partager en story.", { a: nf(slot), z: nf(slot + n - 1) }) : t("Ton pas est dans la marche ! Télécharge le timelapse de ton dessin, ou crée sa vidéo pour la partager en story.")) + (CONF.nft && toWallet ? " " + (n > 1 ? t("Tes NFT arrivent dans ton portefeuille Solana d'ici quelques minutes.") : t("Ton NFT arrive dans ton portefeuille Solana d'ici quelques minutes.")) : ""); $("fNote").classList.remove("hidden"); }, 600);
   }
   $("confirm").onclick = async () => {
@@ -2874,7 +2883,7 @@
     try {
       hFlush();
       const hl = [...hist.batch, ...(isEmpty(tailOf()) ? [] : [hist.tail])], per = Math.min(HIST_MAX, Math.floor(650000 / Math.max(1, hl.length)));
-      const r = await B.publish({ hist: hl.map(h => h.length > per ? hCompact(h, null, per) : h), frames: mine.map(enc), name: $("mSigIn").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot, cgv: $("cgvOk").checked, newsletter: $("newsOk").checked, wallet: wal, embedded: !!CONF.stripePk });
+      const r = await B.publish({ lang: I18N.lang === "en" ? "en" : "fr", hist: hl.map(h => h.length > per ? hCompact(h, null, per) : h), frames: mine.map(enc), name: $("mSigIn").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot, cgv: $("cgvOk").checked, newsletter: $("newsOk").checked, wallet: wal, embedded: !!CONF.stripePk });
       if (r.clientSecret){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot, w: wal ? 1 : 0 })); closePay(); openStripe(r.clientSecret, r.submissionId); return; }
       if (r.url){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot, w: wal ? 1 : 0 })); leavingForPay = true; window.location.href = r.url; return; }
       closePay(); state.me = { status: "none" }; renderResv();

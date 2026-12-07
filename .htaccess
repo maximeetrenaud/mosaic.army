@@ -22,6 +22,8 @@ AddDefaultCharset utf-8
   # version anglaise (mêmes pages, aperçus de lien en anglais)
   RewriteRule ^en/?$ index-en.html [L]
   RewriteRule ^favicon\.ico$ favicon-32.png [L]
+  # réclamer ses NFT : /nft/<achat>.<jeton> (lien reçu par e-mail)
+  RewriteRule ^(en/)?nft/[a-f0-9]{24}\.[a-f0-9]{24}/?$ claim.html [L]
   # fiche d'un pas : /pas/124
   RewriteRule ^pas/[0-9]+/?$ index.html [L]
   # galerie : /galerie ou /galerie/12 (12e paquet de 8 pas)

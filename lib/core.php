@@ -174,7 +174,10 @@ function finalize(string $subId, string $via): int {
         // du robot. Les trous laissés par ceux qui abandonnent sont ainsi repris par ceux qui paient.
         $start = first_paid_place($n, pose_of(max(1, $planned)));
         if ($start !== $planned) { q('UPDATE ma_submissions SET slot = ? WHERE id = ?', [$start, $subId]); log_line("Paiement $subId : case prévue $planned, placé à la case $start."); }
-        $now = now_ms(); $nft = nft_on() && $sub['email'] ? 'pending' : 'none'; $ids = [];
+        $now = now_ms();
+        // sans adresse Solana : le NFT n'est créé qu'au moment où l'auteur le réclame (lien reçu par e-mail), directement dans son portefeuille
+        $claim = nft_on() && $sub['email'] && str_starts_with(nft_chain(), 'solana') && trim((string) $sub['wallet']) === '';
+        $nft = nft_on() && $sub['email'] ? ($claim ? 'claim' : 'pending') : 'none'; $ids = [];
         foreach ($frames as $k => $px) {
             $ids[$k] = rid(6);
             q('INSERT INTO ma_frames (id, seq, submission_id, slot, t, name, px, status, nft_status, avg, country) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -182,7 +185,8 @@ function finalize(string $subId, string $via): int {
             chunk_touch($start + $k);
         }
         contig_advance();
-        q("UPDATE ma_submissions SET status = 'paid', paid_at = ?, via = ?, frames = NULL, series_nft = ? WHERE id = ?", [$now, $via, ($nft === 'pending' && $n >= 2) ? 'pending' : 'none', $subId]);
+        q("UPDATE ma_submissions SET status = 'paid', paid_at = ?, via = ?, frames = NULL, series_nft = ?, claim_until = ?, mail_status = ?, mail_next = ? WHERE id = ?",
+            [$now, $via, ($nft !== 'none' && $n >= 2) ? $nft : 'none', $claim ? $now + MA_CLAIM_DAYS * 86400000 : null, $sub['email'] ? 'pending' : 'none', $now, $subId]);
         release($sub['client_id']);
         $pdo->commit();
         cache_clear();
@@ -190,6 +194,110 @@ function finalize(string $subId, string $via): int {
         log_line("Paiement $subId validé ($via) : $n pas, cases $start à " . ($start + $n - 1));
         return $n;
     } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+}
+
+/* ---------- NFT à réclamer + e-mail après l'achat ---------- */
+const MA_CLAIM_DAYS = 365;
+function mail_from(): string { return (string) cfg('mail.from', 'nft@mosaic.army'); }
+// clé tirée au hasard une fois pour toutes (dans data/, jamais servi) : les liens envoyés restent valables même si les mots de passe changent
+function claim_key(): string {
+    $f = data_dir() . '/claim.key';
+    $k = is_file($f) ? trim((string) file_get_contents($f)) : '';
+    if (strlen($k) < 32) { $k = bin2hex(random_bytes(32)); file_put_contents($f, $k, LOCK_EX); @chmod($f, 0600); }
+    return $k;
+}
+function claim_token(string $subId): string { return substr(hash_hmac('sha256', "claim:$subId", claim_key()), 0, 24); }
+function claim_url(string $subId, string $lang = 'fr'): string { return public_url() . ($lang === 'en' ? '/en' : '') . "/nft/$subId." . claim_token($subId); }
+/** L'auteur donne son adresse Solana : ses NFT sont créés directement dans son portefeuille. */
+function claim_apply(array $s, string $wallet): void {
+    q('UPDATE ma_submissions SET wallet = ? WHERE id = ?', [$wallet, $s['id']]);
+    q("UPDATE ma_frames SET nft_status = 'pending', nft_next = 0, nft_attempts = 0 WHERE submission_id = ? AND nft_status = 'claim'", [$s['id']]);
+    q("UPDATE ma_submissions SET series_nft = 'pending', series_next = 0 WHERE id = ? AND series_nft = 'claim'", [$s['id']]);
+    log_line("NFT réclamés pour l'achat {$s['id']} : envoi vers " . substr($wallet, 0, 6) . '…');
+}
+/** Un an sans réclamation : les NFT sont créés dans le portefeuille de l'éditeur (comme prévu par les CGV). */
+function claim_expire(): void {
+    $subs = q("SELECT id FROM ma_submissions WHERE claim_until IS NOT NULL AND claim_until < ? AND (wallet IS NULL OR wallet = '') AND (series_nft = 'claim' OR EXISTS (SELECT 1 FROM ma_frames f WHERE f.submission_id = ma_submissions.id AND f.nft_status = 'claim'))", [now_ms()])->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($subs as $id) {
+        q("UPDATE ma_frames SET nft_status = 'pending', nft_next = 0 WHERE submission_id = ? AND nft_status = 'claim'", [$id]);
+        q("UPDATE ma_submissions SET series_nft = 'pending', series_next = 0 WHERE id = ? AND series_nft = 'claim'", [$id]);
+        log_line("NFT non réclamés depuis 1 an (achat $id) : créés dans le portefeuille de l'éditeur.");
+    }
+}
+function send_mail(string $to, string $subject, string $html, string $text): bool {
+    $from = mail_from(); $b = 'b' . bin2hex(random_bytes(8));
+    $headers = ['From: mosaic.army <' . $from . '>', 'Reply-To: ' . $from, 'MIME-Version: 1.0', "Content-Type: multipart/alternative; boundary=\"$b\""];
+    $body = "--$b\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($text))
+          . "--$b\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($html)) . "--$b--\r\n";
+    $subj = '=?UTF-8?B?' . base64_encode($subject) . '?=';
+    $dir = (string) cfg('mail.dir', '');   // essais en local : le message est écrit dans un fichier au lieu d'être envoyé
+    if ($dir !== '') { if (!is_dir($dir)) @mkdir($dir, 0750, true);
+        return (bool) file_put_contents("$dir/" . now_ms() . '-' . preg_replace('/[^a-z0-9@.]/i', '_', $to) . '.eml', "To: $to\r\nSubject: $subj\r\n" . implode("\r\n", $headers) . "\r\n\r\n$body"); }
+    return @mail($to, $subj, $body, implode("\r\n", $headers), '-f' . $from);
+}
+/** E-mails après l'achat : tout de suite si le NFT est à réclamer, sinon une fois les NFT créés (2 h au plus tard). */
+function run_mails(int $max): int {
+    $done = 0; $now = now_ms();
+    foreach (q("SELECT * FROM ma_submissions WHERE mail_status = 'pending' AND mail_next <= ? ORDER BY paid_at LIMIT " . (int) $max, [$now])->fetchAll() as $s) {
+        $waiting = (int) q("SELECT COUNT(*) FROM ma_frames WHERE submission_id = ? AND nft_status IN ('pending','retry') AND status = 'live'", [$s['id']])->fetchColumn();
+        if ($waiting && $now - (int) $s['paid_at'] < 2 * 3600000) { q('UPDATE ma_submissions SET mail_next = ? WHERE id = ?', [$now + 60000, $s['id']]); continue; }
+        $fr = q("SELECT id, slot FROM ma_frames WHERE submission_id = ? AND status = 'live' ORDER BY slot", [$s['id']])->fetchAll();
+        if (!$fr || !is_email((string) $s['email'])) { q("UPDATE ma_submissions SET mail_status = 'none' WHERE id = ?", [$s['id']]); continue; }
+        [$subject, $html, $text] = purchase_mail($s, $fr);
+        if (send_mail((string) $s['email'], $subject, $html, $text)) {
+            q("UPDATE ma_submissions SET mail_status = 'sent' WHERE id = ?", [$s['id']]); log_line("E-mail envoyé pour l'achat {$s['id']}"); $done++;
+        } else {
+            $att = (int) $s['mail_attempts'] + 1;
+            q('UPDATE ma_submissions SET mail_status = ?, mail_attempts = ?, mail_next = ? WHERE id = ?', [$att >= 5 ? 'failed' : 'pending', $att, $now + 600000 * $att, $s['id']]);
+            log_line("Échec de l'envoi de l'e-mail pour l'achat {$s['id']} (essai $att)");
+        }
+    }
+    return $done;
+}
+function purchase_mail(array $s, array $fr): array {
+    $en = ($s['lang'] ?? 'fr') === 'en'; $T = fn(string $fr_, string $en_) => $en ? $en_ : $fr_;
+    $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+    $base = public_url(); $n = count($fr); $a = (int) $fr[0]['slot']; $z = (int) end($fr)['slot'];
+    $name = trim((string) $s['name']) ?: $T('toi', 'you');
+    $claim = $s['claim_until'] !== null && trim((string) $s['wallet']) === '' && nft_on();
+    $minted = !$claim && trim((string) $s['wallet']) !== '' && nft_on();
+    date_default_timezone_set('Europe/Paris');
+    $until = $claim ? ($en ? date('F j, Y', intdiv((int) $s['claim_until'], 1000)) : date('d/m/Y', intdiv((int) $s['claim_until'], 1000))) : '';
+    $subject = $n > 1 ? $T("Tes pas n°$a à $z sont dans la marche", "Your steps #$a to #$z are in the walk") : $T("Ton pas n°$a est dans la marche", "Your step #$a is in the walk");
+    $pasUrl = $base . ($en ? '/en' : '') . "/pas/$a";
+    $modSubj = $T("Modification du pas n°$a", "Change to step #$a");
+    $modBody = $T("Bonjour,\n\nJe voudrais modifier mon pas n°$a" . ($n > 1 ? " (série n°$a à $z)" : '') . ".\nCe que je voudrais changer : \n\nMerci !", "Hello,\n\nI would like to change my step #$a" . ($n > 1 ? " (series #$a to #$z)" : '') . ".\nWhat I would like to change: \n\nThank you!");
+    $modUrl = 'mailto:' . mail_from() . '?subject=' . rawurlencode($modSubj) . '&body=' . rawurlencode($modBody);
+    $btn = fn(string $url, string $label, bool $main) => '<a href="' . $h($url) . '" style="display:inline-block;margin:6px 8px 6px 0;padding:12px 18px;font:600 15px Arial,sans-serif;text-decoration:none;border-radius:4px;'
+        . ($main ? 'background:#ffc825;color:#14111a' : 'background:#ffffff;color:#14111a;border:2px solid #14111a') . '">' . $h($label) . '</a>';
+    $imgs = '';
+    foreach (array_slice($fr, 0, 8) as $f) $imgs .= '<img src="' . $h("$base/frames/{$f['id']}.png") . '" width="81" height="144" alt="' . $h($T('pas n°', 'step #') . $f['slot']) . '" style="image-rendering:pixelated;border:1px solid #ddd;margin:0 6px 6px 0;background:#fff">';
+    $p = []; $txt = [];
+    $p[] = '<p>' . $h($T("Merci $name !", "Thank you $name!")) . ' ' . $h($n > 1 ? $T("Tes $n pas ont rejoint la marche de mosaic.army, aux cases n°$a à $z.", "Your $n steps have joined the mosaic.army walk, in squares #$a to #$z.") : $T("Ton pas a rejoint la marche de mosaic.army, à la case n°$a.", "Your step has joined the mosaic.army walk, in square #$a.")) . '</p>';
+    $txt[] = strip_tags($p[0]);
+    $buttons = '';
+    if ($claim) {
+        $msg = $n > 1 ? $T("Tes NFT t'attendent. Ils seront créés directement dans ton portefeuille Solana dès que tu nous donnes son adresse : ils seront alors à toi, et tu pourras les garder, les offrir ou les revendre.", "Your NFTs are waiting for you. They will be created directly in your Solana wallet as soon as you give us its address: they will then be yours to keep, give away or sell.")
+                      : $T("Ton NFT t'attend. Il sera créé directement dans ton portefeuille Solana dès que tu nous donnes son adresse : il sera alors à toi, et tu pourras le garder, l'offrir ou le revendre.", "Your NFT is waiting for you. It will be created directly in your Solana wallet as soon as you give us its address: it will then be yours to keep, give away or sell.");
+        $p[] = '<p>' . $h($msg) . '</p><p style="color:#555;font-size:13px">' . $h($T("Pas encore de portefeuille ? La page t'explique comment en créer un en deux minutes. Tu as jusqu'au $until ; passé ce délai, le NFT est créé dans le portefeuille de mosaic.army.", "No wallet yet? The page explains how to create one in two minutes. You have until $until; after that, the NFT is created in the mosaic.army wallet.")) . '</p>';
+        $buttons .= $btn(claim_url($s['id'], $en ? 'en' : 'fr'), $n > 1 ? $T('Récupérer mes NFT', 'Claim my NFTs') : $T('Récupérer mon NFT', 'Claim my NFT'), true);
+        $txt[] = $msg; $txt[] = $T('Récupérer : ', 'Claim: ') . claim_url($s['id'], $en ? 'en' : 'fr') . "\n" . $T("(jusqu'au $until)", "(until $until)");
+    } elseif ($minted) {
+        $msg = $n > 1 ? $T('Tes NFT sont dans ton portefeuille Solana.', 'Your NFTs are in your Solana wallet.') : $T('Ton NFT est dans ton portefeuille Solana.', 'Your NFT is in your Solana wallet.');
+        $p[] = '<p>' . $h($msg) . '</p>';
+        $w = "https://orbmarkets.io/address/" . trim((string) $s['wallet']) . "/portfolio?tab=nfts";
+        $buttons .= $btn($w, $n > 1 ? $T('Voir mes NFT', 'See my NFTs') : $T('Voir mon NFT', 'See my NFT'), true);
+        $txt[] = $msg . ' ' . $w;
+    }
+    $buttons .= $btn($pasUrl, $T('Voir mon pas et son timelapse', 'See my step and its timelapse'), !$claim && !$minted);
+    $buttons .= $btn($modUrl, $T('Demander une modification', 'Ask for a change'), false);
+    $txt[] = $T('Ton pas et son timelapse : ', 'Your step and its timelapse: ') . $pasUrl;
+    $txt[] = $T('Une modification ? Écris-nous à ', 'A change? Write to us at ') . mail_from();
+    $html = '<!doctype html><html><body style="margin:0;background:#f4efe6"><div style="max-width:560px;margin:0 auto;padding:28px 22px;font:15px/1.55 Arial,sans-serif;color:#14111a">'
+        . '<div style="font:700 22px monospace;letter-spacing:1px;margin-bottom:18px">mosaic.army</div>'
+        . '<div>' . $imgs . '</div>' . implode('', $p) . '<div style="margin:16px 0 22px">' . $buttons . '</div>'
+        . '<p style="color:#777;font-size:12px;border-top:1px solid #ddd;padding-top:12px">' . $h($T("mosaic.army — l'œuvre qui ne sera jamais finie. Une question ? Réponds simplement à cet e-mail.", "mosaic.army — the artwork that will never be finished. A question? Just reply to this email.")) . '</p></div></body></html>';
+    return [$subject, $html, implode("\n\n", $txt) . "\n\n— mosaic.army"];
 }
 
 /* ---------- timelapse : l'historique de chaque dessin ---------- */
@@ -262,7 +370,8 @@ function nft_due(): int {
     remint_into_new_collection();
     backfill_countries();
     return (int) q("SELECT COUNT(*) FROM ma_frames WHERE (nft_status IN ('pending','retry') OR (nft_edit IN ('pending','retry') AND nft_status = 'minted' AND status = 'live')) AND nft_next <= ?", [now_ms()])->fetchColumn()
-         + (int) q("SELECT COUNT(*) FROM ma_submissions WHERE series_edit = 1 AND series_nft = 'minted'")->fetchColumn();
+         + (int) q("SELECT COUNT(*) FROM ma_submissions WHERE series_edit = 1 AND series_nft = 'minted'")->fetchColumn()
+         + (int) q("SELECT COUNT(*) FROM ma_submissions WHERE mail_status = 'pending' AND mail_next <= ?", [now_ms()])->fetchColumn();
 }
 function run_nft(int $max = 12): int {
     remint_into_new_collection();
@@ -293,6 +402,7 @@ function run_nft(int $max = 12): int {
         }
         $done += run_series_nft($max);
         $done += run_nft_edits($max);
+        run_mails($max);
     } finally {
         q("UPDATE ma_meta SET v = 0 WHERE k = 'nft_lock'");
     }
@@ -339,11 +449,12 @@ function fix_check(string $fid, string $clientId, string $token) {
     if (!$f || !in_array($f['status'], ['live', 'hidden'], true)) return "Ce pas n'existe pas ou n'est plus dans la marche.";
     $s = q("SELECT id, client_id, paid_at, fix_until, series_nft FROM ma_submissions WHERE id = ?", [$f['submission_id']])->fetch();
     if (!$s) return "Ce pas n'existe pas.";
-    $until = max((int) $s['paid_at'] + MA_FIX_DAYS * 86400000, (int) $s['fix_until']);
+    $until = (int) $s['fix_until'];   // une correction n'est possible que si l'éditeur l'a autorisée (7 jours)
     $mine = ($clientId !== '' && hash_equals((string) $s['client_id'], $clientId))
          || ($token !== '' && (int) $s['fix_until'] > 0 && hash_equals(fix_token($fid, (int) $s['fix_until']), $token));
     if (!$mine) return "Seul l'auteur de ce pas peut le corriger, depuis l'appareil qui a servi à payer.";
     if ($f['status'] === 'hidden' && $token === '') return "Ce pas est en cours de vérification : utilise le lien de correction reçu par e-mail.";
+    if ($until <= 0) return "Pour modifier ton pas, demande-le à " . mail_from() . " : l'éditeur t'enverra un lien de correction.";
     if (now_ms() > $until) return "Le délai de correction de ce pas est passé.";
     if ((int) $f['fix_count'] >= MA_FIX_MAX) return "Ce pas a déjà été corrigé trop de fois.";
     return [$f, $s, $until];
@@ -477,6 +588,7 @@ function cleanup(): void {
     q("UPDATE ma_submissions SET status = 'expired', frames = NULL, email = NULL WHERE status = 'awaiting_payment' AND created_at < ?", [$now - 48 * 3600 * 1000]);
     q('DELETE FROM ma_resv WHERE until_ms <= ?', [$now - 60000]);
     q('DELETE FROM ma_limits WHERE reset_ms < ?', [$now]);
+    claim_expire();
     foreach (glob(data_dir() . '/hist/sub-*.json') ?: [] as $f) if (@filemtime($f) < time() - 3 * 86400) @unlink($f);   // achats jamais payés
 }
 

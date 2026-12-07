@@ -228,8 +228,8 @@ try {
         $hl = is_array($b['hist'] ?? null) ? $b['hist'] : []; $hists = [];
         foreach ($frames as $k => $rle) $hists[] = hist_clean($hl[$k] ?? '', array_fill(0, MA_N, 0), rle_decode($rle));
         try { file_put_contents(hist_dir() . "/sub-$id.json", json_encode($hists)); } catch (Throwable $e) {}
-        q('INSERT INTO ma_submissions (id, client_id, frames, name, email, slot, created_at, status, amount, country, newsletter, wallet) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [$id, $cid, json_encode($frames), clean_name($b['name'] ?? ''), $email ?: null, $slot, $now, 'awaiting_payment', series_cents(count($frames)), visitor_country(), ($email !== '' && !empty($b['newsletter'])) ? 1 : 0, $wallet ?: null]);
+        q('INSERT INTO ma_submissions (id, client_id, frames, name, email, slot, created_at, status, amount, country, newsletter, wallet, lang) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$id, $cid, json_encode($frames), clean_name($b['name'] ?? ''), $email ?: null, $slot, $now, 'awaiting_payment', series_cents(count($frames)), visitor_country(), ($email !== '' && !empty($b['newsletter'])) ? 1 : 0, $wallet ?: null, ($b['lang'] ?? '') === 'en' ? 'en' : 'fr']);
 
         if ($mode === 'mock') { finalize($id, 'mock'); $slot = (int) q('SELECT slot FROM ma_submissions WHERE id = ?', [$id])->fetchColumn(); send_then(200, ['ok' => true, 'submissionId' => $id, 'slot' => $slot], fn() => run_nft()); }
         try {
@@ -302,6 +302,30 @@ try {
         readfile($file); exit;
     }
 
+    /* ---------- réclamer ses NFT (lien reçu par e-mail) ---------- */
+    if (preg_match('#^claim/([a-f0-9]{24})$#', $r, $m)) {
+        $b = method('POST') ? body_json() : $_GET; $tok = (string) ($b['token'] ?? '');
+        if (limited('claim:' . $ip, 60, 3600000)) send(429, ['error' => 'Trop de demandes, réessaie dans une heure.']);
+        $s = q("SELECT * FROM ma_submissions WHERE id = ? AND status = 'paid'", [$m[1]])->fetch();
+        if (!$s || !hash_equals(claim_token($m[1]), $tok)) send(404, ['error' => "Ce lien n'est pas valable."]);
+        $fr = q("SELECT id, slot, nft_status, status FROM ma_frames WHERE submission_id = ? ORDER BY slot", [$m[1]])->fetchAll();
+        $info = fn($s, $fr) => ['ok' => true, 'name' => $s['name'], 'lang' => $s['lang'], 'until' => (int) $s['claim_until'], 'wallet' => (string) $s['wallet'],
+            'expired' => $s['claim_until'] !== null && (int) $s['claim_until'] < now_ms() && trim((string) $s['wallet']) === '',
+            'series' => $s['series_nft'] !== 'none' && $s['series_nft'] !== 'cancelled',
+            'steps' => array_map(fn($f) => ['slot' => (int) $f['slot'], 'img' => '/frames/' . $f['id'] . '.png', 'nft' => $f['nft_status'], 'live' => $f['status'] === 'live'],
+                array_values(array_filter($fr, fn($f) => $f['status'] !== 'removed')))];
+        if (method('GET')) send(200, $info($s, $fr));
+        if (method('POST')) {
+            $wallet = trim((string) ($b['wallet'] ?? ''));
+            if (!preg_match('/^[1-9A-HJ-NP-Za-km-z]{32,44}$/', $wallet)) send(400, ['error' => 'Cette adresse de portefeuille Solana ne semble pas valide.']);
+            if (trim((string) $s['wallet']) !== '') send(409, ['error' => 'Ces NFT ont déjà été réclamés.'] + $info($s, $fr));
+            if ($s['claim_until'] === null || (int) $s['claim_until'] < now_ms()) send(410, ['error' => 'Le délai pour réclamer ces NFT est passé.']);
+            claim_apply($s, $wallet);
+            $s['wallet'] = $wallet; $fr = q("SELECT id, slot, nft_status, status FROM ma_frames WHERE submission_id = ? ORDER BY slot", [$m[1]])->fetchAll();
+            send_then(200, $info($s, $fr), fn() => run_nft());
+        }
+    }
+
     /* ---------- timelapse d'un dessin ---------- */
     if (preg_match('#^hist/([a-f0-9]{12})$#', $r, $m) && method('GET')) {
         $px = q("SELECT px FROM ma_frames WHERE id = ? AND status = 'live'", [$m[1]])->fetchColumn();
@@ -317,7 +341,10 @@ try {
         if ($cid === '' && $tok === '') send(200, ['ok' => false]);
         if (limited('fixq:' . ($cid ?: $tok), 120, 600000)) send(429, ['error' => 'Trop de demandes, réessaie dans quelques minutes.']);
         $c = fix_check($m[1], $cid, $tok);
-        if (is_string($c)) send(200, ['ok' => false, 'reason' => $c]);
+        if (is_string($c)) {   // l'auteur (même appareil) peut demander une modification à l'éditeur
+            $mine = $cid !== '' && (bool) q('SELECT COUNT(*) FROM ma_frames f JOIN ma_submissions s ON s.id = f.submission_id WHERE f.id = ? AND s.client_id = ?', [$m[1], $cid])->fetchColumn();
+            send(200, ['ok' => false, 'reason' => $c, 'mine' => $mine, 'ask' => mail_from()]);
+        }
         [$f, , $until] = $c;
         send(200, ['ok' => true, 'until' => $until, 'slot' => (int) $f['slot'], 'px' => $f['px'], 'left' => MA_FIX_MAX - (int) $f['fix_count'], 'hidden' => $f['status'] === 'hidden']);
     }
@@ -356,11 +383,11 @@ try {
             'nft' => "f.nft_status IN ('failed','retry','pending')"][$filter] ?? '1 = 1';
         $args = [];
         if (isset($_GET['slot']) && ctype_digit((string) $_GET['slot'])) { $where .= ' AND f.slot = ?'; $args[] = (int) $_GET['slot']; }
-        $rows = q("SELECT f.*, (SELECT COUNT(*) FROM ma_votes v WHERE v.frame_id = f.id) AS votes, (SELECT COUNT(*) FROM ma_reports r WHERE r.frame_id = f.id) AS reports
+        $rows = q("SELECT f.*, (SELECT mail_status FROM ma_submissions s WHERE s.id = f.submission_id) AS mail, (SELECT COUNT(*) FROM ma_votes v WHERE v.frame_id = f.id) AS votes, (SELECT COUNT(*) FROM ma_reports r WHERE r.frame_id = f.id) AS reports
                    FROM ma_frames f WHERE $where ORDER BY f.seq DESC LIMIT " . ($per + 1) . ' OFFSET ' . ($page * $per), $args)->fetchAll();
         $more = count($rows) > $per; if ($more) array_pop($rows);
         $frames = array_map(fn($f) => ['id' => $f['id'], 'position' => (int) $f['slot'], 'name' => $f['name'], 'country' => $f['country'], 't' => (int) $f['t'], 'status' => $f['status'], 'px' => $f['px'],
-            'votes' => (int) $f['votes'], 'reports' => (int) $f['reports'], 'nft' => ['status' => $f['nft_status'], 'error' => $f['nft_error'], 'attempts' => (int) $f['nft_attempts']]], $rows);
+            'votes' => (int) $f['votes'], 'reports' => (int) $f['reports'], 'mail' => (string) $f['mail'], 'nft' => ['status' => $f['nft_status'], 'error' => $f['nft_error'], 'attempts' => (int) $f['nft_attempts']]], $rows);
         $stats = cache_get('adminstats', 10000, function () {
             $count = fn(string $st) => (int) q('SELECT COUNT(*) FROM ma_submissions WHERE status = ?', [$st])->fetchColumn();
             $now = now_ms();
@@ -448,10 +475,18 @@ try {
         cache_clear();
         send_then(200, ['ok' => true, 'count' => $n], fn() => run_nft(20));
     }
-    if (preg_match('#^admin/frames/([a-f0-9]{12})/(remove|restore|keep|retry-nft|burn|move|allow-fix|hide)$#', $r, $m) && method('POST')) {
+    if (preg_match('#^admin/frames/([a-f0-9]{12})/(remove|restore|keep|retry-nft|burn|move|allow-fix|hide|claim-link|resend-mail)$#', $r, $m) && method('POST')) {
         admin_check();
         $f = q('SELECT id, slot, status, nft_status, nft_id, submission_id FROM ma_frames WHERE id = ?', [$m[1]])->fetch();
         if (!$f) send(404, ['error' => 'Pas introuvable']);
+        if ($m[2] === 'claim-link') {   // lien de réclamation des NFT, à renvoyer à l'auteur
+            $lang = (string) q('SELECT lang FROM ma_submissions WHERE id = ?', [$f['submission_id']])->fetchColumn();
+            send(200, ['ok' => true, 'url' => claim_url($f['submission_id'], $lang === 'en' ? 'en' : 'fr')]);
+        }
+        if ($m[2] === 'resend-mail') {
+            q("UPDATE ma_submissions SET mail_status = 'pending', mail_attempts = 0, mail_next = 0 WHERE id = ? AND email IS NOT NULL", [$f['submission_id']]);
+            send_then(200, ['ok' => true], fn() => run_nft());
+        }
         $slotTaken = fn() => (int) q("SELECT COUNT(*) FROM ma_frames WHERE slot = ? AND status = 'live' AND id <> ?", [$f['slot'], $f['id']])->fetchColumn() > 0;
         if ($m[2] === 'remove') { q("UPDATE ma_frames SET status = 'removed' WHERE id = ?", [$f['id']]); foreach (glob(data_dir() . "/png/{$f['id']}*.png") ?: [] as $old) @unlink($old); chunk_touch((int) $f['slot']); contig_drop((int) $f['slot']); cache_clear(); }
         if ($m[2] === 'hide' && $f['status'] === 'live') {   // modération : masqué le temps que l'auteur corrige ; l'éditeur décide ensuite

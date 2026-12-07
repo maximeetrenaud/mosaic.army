@@ -853,7 +853,12 @@
     let info = fixCache.get(f.id);
     if (!info){ try { info = await B.fixInfo(f.id, fixTokens[f.id]); } catch(e){ return; } fixCache.set(f.id, info); }
     if (ficheSlot !== info.slot && info.ok) return;
-    if (info.ok){ $("fFix").classList.remove("hidden"); $("fFix").onclick = () => startFix(f, info); }
+    if (info.ok){ $("fFix").textContent = t("✎ corriger mon pas"); $("fFix").classList.remove("hidden"); $("fFix").onclick = () => startFix(f, info); }
+    else if (info.mine && info.ask){   // l'auteur demande une modification à l'éditeur, qui lui envoie un lien de correction
+      const subj = t("Modification du pas n°{s}", { s: info.slot || ficheSlot }), body = t("Bonjour,\n\nJe voudrais modifier mon pas n°{s}.\nCe que je voudrais changer : \n\nMerci !", { s: info.slot || ficheSlot });
+      $("fFix").textContent = t("✎ demander une modification"); $("fFix").classList.remove("hidden");
+      $("fFix").onclick = () => { location.href = "mailto:" + info.ask + "?subject=" + encodeURIComponent(subj) + "&body=" + encodeURIComponent(body); };
+    }
   }
   function startFix(f, info){
     const d = dec(info.px); if (!d) return;
@@ -1501,8 +1506,8 @@
     clearTimeout(listsTimer); listsTimer = setTimeout(refreshLists, 2500);
     if (slot){ idx = Math.max(0, slot - 1); }
     setPlaying(true);
-    toast(n > 1 ? (slot ? t("Merci ! Tes pas n°{a} à {z} sont dans la marche.", { a: nf(slot), z: nf(slot + n - 1) }) : t("Merci ! Tes {n} pas sont dans la marche.", { n })) + (CONF.nft ? (toWallet ? t(" Tes NFT arrivent dans ton portefeuille Solana d'ici quelques minutes.") : t(" On garde tes NFT pour toi : réclame-les quand tu veux, pendant 1 an, en écrivant à contact@mosaic.army avec ton adresse Solana.")) : "")
-                : t("Merci ! Ton pas est dans la marche.") + (CONF.nft ? (toWallet ? t(" Ton NFT arrive dans ton portefeuille Solana d'ici quelques minutes.") : t(" On garde ton NFT pour toi : réclame-le quand tu veux, pendant 1 an, en écrivant à contact@mosaic.army avec ton adresse Solana.")) : ""), 10000);
+    toast(n > 1 ? (slot ? t("Merci ! Tes pas n°{a} à {z} sont dans la marche.", { a: nf(slot), z: nf(slot + n - 1) }) : t("Merci ! Tes {n} pas sont dans la marche.", { n })) + (CONF.nft ? (toWallet ? t(" Tes NFT arrivent dans ton portefeuille Solana d'ici quelques minutes.") : t(" Tu vas recevoir un e-mail avec un lien pour récupérer tes NFT dans ton portefeuille Solana, quand tu veux pendant 1 an.")) : "")
+                : t("Merci ! Ton pas est dans la marche.") + (CONF.nft ? (toWallet ? t(" Ton NFT arrive dans ton portefeuille Solana d'ici quelques minutes.") : t(" Tu vas recevoir un e-mail avec un lien pour récupérer ton NFT dans ton portefeuille Solana, quand tu veux pendant 1 an.")) : ""), 10000);
     if (slot) setTimeout(() => { openFiche(slot); $("fNote").textContent = (n > 1 ? t("Tes pas n°{a} à {z} sont dans la marche ! Télécharge le timelapse de chaque dessin, ou crée la vidéo de ta série pour la partager en story.", { a: nf(slot), z: nf(slot + n - 1) }) : t("Ton pas est dans la marche ! Télécharge le timelapse de ton dessin, ou crée sa vidéo pour la partager en story.")) + (CONF.nft && toWallet ? " " + (n > 1 ? t("Tes NFT arrivent dans ton portefeuille Solana d'ici quelques minutes.") : t("Ton NFT arrive dans ton portefeuille Solana d'ici quelques minutes.")) : ""); $("fNote").classList.remove("hidden"); }, 600);
   }
   $("confirm").onclick = async () => {
@@ -1522,7 +1527,7 @@
     try {
       hFlush();
       const hl = [...hist.batch, ...(isEmpty(tailOf()) ? [] : [hist.tail])], per = Math.min(HIST_MAX, Math.floor(650000 / Math.max(1, hl.length)));
-      const r = await B.publish({ hist: hl.map(h => h.length > per ? hCompact(h, null, per) : h), frames: mine.map(enc), name: $("mSigIn").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot, cgv: $("cgvOk").checked, newsletter: $("newsOk").checked, wallet: wal, embedded: !!CONF.stripePk });
+      const r = await B.publish({ lang: I18N.lang === "en" ? "en" : "fr", hist: hl.map(h => h.length > per ? hCompact(h, null, per) : h), frames: mine.map(enc), name: $("mSigIn").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot, cgv: $("cgvOk").checked, newsletter: $("newsOk").checked, wallet: wal, embedded: !!CONF.stripePk });
       if (r.clientSecret){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot, w: wal ? 1 : 0 })); closePay(); openStripe(r.clientSecret, r.submissionId); return; }
       if (r.url){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot, w: wal ? 1 : 0 })); leavingForPay = true; window.location.href = r.url; return; }
       closePay(); state.me = { status: "none" }; renderResv();
