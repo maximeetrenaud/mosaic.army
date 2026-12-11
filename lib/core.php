@@ -176,7 +176,8 @@ function finalize(string $subId, string $via): int {
         if ($start !== $planned) { q('UPDATE ma_submissions SET slot = ? WHERE id = ?', [$start, $subId]); log_line("Paiement $subId : case prévue $planned, placé à la case $start."); }
         $now = now_ms();
         // sans adresse Solana : le NFT n'est créé qu'au moment où l'auteur le réclame (lien reçu par e-mail), directement dans son portefeuille
-        $claim = nft_on() && $sub['email'] && str_starts_with(nft_chain(), 'solana') && trim((string) $sub['wallet']) === '';
+        $gift = (int) ($sub['gift'] ?? 0) === 1;   // l'acheteur laisse son NFT à l'éditeur
+        $claim = nft_on() && $sub['email'] && str_starts_with(nft_chain(), 'solana') && trim((string) $sub['wallet']) === '' && !$gift;
         // NFT créés par le site : créés tout de suite, gardés dans le portefeuille du site, puis transférés à l'auteur quand il les réclame
         $nft = nft_on() && $sub['email'] ? ($claim && !nft_site() ? 'claim' : 'pending') : 'none'; $ids = [];
         foreach ($frames as $k => $px) {
@@ -199,7 +200,8 @@ function finalize(string $subId, string $via): int {
 }
 
 /* ---------- NFT à réclamer + e-mail après l'achat ---------- */
-const MA_CLAIM_DAYS = 365;
+const MA_CLAIM_DAYS = 90;          // achats à partir du 11/12/2026 : 3 mois pour réclamer son NFT
+const MA_CLAIM_DAYS_LEGACY = 365;  // achats antérieurs : 1 an
 function mail_from(): string { return (string) cfg('mail.from', 'nft@mosaic.army'); }
 // clé tirée au hasard une fois pour toutes (dans data/, jamais servi) : les liens envoyés restent valables même si les mots de passe changent
 function claim_key(): string {
@@ -229,7 +231,7 @@ function claim_expire(): void {
     foreach ($subs as $id) {
         q("UPDATE ma_frames SET nft_status = 'pending', nft_next = 0 WHERE submission_id = ? AND nft_status = 'claim'", [$id]);
         q("UPDATE ma_submissions SET series_nft = 'pending', series_next = 0 WHERE id = ? AND series_nft = 'claim'", [$id]);
-        log_line("NFT non réclamés depuis 1 an (achat $id) : créés dans le portefeuille de l'éditeur.");
+        log_line("NFT non réclamés dans le délai (achat $id) : créés dans le portefeuille de l'éditeur.");
     }
 }
 function send_mail(string $to, string $subject, string $html, string $text): bool {
@@ -325,6 +327,10 @@ function purchase_mail(array $s, array $fr): array {
         $p[] = '<p>' . $h($msg) . '</p><p style="color:#555;font-size:13px">' . $h($T("Pas encore de portefeuille ? La page t'explique comment en créer un en deux minutes. Tu as jusqu'au $until ; passé ce délai, le NFT est créé dans le portefeuille de mosaic.army.", "No wallet yet? The page explains how to create one in two minutes. You have until $until; after that, the NFT is created in the mosaic.army wallet.")) . '</p>';
         $buttons .= $btn(claim_url($s['id'], $en ? 'en' : 'fr'), $n > 1 ? $T('Récupérer mes NFT', 'Claim my NFTs') : $T('Récupérer mon NFT', 'Claim my NFT'), true);
         $txt[] = $msg; $txt[] = $T('Récupérer : ', 'Claim: ') . claim_url($s['id'], $en ? 'en' : 'fr') . "\n" . $T("(jusqu'au $until)", "(until $until)");
+    } elseif ((int) ($s['gift'] ?? 0) === 1 && nft_on()) {
+        $msg = $n > 1 ? $T("Tu as choisi de laisser tes NFT à mosaic.army : merci ! Tes pas restent dans la marche, avec ta signature.", "You chose to leave your NFTs to mosaic.army: thank you! Your steps stay in the walk, with your signature.")
+                      : $T("Tu as choisi de laisser ton NFT à mosaic.army : merci ! Ton pas reste dans la marche, avec ta signature.", "You chose to leave your NFT to mosaic.army: thank you! Your step stays in the walk, with your signature.");
+        $p[] = '<p>' . $h($msg) . '</p>'; $txt[] = $msg;
     } elseif ($minted) {
         $msg = $n > 1 ? $T('Tes NFT sont dans ton portefeuille Solana.', 'Your NFTs are in your Solana wallet.') : $T('Ton NFT est dans ton portefeuille Solana.', 'Your NFT is in your Solana wallet.');
         $p[] = '<p>' . $h($msg) . '</p>';
@@ -701,14 +707,14 @@ function run_xfers(int $max): int {
  *  dans la collection du site — chez l'auteur s'il a déjà donné son adresse, sinon gardés par le site (réclamables 1 an). */
 function sol_remint_legacy(): int {
     if (!nft_site()) throw new RuntimeException("Il faut d'abord passer à la création par le site.");
-    $until = now_ms() + MA_CLAIM_DAYS * 86400000;
+    $until = now_ms() + MA_CLAIM_DAYS_LEGACY * 86400000;   // promesse faite à ces premiers acheteurs : 1 an
     $subs = q("SELECT DISTINCT submission_id FROM ma_frames WHERE status IN ('live','hidden') AND (nft_status = 'claim' OR (nft_status IN ('minted','retry','failed') AND (nft_id IS NULL OR nft_id NOT LIKE 'sol:%')))")->fetchAll(PDO::FETCH_COLUMN);
     $n = q("UPDATE ma_frames SET nft_old = CASE WHEN nft_status = 'minted' THEN nft_id ELSE nft_old END, nft_status = 'pending', nft_id = NULL, mint = NULL, mint_try = 0, nft_tx = NULL, nft_owner = NULL, held = 0, nft_xfer = 'none',
             nft_attempts = 0, nft_next = 0, nft_error = NULL, nft_edit = 'none' WHERE status IN ('live','hidden') AND (nft_status = 'claim' OR (nft_status IN ('minted','retry','failed') AND (nft_id IS NULL OR nft_id NOT LIKE 'sol:%')))")->rowCount();
     q("UPDATE ma_submissions SET series_old = CASE WHEN series_nft = 'minted' THEN series_nft_id ELSE series_old END, series_nft = 'pending', series_nft_id = NULL, series_tx = NULL, series_owner = NULL, series_held = 0, series_xfer = 'none',
             series_attempts = 0, series_next = 0, series_error = NULL, series_edit = 0 WHERE series_nft = 'claim' OR (series_nft IN ('minted','retry','failed') AND (series_nft_id IS NULL OR series_nft_id NOT LIKE 'sol:%'))");
     // les tout premiers achats n'avaient pas de délai de réclamation : leurs auteurs peuvent maintenant réclamer la nouvelle version
-    foreach ($subs as $id) q("UPDATE ma_submissions SET claim_until = ? WHERE id = ? AND claim_until IS NULL AND (wallet IS NULL OR wallet = '')", [$until, $id]);
+    foreach ($subs as $id) q("UPDATE ma_submissions SET claim_until = ? WHERE id = ? AND claim_until IS NULL AND gift = 0 AND (wallet IS NULL OR wallet = '')", [$until, $id]);
     log_line("Collection du site : $n pas à (re)créer.");
     return $n;
 }

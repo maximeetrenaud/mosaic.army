@@ -130,7 +130,7 @@ function db(): PDO {
 function migrate(PDO $pdo, string $driver): void {
     $schema = null;
     try { $schema = (int) $pdo->query("SELECT v FROM ma_meta WHERE k = 'schema'")->fetchColumn(); } catch (Throwable $e) { /* première installation */ }
-    if ($schema === 15) return;
+    if ($schema === 16) return;
     if ($schema === 3) {   // passage à la lecture en flux
         $pdo->exec('ALTER TABLE ma_frames ADD COLUMN avg INT NOT NULL DEFAULT -1');
         $pdo->exec('CREATE TABLE IF NOT EXISTS ma_chunks (k INT PRIMARY KEY, rev BIGINT NOT NULL)' . ($driver === 'mysql' ? ' ENGINE=InnoDB' : ''));
@@ -205,6 +205,11 @@ function migrate(PDO $pdo, string $driver): void {
                   "ma_submissions ADD COLUMN series_owner VARCHAR(64) NULL", "ma_submissions ADD COLUMN series_xfer VARCHAR(12) NOT NULL DEFAULT 'none'", "ma_submissions ADD COLUMN series_held INT NOT NULL DEFAULT 0", "ma_submissions ADD COLUMN series_old VARCHAR(120) NULL"] as $alt)
             $pdo->exec("ALTER TABLE $alt");
         $pdo->exec("UPDATE ma_meta SET v = 15 WHERE k = 'schema'");
+        $schema = 15;
+    }
+    if ($schema === 15) {   // l'acheteur peut laisser son NFT à l'éditeur
+        $pdo->exec("ALTER TABLE ma_submissions ADD COLUMN gift INT NOT NULL DEFAULT 0");
+        $pdo->exec("UPDATE ma_meta SET v = 16 WHERE k = 'schema'");
         return;
     }
     if ($schema !== null && $schema > 0) throw new RuntimeException("La base contient une ancienne version d'essai de mosaic.army (schéma $schema) : supprime ses tables ma_* puis recharge la page.");
@@ -222,7 +227,7 @@ function migrate(PDO $pdo, string $driver): void {
         paid_at BIGINT NULL, via VARCHAR(10) NULL, country VARCHAR(2) NOT NULL DEFAULT '', newsletter INT NOT NULL DEFAULT 0, wallet VARCHAR(64) NULL,
         series_nft VARCHAR(12) NOT NULL DEFAULT 'none', series_attempts INT NOT NULL DEFAULT 0, series_next BIGINT NOT NULL DEFAULT 0, series_error VARCHAR(400) NULL, series_nft_id VARCHAR(120) NULL, fix_until BIGINT NULL, series_edit INT NOT NULL DEFAULT 0,
         claim_until BIGINT NULL, mail_status VARCHAR(10) NOT NULL DEFAULT 'none', mail_attempts INT NOT NULL DEFAULT 0, mail_next BIGINT NOT NULL DEFAULT 0, lang VARCHAR(2) NOT NULL DEFAULT 'fr', series_tx VARCHAR(140) NULL,
-        series_owner VARCHAR(64) NULL, series_xfer VARCHAR(12) NOT NULL DEFAULT 'none', series_held INT NOT NULL DEFAULT 0, series_old VARCHAR(120) NULL)$suffix");
+        series_owner VARCHAR(64) NULL, series_xfer VARCHAR(12) NOT NULL DEFAULT 'none', series_held INT NOT NULL DEFAULT 0, series_old VARCHAR(120) NULL, gift INT NOT NULL DEFAULT 0)$suffix");
     $pdo->exec("CREATE TABLE IF NOT EXISTS ma_votes (frame_id VARCHAR(12) NOT NULL, voter VARCHAR(24) NOT NULL, PRIMARY KEY (frame_id, voter))$suffix");
     $pdo->exec("CREATE TABLE IF NOT EXISTS ma_reports (frame_id VARCHAR(12) NOT NULL, reporter VARCHAR(24) NOT NULL, t BIGINT NOT NULL, PRIMARY KEY (frame_id, reporter))$suffix");
     $pdo->exec("CREATE TABLE IF NOT EXISTS ma_resv (client_id VARCHAR(40) PRIMARY KEY, start_slot INT NOT NULL, n INT NOT NULL, at BIGINT NOT NULL, until_ms BIGINT NOT NULL,
@@ -233,7 +238,7 @@ function migrate(PDO $pdo, string $driver): void {
               'CREATE INDEX ma_frames_sub ON ma_frames (submission_id)', 'CREATE INDEX ma_frames_status_country ON ma_frames (status, country)', 'CREATE INDEX ma_votes_voter ON ma_votes (voter)'] as $sql) {
         try { $pdo->exec($sql); } catch (Throwable $e) { /* index déjà présent */ }
     }
-    foreach (['epoch' => 1, 'seq' => 0, 'nft_lock' => 0, 'slot_lock' => 0, 'rev' => 1, 'contig' => 0, 'schema' => 15, 'market_on' => 0, 'nft_provider' => 0, 'sol_mainnet' => 0] as $k => $v) {
+    foreach (['epoch' => 1, 'seq' => 0, 'nft_lock' => 0, 'slot_lock' => 0, 'rev' => 1, 'contig' => 0, 'schema' => 16, 'market_on' => 0, 'nft_provider' => 0, 'sol_mainnet' => 0] as $k => $v) {
         $st = $pdo->prepare('SELECT COUNT(*) FROM ma_meta WHERE k = ?'); $st->execute([$k]);
         if (!(int) $st->fetchColumn()) $pdo->prepare('INSERT INTO ma_meta (k, v) VALUES (?, ?)')->execute([$k, $v]);
     }

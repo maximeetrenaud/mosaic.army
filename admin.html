@@ -180,6 +180,8 @@
       const tags = document.createElement("div"); tags.style.marginTop = "4px";
       let [lbl, cls] = NFT_LABEL[f.nft && f.nft.status] || ["NFT ?","muted"];
       if (f.nft && f.nft.held) [lbl, cls] = ["NFT gardé par le site, à réclamer par l'auteur","muted"];
+      else if (f.nft && f.nft.mine) [lbl, cls] = [f.nft.gift ? "NFT laissé à mosaic.army par l'auteur (à toi)" : "NFT à toi (portefeuille du site)","ok"];
+      else if (f.nft && f.nft.gift && f.nft.status !== "minted") [lbl, cls] = ["NFT laissé à mosaic.army (en création)","warn"];
       else if (f.nft && ["pending","retry"].includes(f.nft.xfer)) [lbl, cls] = ["NFT : envoi à l'auteur en cours","warn"];
       else if (f.nft && f.nft.xfer === "failed") [lbl, cls] = ["NFT : envoi à l'auteur en échec","bad"];
       else if (f.nft && f.nft.status === "minted" && !f.nft.site) [lbl, cls] = ["NFT envoyé (ancienne collection Crossmint)","muted"];

@@ -277,7 +277,8 @@ try {
         $email = is_string($b['email'] ?? null) ? trim($b['email']) : '';
         if ($email !== '' && !is_email($email)) send(400, ['error' => 'Cet e-mail ne semble pas valide.']);
         if (nft_on() && $email === '') send(400, ['error' => 'Indique ton e-mail : il te permet de réclamer ton NFT.']);
-        $wallet = is_string($b['wallet'] ?? null) ? trim($b['wallet']) : '';
+        $gift = nft_on() && !empty($b['give']);   // « je ne veux pas de NFT » : il revient à l'éditeur
+        $wallet = $gift ? '' : (is_string($b['wallet'] ?? null) ? trim($b['wallet']) : '');
         if ($wallet !== '' && !preg_match('/^[1-9A-HJ-NP-Za-km-z]{32,44}$/', $wallet)) send(400, ['error' => "Cette adresse de portefeuille Solana ne semble pas valide."]);
         if (!turnstile_ok($b['turnstileToken'] ?? null, $ip)) send(400, ['error' => 'Vérification anti-robots échouée, réessaie.']);
 
@@ -291,7 +292,7 @@ try {
         $hl = is_array($b['hist'] ?? null) ? $b['hist'] : []; $hists = [];
         foreach ($frames as $k => $rle) $hists[] = hist_clean($hl[$k] ?? '', array_fill(0, MA_N, 0), rle_decode($rle));
         try { file_put_contents(hist_dir() . "/sub-$id.json", json_encode($hists)); } catch (Throwable $e) {}
-        q('INSERT INTO ma_submissions (id, client_id, frames, name, email, slot, created_at, status, amount, country, newsletter, wallet, lang) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        q('INSERT INTO ma_submissions (id, client_id, frames, name, email, slot, created_at, status, amount, country, newsletter, wallet, lang, gift) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ' . ($gift ? 1 : 0) . ')',
             [$id, $cid, json_encode($frames), clean_name($b['name'] ?? ''), $email ?: null, $slot, $now, 'awaiting_payment', series_cents(count($frames)), visitor_country(), ($email !== '' && !empty($b['newsletter'])) ? 1 : 0, $wallet ?: null, ($b['lang'] ?? '') === 'en' ? 'en' : 'fr']);
 
         if ($mode === 'mock') { finalize($id, 'mock'); $slot = (int) q('SELECT slot FROM ma_submissions WHERE id = ?', [$id])->fetchColumn(); send_then(200, ['ok' => true, 'submissionId' => $id, 'slot' => $slot], fn() => run_nft()); }
@@ -456,11 +457,11 @@ try {
             'nft' => "f.nft_status IN ('failed','retry','pending')"][$filter] ?? '1 = 1';
         $args = [];
         if (isset($_GET['slot']) && ctype_digit((string) $_GET['slot'])) { $where .= ' AND f.slot = ?'; $args[] = (int) $_GET['slot']; }
-        $rows = q("SELECT f.*, (SELECT mail_status FROM ma_submissions s WHERE s.id = f.submission_id) AS mail, (SELECT CASE WHEN s.email IS NULL OR s.email = '' THEN 0 ELSE 1 END FROM ma_submissions s WHERE s.id = f.submission_id AND s.status = 'paid') AS has_email, (SELECT COUNT(*) FROM ma_votes v WHERE v.frame_id = f.id) AS votes, (SELECT COUNT(*) FROM ma_reports r WHERE r.frame_id = f.id) AS reports
+        $rows = q("SELECT f.*, (SELECT mail_status FROM ma_submissions s WHERE s.id = f.submission_id) AS mail, (SELECT gift FROM ma_submissions s WHERE s.id = f.submission_id) AS gift, (SELECT CASE WHEN s.email IS NULL OR s.email = '' THEN 0 ELSE 1 END FROM ma_submissions s WHERE s.id = f.submission_id AND s.status = 'paid') AS has_email, (SELECT COUNT(*) FROM ma_votes v WHERE v.frame_id = f.id) AS votes, (SELECT COUNT(*) FROM ma_reports r WHERE r.frame_id = f.id) AS reports
                    FROM ma_frames f WHERE $where ORDER BY f.seq DESC LIMIT " . ($per + 1) . ' OFFSET ' . ($page * $per), $args)->fetchAll();
         $more = count($rows) > $per; if ($more) array_pop($rows);
         $frames = array_map(fn($f) => ['id' => $f['id'], 'position' => (int) $f['slot'], 'name' => $f['name'], 'country' => $f['country'], 't' => (int) $f['t'], 'status' => $f['status'], 'px' => $f['px'],
-            'votes' => (int) $f['votes'], 'reports' => (int) $f['reports'], 'mail' => (string) $f['mail'], 'hasEmail' => $f['has_email'] === null ? null : (int) $f['has_email'], 'nft' => ['status' => $f['nft_status'], 'error' => $f['nft_error'], 'attempts' => (int) $f['nft_attempts'], 'held' => (int) $f['held'], 'xfer' => $f['nft_xfer'], 'site' => str_starts_with((string) $f['nft_id'], 'sol:'), 'mint' => (string) $f['mint']]], $rows);
+            'votes' => (int) $f['votes'], 'reports' => (int) $f['reports'], 'mail' => (string) $f['mail'], 'hasEmail' => $f['has_email'] === null ? null : (int) $f['has_email'], 'nft' => ['status' => $f['nft_status'], 'error' => $f['nft_error'], 'attempts' => (int) $f['nft_attempts'], 'held' => (int) $f['held'], 'xfer' => $f['nft_xfer'], 'mine' => $f['nft_owner'] !== null && $f['nft_owner'] === site_custody() && !(int) $f['held'], 'gift' => (int) $f['gift'], 'site' => str_starts_with((string) $f['nft_id'], 'sol:'), 'mint' => (string) $f['mint']]], $rows);
         $stats = cache_get('adminstats', 10000, function () {
             $count = fn(string $st) => (int) q('SELECT COUNT(*) FROM ma_submissions WHERE status = ?', [$st])->fetchColumn();
             $now = now_ms();
@@ -485,23 +486,23 @@ try {
     // remise à zéro de la marche (phase de test uniquement : refusée dès que Stripe ou Crossmint sont en réel)
     if ($r === 'admin/custody' && method('GET')) {   // NFT gardés pour les auteurs sans portefeuille : à qui les envoyer, et jusqu'à quand
         admin_check();
-        $rows = q("SELECT s.id, LOWER(s.email) AS email, s.name, s.paid_at, s.series_nft, f.slot, f.nft_status, f.nft_id, f.status
+        $rows = q("SELECT s.id, LOWER(s.email) AS email, s.name, s.paid_at, s.claim_until, s.series_nft, f.slot, f.nft_status, f.nft_id, f.status
                    FROM ma_submissions s JOIN ma_frames f ON f.submission_id = s.id
-                   WHERE s.status = 'paid' AND (s.wallet IS NULL OR s.wallet = '') AND s.paid_at >= ? ORDER BY s.paid_at, f.slot", [MA_CUSTODY_SINCE])->fetchAll();
+                   WHERE s.status = 'paid' AND (s.wallet IS NULL OR s.wallet = '') AND s.gift = 0 AND s.paid_at >= ? ORDER BY s.paid_at, f.slot", [MA_CUSTODY_SINCE])->fetchAll();
         date_default_timezone_set('Europe/Paris');
         $d = fn(int $ms) => $ms ? date('Y-m-d', intdiv($ms, 1000)) : '';
         $cell = function ($v) { $v = (string) $v; if ($v !== '' && strpbrk($v[0], '=+-@') !== false) $v = "'" . $v; return '"' . str_replace('"', '""', $v) . '"'; };
         $out = "\xEF\xBB\xBF" . implode(';', ['e-mail', 'signature', 'NFT', 'état du NFT', 'identifiant Crossmint', 'acheté le', 'réclamable jusqu\'au']) . "\r\n";
         $series = [];
         foreach ($rows as $x) {
-            $lim = $d((int) $x['paid_at'] + 365 * 86400000);
+            $lim = $d((int) ($x['claim_until'] ?: (int) $x['paid_at'] + 365 * 86400000));
             $out .= implode(';', array_map($cell, [$x['email'], $x['name'], 'Pas n°' . $x['slot'] . ($x['status'] !== 'live' ? ' (retiré)' : ''), $x['nft_status'], (string) $x['nft_id'], $d((int) $x['paid_at']), $lim])) . "\r\n";
             if ($x['series_nft'] !== 'none') $series[$x['id']][] = $x;
         }
         foreach ($series as $sid => $xs) {
             $s = q('SELECT series_nft, series_nft_id FROM ma_submissions WHERE id = ?', [$sid])->fetch();
             $x = $xs[0]; $z = end($xs);
-            $out .= implode(';', array_map($cell, [$x['email'], $x['name'], 'Série animée n°' . $x['slot'] . ' à ' . $z['slot'], $s['series_nft'], (string) $s['series_nft_id'], $d((int) $x['paid_at']), $d((int) $x['paid_at'] + 365 * 86400000)])) . "\r\n";
+            $out .= implode(';', array_map($cell, [$x['email'], $x['name'], 'Série animée n°' . $x['slot'] . ' à ' . $z['slot'], $s['series_nft'], (string) $s['series_nft_id'], $d((int) $x['paid_at']), $d((int) ($x['claim_until'] ?: (int) $x['paid_at'] + 365 * 86400000))])) . "\r\n";
         }
         header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="mosaic-army-nft-gardes-' . date('Y-m-d') . '.csv"'); header('Cache-Control: no-store');
         echo $out; exit;

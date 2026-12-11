@@ -1590,7 +1590,7 @@
     $("mCheck").classList.remove("hidden"); $("mForm").classList.add("hidden");
     $("mNum").textContent = mine.length > 1 ? t("Tes {n} pas", { n: mine.length }) : t("Ton pas");
     $("mPrice").textContent = euros(mine.length);
-    $("mGift").classList.toggle("hidden", !(CONF.nft && mine.length >= 2));
+    $("mGift").classList.toggle("hidden", !(CONF.nft && mine.length >= 2) || $("giveOk").checked);
     $("mSigIn").value = sigName.trim();
     $("confirm").textContent = CONF.payment === "mock" ? t("Simuler le paiement") : t("Payer {p}", { p: euros(mine.length) });
     const seq = mine.map(pxImage); let k=0;   // seulement tes pas : ceux des autres peuvent encore changer
@@ -1628,7 +1628,10 @@
   function track(event, data){ try { if (window.dataLayer && store.get("mosaic-consent") === "yes") window.dataLayer.push(Object.assign({ event }, data || {})); } catch(e){} }
   function onPublished(n, slot, mine, txId){
     let toWallet = !!$("wallet").value.trim();   // NFT envoyé directement au portefeuille Solana indiqué
-    try { toWallet = toWallet || !!JSON.parse(store.get("mosaic-pending") || "{}").w; } catch(e){}
+    let gave = !!$("giveOk").checked;
+    try { const pd = JSON.parse(store.get("mosaic-pending") || "{}"); toWallet = toWallet || !!pd.w; gave = gave || !!pd.g; } catch(e){}
+    const nftOn = CONF.nft && !gave;   // NFT laissé à mosaic.army : on ne parle pas de NFT dans le message
+    $("giveOk").checked = false; $("walletField").classList.toggle("hidden", !CONF.nft);
     if (!txId || store.get("mosaic-tracked") !== txId){ if (txId) store.set("mosaic-tracked", txId); track("purchase", { ecommerce: { transaction_id: txId || ("local-" + Date.now()), value: seriesCents(n) / 100, currency: "EUR",
       items: [{ item_id: "pas", item_name: "Pas de la marche", price: seriesCents(n) / 100 / n, quantity: n }] } }); }
     if (slot){   // on montre mes pas tout de suite, la marche les confirmera en arrière-plan
@@ -1642,9 +1645,9 @@
     clearTimeout(listsTimer); listsTimer = setTimeout(refreshLists, 2500);
     if (slot){ idx = Math.max(0, slot - 1); }
     setPlaying(true);
-    toast(n > 1 ? (slot ? t("Merci ! Tes pas n°{a} à {z} sont dans la marche.", { a: nf(slot), z: nf(slot + n - 1) }) : t("Merci ! Tes {n} pas sont dans la marche.", { n })) + (CONF.nft ? (toWallet ? t(" Tes NFT arrivent dans ton portefeuille Solana d'ici quelques minutes.") : t(" Tu vas recevoir un e-mail avec un lien pour récupérer tes NFT dans ton portefeuille Solana, quand tu veux pendant 1 an.")) : "")
-                : t("Merci ! Ton pas est dans la marche.") + (CONF.nft ? (toWallet ? t(" Ton NFT arrive dans ton portefeuille Solana d'ici quelques minutes.") : t(" Tu vas recevoir un e-mail avec un lien pour récupérer ton NFT dans ton portefeuille Solana, quand tu veux pendant 1 an.")) : ""), 10000);
-    if (slot) setTimeout(() => { openFiche(slot); $("fNote").textContent = (n > 1 ? t("Tes pas n°{a} à {z} sont dans la marche ! Télécharge le timelapse de chaque dessin, ou crée la vidéo de ta série pour la partager en story.", { a: nf(slot), z: nf(slot + n - 1) }) : t("Ton pas est dans la marche ! Télécharge le timelapse de ton dessin, ou crée sa vidéo pour la partager en story.")) + (CONF.nft && toWallet ? " " + (n > 1 ? t("Tes NFT arrivent dans ton portefeuille Solana d'ici quelques minutes.") : t("Ton NFT arrive dans ton portefeuille Solana d'ici quelques minutes.")) : ""); $("fNote").classList.remove("hidden"); }, 600);
+    toast(n > 1 ? (slot ? t("Merci ! Tes pas n°{a} à {z} sont dans la marche.", { a: nf(slot), z: nf(slot + n - 1) }) : t("Merci ! Tes {n} pas sont dans la marche.", { n })) + (nftOn ? (toWallet ? t(" Tes NFT arrivent dans ton portefeuille Solana d'ici quelques minutes.") : t(" Tu vas recevoir un e-mail avec un lien pour récupérer tes NFT dans ton portefeuille Solana, quand tu veux pendant 3 mois.")) : "")
+                : t("Merci ! Ton pas est dans la marche.") + (nftOn ? (toWallet ? t(" Ton NFT arrive dans ton portefeuille Solana d'ici quelques minutes.") : t(" Tu vas recevoir un e-mail avec un lien pour récupérer ton NFT dans ton portefeuille Solana, quand tu veux pendant 3 mois.")) : ""), 10000);
+    if (slot) setTimeout(() => { openFiche(slot); $("fNote").textContent = (n > 1 ? t("Tes pas n°{a} à {z} sont dans la marche ! Télécharge le timelapse de chaque dessin, ou crée la vidéo de ta série pour la partager en story.", { a: nf(slot), z: nf(slot + n - 1) }) : t("Ton pas est dans la marche ! Télécharge le timelapse de ton dessin, ou crée sa vidéo pour la partager en story.")) + (nftOn && toWallet ? " " + (n > 1 ? t("Tes NFT arrivent dans ton portefeuille Solana d'ici quelques minutes.") : t("Ton NFT arrive dans ton portefeuille Solana d'ici quelques minutes.")) : ""); $("fNote").classList.remove("hidden"); }, 600);
   }
   $("confirm").onclick = async () => {
     const em = $("email").value.trim();
@@ -1652,7 +1655,7 @@
     if (!sigName){ showErr(t("Signe ton pas avec ton nom ou un pseudo : il apparaîtra dans la marche.")); $("mSigIn").focus(); return; }
     if (CONF.nft && !em){ showErr(t("Indique ton e-mail pour recevoir ton NFT.")); $("email").focus(); return; }
     if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ showErr(t("Cet e-mail ne semble pas valide.")); $("email").focus(); return; }
-    const wal = $("wallet").value.trim();
+    const give = CONF.nft && $("giveOk").checked, wal = give ? "" : $("wallet").value.trim();
     if (wal && !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(wal)){ showErr(t("Cette adresse de portefeuille Solana ne semble pas valide.")); $("wallet").focus(); return; }
     if (!$("cgvOk").checked){ showErr(t("Coche la case des conditions de vente pour continuer.")); $("cgvOk").focus(); return; }
     if (CONF.turnstileSiteKey && !tsToken){ showErr(t("Coche la case « Vérifiez que vous êtes humain » juste au-dessus, puis réessaie.")); $("ts").scrollIntoView({ block: "center", behavior: "smooth" }); $("ts").classList.remove("flash"); void $("ts").offsetWidth; $("ts").classList.add("flash"); return; }
@@ -1663,9 +1666,9 @@
     try {
       hFlush();
       const hl = [...hist.batch, ...(isEmpty(tailOf()) ? [] : [hist.tail])], per = Math.min(HIST_MAX, Math.floor(650000 / Math.max(1, hl.length)));
-      const r = await B.publish({ lang: I18N.lang === "en" ? "en" : "fr", hist: hl.map(h => h.length > per ? hCompact(h, null, per) : h), frames: mine.map(enc), name: $("mSigIn").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot, cgv: $("cgvOk").checked, newsletter: $("newsOk").checked, wallet: wal, embedded: !!CONF.stripePk });
-      if (r.clientSecret){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot, w: wal ? 1 : 0 })); closePay(); openStripe(r.clientSecret, r.submissionId); return; }
-      if (r.url){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot, w: wal ? 1 : 0 })); leavingForPay = true; window.location.href = r.url; return; }
+      const r = await B.publish({ lang: I18N.lang === "en" ? "en" : "fr", hist: hl.map(h => h.length > per ? hCompact(h, null, per) : h), frames: mine.map(enc), name: $("mSigIn").value.trim().slice(0,24), email: em, turnstileToken: tsToken, start: slot, cgv: $("cgvOk").checked, newsletter: $("newsOk").checked, wallet: wal, give, embedded: !!CONF.stripePk });
+      if (r.clientSecret){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot, w: wal ? 1 : 0, g: give ? 1 : 0 })); closePay(); openStripe(r.clientSecret, r.submissionId); return; }
+      if (r.url){ store.set("mosaic-pending", JSON.stringify({ id: r.submissionId, n: mine.length, slot, w: wal ? 1 : 0, g: give ? 1 : 0 })); leavingForPay = true; window.location.href = r.url; return; }
       closePay(); state.me = { status: "none" }; renderResv();
       onPublished(mine.length, r.slot || slot, mine);
     } catch(e){
@@ -1674,6 +1677,9 @@
     } finally { btn.disabled=false; btn.textContent=label; }
   };
   $("email").addEventListener("input", () => showErr(""));
+  // « je ne veux pas de NFT » : plus besoin d'adresse Solana
+  $("giveOk").addEventListener("change", () => { const g = $("giveOk").checked; $("walletField").classList.toggle("hidden", g || !CONF.nft); if (g) $("wallet").value = "";
+    $("mGift").classList.toggle("hidden", g || !(CONF.nft && myFrames().length >= 2)); });
   $("cgvOk").addEventListener("change", () => showErr(""));
   // la signature saisie dans la fenêtre de paiement et celle du panneau restent identiques
   $("mSigIn").addEventListener("input", () => { showErr(""); sigName = $("mSigIn").value; store.set("mosaic-sig", sigName); });
@@ -1746,7 +1752,7 @@
     document.querySelectorAll(".langSw button").forEach(x => x.classList.toggle("on", x.dataset.lang === I18N.lang));
     document.querySelectorAll(".unitPrice").forEach(x => x.textContent = euros(1));
     document.querySelectorAll(".nextPrice").forEach(x => x.textContent = nextPrice());
-    $("emailField").classList.toggle("hidden", !CONF.nft); $("walletField").classList.toggle("hidden", !CONF.nft || !/^solana/.test(CONF.chain || "solana")); $("newsBox").classList.toggle("hidden", !CONF.nft);
+    $("emailField").classList.toggle("hidden", !CONF.nft); $("walletField").classList.toggle("hidden", !CONF.nft || !/^solana/.test(CONF.chain || "solana")); $("newsBox").classList.toggle("hidden", !CONF.nft); $("giveBox").classList.toggle("hidden", !CONF.nft);
     if (CONF.nftNote) $("emailNote").textContent = t(CONF.nftNote);
     $("mockNote").classList.toggle("hidden", CONF.payment !== "mock");
     if (CONF.mockText) $("mockNote").innerHTML = t(CONF.mockText);

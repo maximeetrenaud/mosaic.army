@@ -105,7 +105,7 @@
     }
     if (d.expired){
       $("title").textContent = T("Le délai est passé", "The deadline has passed");
-      $("msg").textContent = T("Le délai d'un an pour récupérer ce NFT est passé : il est conservé dans le portefeuille de mosaic.army. Écris-nous à nft@mosaic.army si tu as une question.", "The one-year deadline to claim this NFT has passed: it is kept in the mosaic.army wallet. Write to nft@mosaic.army if you have a question.");
+      $("msg").textContent = T("Le délai pour récupérer ce NFT est passé : il est conservé dans le portefeuille de mosaic.army. Écris-nous à nft@mosaic.army si tu as une question.", "The deadline to claim this NFT has passed: it is kept in the mosaic.army wallet. Write to nft@mosaic.army if you have a question.");
       $("msg").classList.remove("hidden"); return;
     }
     $("title").textContent = nNft > 1 ? T("Récupère tes NFT", "Claim your NFTs") : T("Récupère ton NFT", "Claim your NFT");
