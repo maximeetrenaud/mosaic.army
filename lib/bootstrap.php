@@ -260,6 +260,24 @@ function cache_get(string $key, int $ttlMs, callable $make) {
     @file_put_contents($file, json_encode(['at' => now_ms(), 'v' => $v]), LOCK_EX);
     return $v;
 }
+/** Affluence : on compte (à peu près) les appels à /api/state par tranche de 10 s, sans écrire à chaque appel.
+ *  Renvoie le niveau 0 (calme), 1 (chargé) ou 2 (très chargé), d'après la tranche précédente. */
+function load_level(): int {
+    $f = data_dir() . '/load.json'; $b = intdiv(now_ms(), 10000);
+    $c = json_decode((string) @file_get_contents($f), true); if (!is_array($c)) $c = ['b' => $b, 'n' => 0, 'prev' => 0];
+    if (mt_rand(1, 10) === 1) {   // une écriture pour ~10 appels
+        if ((int) $c['b'] !== $b) $c = ['b' => $b, 'n' => 0, 'prev' => (int) $c['b'] === $b - 1 ? (int) $c['n'] : 0];
+        $c['n'] += 10; @file_put_contents($f, json_encode($c), LOCK_EX);
+    }
+    $rate = ((int) $c['b'] === $b ? (int) $c['prev'] : ((int) $c['b'] === $b - 1 ? (int) $c['n'] : 0)) / 10;   // appels par seconde
+    return $rate > 60 ? 2 : ($rate > 25 ? 1 : 0);
+}
+/** Vrai au plus une fois par $sec secondes (pour les tâches de ménage). */
+function every(string $name, int $sec): bool {
+    $f = data_dir() . "/every-$name.stamp"; $t = @filemtime($f);
+    if ($t !== false && time() - $t < $sec) return false;
+    @touch($f); return true;
+}
 function cache_clear(): void { foreach (glob(data_dir() . '/cache-*.json') ?: [] as $f) @unlink($f); }
 
 /* ---------- limites de fréquence ---------- */

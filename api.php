@@ -63,7 +63,7 @@ try {
     // filet de sécurité : si le serveur a appelé api.php sans passer par la réécriture (/api/state → api.php), on lit la route dans l'adresse
     if ($r === '' && preg_match('#/api(?:\.php)?/([^?]*)#', (string) ($_SERVER['REQUEST_URI'] ?? ''), $mm)) $r = trim(rawurldecode($mm[1]), '/');
     $ip = client_ip();
-    if (mt_rand(1, 50) === 1) cleanup();
+    if (mt_rand(1, 20) === 1 && every('cleanup', 60)) cleanup();   // ménage : au plus une fois par minute, même avec beaucoup de visiteurs
 
     /* ---------- configuration publique ---------- */
     if ($r === 'config' && method('GET')) {
@@ -201,8 +201,10 @@ try {
         $shared['artists'] = cache_get('artists', 60000, fn() => artists_count());
         $me = $cid ? me_of($cid) : ['status' => 'none'];
         if ($me['status'] === 'reserved' && $me['until'] > now_ms()) $shared['drawing'] = max(0, $shared['drawing'] - 1);
-        $payload = $shared + ['me' => $me, 'now' => now_ms()];
-        if (nft_due()) send_then(200, $payload, fn() => run_nft(3));
+        // affluence : les pages espacent leurs appels (en ms : [qui regarde, qui dessine])
+        $lvl = load_level();
+        $payload = $shared + ['me' => $me, 'now' => now_ms(), 'poll' => [[30000, 10000], [45000, 15000], [60000, 20000]][$lvl]];
+        if (cache_get('nftdue', 15000, fn() => nft_due())) send_then(200, $payload, fn() => run_nft(3));
         send(200, $payload);
     }
 

@@ -1316,8 +1316,8 @@
 <script>
 /* mosaic.army — branchement du SITE EN LIGNE (api.php sur l'hébergement OVH). */
 (() => {
-  const STATE_MS = 10000;
-  let skew = 0, H = null, rev = 0;
+  // fréquence des mises à jour : 10 s pour qui dessine, 30 s pour qui regarde ; le serveur l'allonge en cas d'affluence
+  let skew = 0, H = null, rev = 0, poll = [30000, 10000], meStatus = "none", polls = 0, pollTimer = null;
   const clientId = (() => {
     let c = null; try { c = localStorage.getItem("mosaic-client"); } catch(e){}
     if (!/^[a-zA-Z0-9]{16,40}$/.test(c || "")){ c = [...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,"0")).join(""); try { localStorage.setItem("mosaic-client", c); } catch(e){} }
@@ -1332,9 +1332,17 @@
   }
   const loadImg = url => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error("image")); i.src = url; });
 
+  function schedule(){ clearTimeout(pollTimer); pollTimer = setTimeout(async () => { if (!document.hidden) await pollState(); schedule(); }, meStatus === "none" ? poll[0] : poll[1]); }
+  // une réservation vient de changer : on le note tout de suite (sinon le prochain appel, sans identifiant, la croirait perdue)
+  function noteMe(me){ const was = meStatus; if (me && me.status) meStatus = me.status; if (was === "none" && meStatus !== "none") schedule(); return me; }
   async function pollState(){
     try {
-      const s = await api("/api/state?clientId=" + clientId);
+      // l'identifiant n'est envoyé que si l'on dessine (ou de temps en temps) : sans lui, le serveur ne consulte pas les réservations
+      const withMe = meStatus !== "none" || polls++ % 6 === 0;
+      const s = await api("/api/state" + (withMe ? "?clientId=" + clientId : ""));
+      if (!withMe) s.me = { status: "none" };
+      meStatus = (s.me && s.me.status) || "none";
+      if (Array.isArray(s.poll) && s.poll.length === 2) poll = s.poll.map(v => Math.min(120000, Math.max(5000, +v || 10000)));
       skew = (s.now || Date.now()) - Date.now(); rev = s.rev;
       H.onState({ me: s.me, drawing: s.drawing, queueLen: s.queueLen, artists: s.artists, live: s.live, maxSlot: s.maxSlot, rev: s.rev, nextSlot: s.nextSlot });
     } catch(e){ /* nouvel essai au prochain tour */ }
@@ -1347,7 +1355,7 @@
       H = handlers;
       const conf = await api("/api/config");
       await pollState();
-      setInterval(() => { if (!document.hidden) pollState(); }, STATE_MS);
+      schedule();
       document.addEventListener("visibilitychange", () => { if (!document.hidden) pollState(); });
       return conf;
     },
@@ -1364,7 +1372,7 @@
     countries: () => api("/api/countries", null, true),
     credits: ({ after, q }) => api(`/api/credits?after=${after || 0}&q=${encodeURIComponent(q || "")}`),
     myVotes: async () => (await api("/api/votes?clientId=" + clientId)).mine,
-    async reserve(n, relocate){ const me = await api("/api/reserve", { n, relocate: !!relocate }); return me; },
+    async reserve(n, relocate){ const me = await api("/api/reserve", { n, relocate: !!relocate }); return noteMe(me); },
     async release(){ try { await api("/api/release", {}); } catch(e){} },
     // la personne quitte le site : sa place se libère tout de suite (même si la page se ferme)
     releaseNow(){ try { navigator.sendBeacon("/api/release", new Blob([JSON.stringify({ clientId })], { type: "application/json" })); } catch(e){} },
