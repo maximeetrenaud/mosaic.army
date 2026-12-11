@@ -373,6 +373,10 @@
       if (d.provider === "site" && d.legacy) line("Anciens NFT", txt(`${d.legacy} pas à créer dans cette collection (anciens NFT Crossmint, ou en attente de réclamation) `),
         solBtn(`Créer ces ${d.legacy} NFT`, "remint", {}, `Créer ${d.legacy} NFT dans la collection du site ? Ceux dont l'auteur a donné son adresse lui sont envoyés directement, les autres sont gardés dans le portefeuille du site en attendant qu'il les réclame. Les anciens NFT Crossmint restent où ils sont.`));
     }
+    { const b = Object.assign(document.createElement("button"), { className: "btn", textContent: "Envoyer un e-mail d'essai" });
+      b.onclick = async () => { b.disabled = true; $("err").textContent = "";
+        try { const r = await call("/api/admin/alert-test", "POST", {}); b.textContent = "Envoyé à " + r.to + " ✓"; } catch(e){ $("err").textContent = e.message; b.disabled = false; } };
+      line("Alertes par e-mail", txt(d.alertTo ? `envoyées à ${d.alertTo} (solde bas, registre presque plein, NFT bloqués) ` : "aucune adresse "), b); }
     line("Les nouveaux NFT sont créés par", txt(d.provider === "site" ? "le site " : "Crossmint "),
       d.provider === "site" ? solBtn("Revenir à Crossmint", "provider", { site: false }) : (d.network === "mainnet" && d.collection && d.tree ? solBtn("Passer à la création par le site", "provider", { site: true }, "À partir de maintenant, chaque nouveau NFT sera créé par le site, dans la nouvelle collection. Continuer ?") : txt("(réseau réel, collection et registre nécessaires pour passer au site)")));
   }

@@ -587,7 +587,7 @@ try {
     /* ---------- NFT créés par le site (Solana) ---------- */
     if ($r === 'admin/sol' && method('GET')) {
         admin_check();
-        $st = sol_state(); $w = sol_wallet(); $out = ['image' => colimg_url(), 'helius' => sol_helius_key() !== '',
+        $st = sol_state(); $w = sol_wallet(); $out = ['image' => colimg_url(), 'helius' => sol_helius_key() !== '', 'alertTo' => alert_email(),
             'legacy' => (int) q("SELECT COUNT(*) FROM ma_frames WHERE status IN ('live','hidden') AND (nft_status = 'claim' OR (nft_status IN ('minted','retry','failed') AND (nft_id IS NULL OR nft_id NOT LIKE 'sol:%')))")->fetchColumn(),
             'held' => (int) q("SELECT COUNT(*) FROM ma_frames WHERE held = 1")->fetchColumn(),
             'xferWait' => (int) q("SELECT COUNT(*) FROM ma_frames WHERE nft_xfer IN ('pending','retry')")->fetchColumn() + (int) q("SELECT COUNT(*) FROM ma_submissions WHERE series_xfer IN ('pending','retry')")->fetchColumn(),
@@ -640,6 +640,11 @@ try {
                     send(200, ['ok' => true, 'secret' => b58enc($w['sk']), 'wallet' => $w['pub']]);
             }
         } catch (Throwable $e) { send(502, ['error' => $e->getMessage()]); }
+    }
+    if ($r === 'admin/alert-test' && method('POST')) {   // e-mail d'essai des alertes
+        admin_check(); meta_put('alert_test', 0); $GLOBALS['ma_mail_err'] = '';
+        $ok = send_alert('test', "e-mail d'essai", ["Ceci est un e-mail d'essai des alertes de mosaic.army.", "Tu recevras ce type d'e-mail si le portefeuille du site manque de SOL, si le registre des NFT est presque plein, ou si des NFT restent bloqués."]);
+        send($ok ? 200 : 502, $ok ? ['ok' => true, 'to' => alert_email()] : ['error' => "L'e-mail n'est pas parti" . (($GLOBALS['ma_mail_err'] ?? '') !== '' ? ' : ' . $GLOBALS['ma_mail_err'] : '.')]);
     }
     if ($r === 'admin/market' && method('POST')) {   // boutons « Acheter / faire une offre » vers Magic Eden (une fois la collection validée)
         admin_check(); $b = body_json();

@@ -722,6 +722,57 @@ function sol_remint_legacy(): int {
     return $n;
 }
 
+/* ---------- alertes par e-mail à l'éditeur (au plus une par sujet et par jour) ---------- */
+const MA_ALERT_LOW_SOL = 0.03;    // SOL : en dessous, il faut recharger le portefeuille du site
+const MA_ALERT_TREE = 0.9;        // registre rempli à 90 % : il faudra en créer un nouveau
+function alert_email(): string { $e = trim((string) cfg('alert_email', 'contact@mosaic.army')); return is_email($e) ? $e : ''; }
+function send_alert(string $key, string $subject, array $lines): bool {
+    $to = alert_email(); if ($to === '') return false;
+    $last = meta_get("alert_$key"); if ($last > now_ms() - 86400000) return false;   // déjà prévenu aujourd'hui
+    meta_put("alert_$key", now_ms());
+    $admin = public_url() . '/admin';
+    $h = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+    $html = '<!doctype html><html><body style="margin:0;background:#f4efe6"><div style="max-width:560px;margin:0 auto;padding:28px 22px;font:15px/1.55 Arial,sans-serif;color:#14111a">'
+          . '<div style="font:700 22px monospace;letter-spacing:1px;margin-bottom:18px">mosaic.army · alerte</div>'
+          . implode('', array_map(fn($l) => '<p>' . $h($l) . '</p>', $lines))
+          . '<p><a href="' . $h($admin) . '" style="display:inline-block;padding:12px 18px;background:#ffc825;color:#14111a;font-weight:600;text-decoration:none;border-radius:4px">Ouvrir l\'admin</a></p>'
+          . '<p style="color:#777;font-size:12px">Alerte automatique du site, envoyée au plus une fois par jour tant que le problème dure.</p></div></body></html>';
+    $ok = send_mail($to, "mosaic.army · $subject", $html, implode("\n\n", $lines) . "\n\nAdmin : $admin");
+    log_line("Alerte « $subject » " . ($ok ? "envoyée à $to" : "non envoyée"));
+    return $ok;
+}
+/** Vérifie la santé du site (solde Solana, registre, NFT bloqués) et prévient l'éditeur si besoin. Appelé par cleanup(). */
+function site_alerts(): void {
+    if (meta_get('alert_check') > now_ms() - 3600000) return;   // une vérification par heure suffit
+    meta_put('alert_check', now_ms());
+    if (function_exists('nft_site') && nft_site()) {
+        $w = sol_wallet(); $st = sol_state();
+        if ($w) {
+            $bal = sol_balance($w['pub']) / 1e9;
+            if ($bal < MA_ALERT_LOW_SOL) send_alert('sol', 'solde Solana bas', [
+                sprintf("Le portefeuille du site n'a plus que %.4f SOL. Sous ce niveau, les NFT risquent de ne plus pouvoir être créés ni envoyés aux auteurs.", $bal),
+                "Envoie environ 0,1 SOL depuis ton Phantom vers l'adresse du portefeuille du site : {$w['pub']}",
+                "Vérifie bien l'adresse avant d'envoyer : un envoi sur la blockchain ne peut pas être annulé."]);
+        }
+        $cap = (int) ($st['tree_capacity'] ?? 0);
+        if ($cap > 0) {
+            $used = (int) q("SELECT COUNT(*) FROM ma_frames WHERE nft_id LIKE 'sol:%'")->fetchColumn() + (int) q("SELECT COUNT(*) FROM ma_submissions WHERE series_nft_id LIKE 'sol:%'")->fetchColumn();
+            if ($used >= $cap * MA_ALERT_TREE) send_alert('tree', 'registre des NFT presque plein', [
+                "Le registre des NFT est rempli à " . round(100 * $used / $cap) . " % ($used NFT sur $cap).",
+                "Quand il sera plein, les nouveaux NFT attendront qu'un nouveau registre soit créé (environ 0,06 SOL). Préviens Claude pour qu'il ajoute le passage à un nouveau registre."]);
+        }
+    }
+    $stuck = (int) q("SELECT COUNT(*) FROM ma_frames WHERE status <> 'removed' AND (nft_status = 'failed' OR nft_xfer = 'failed')")->fetchColumn()
+           + (int) q("SELECT COUNT(*) FROM ma_submissions WHERE series_nft = 'failed' OR series_xfer = 'failed'")->fetchColumn();
+    if ($stuck) {
+        $err = (string) (q("SELECT nft_error FROM ma_frames WHERE nft_status = 'failed' OR nft_xfer = 'failed' ORDER BY seq DESC LIMIT 1")->fetchColumn() ?: '');
+        send_alert('nft', "$stuck NFT en échec", [
+            "$stuck NFT n'ont pas pu être créés ou envoyés après plusieurs essais.",
+            $err !== '' ? "Dernière erreur : $err" : "Le détail est dans la liste des pas de l'admin (filtre « NFT à surveiller »).",
+            "Dans l'admin, tu peux les relancer d'un clic une fois le problème réglé."]);
+    }
+}
+
 /* ---------- ménage ---------- */
 /** Filet de sécurité : demande directement à Stripe si des paiements en attente ont abouti (au cas où le webhook n'arrive pas). */
 /* ---------- pays de l'auteur : l'IP (via l'hébergeur), sinon le pays connu de Stripe (carte / facturation) ---------- */
@@ -771,6 +822,7 @@ function cleanup(): void {
     q('DELETE FROM ma_resv WHERE until_ms <= ?', [$now - 60000]);
     q('DELETE FROM ma_limits WHERE reset_ms < ?', [$now]);
     claim_expire();
+    try { site_alerts(); } catch (Throwable $e) { log_line('Alertes : ' . $e->getMessage()); }
     if (function_exists('ig_scan')) { try { ig_refresh_token(); ig_scan(); } catch (Throwable $e) { log_line('Instagram : ' . $e->getMessage()); } }
     foreach (glob(data_dir() . '/hist/sub-*.json') ?: [] as $f) if (@filemtime($f) < time() - 3 * 86400) @unlink($f);   // achats jamais payés
 }
