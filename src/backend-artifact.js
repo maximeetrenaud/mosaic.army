@@ -155,7 +155,7 @@
     },
     async getChunk(k){ const key = k + ":" + revN; if (!sheets.has(key)) sheets.set(key, buildChunk(k)); return sheets.get(key); },
     async mosaicImage(){ return mosaicCanvas(); },
-    async top(){ return (await this.topPage(0, 12)).top; },
+    async top(){ return (await this.topPage(0, 10)).top; },
     async topPage(offset, limit){
       const by = liveBySlot(), votes = voteCounts();
       const all = [...by.values()].map(f => ({ slot: f.slot, id: f.id, name: f.name, v: votes.get(f.id) || 0, c: f.c })).filter(x => x.v > 0).sort((a, b) => b.v - a.v || a.slot - b.slot);

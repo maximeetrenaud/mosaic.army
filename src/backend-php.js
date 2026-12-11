@@ -43,7 +43,7 @@
       return { rev: j.rev, img, frames: j.frames.map(f => ({ slot: f.slot, id: f.id, name: f.name || "", t: f.t, sub: f.sub, v: f.v || 0, c: f.c || "", h: f.h || 0, m: f.m || "", cl: f.cl || 0, i: f.i || 0 })) };
     },
     mosaicImage: () => loadImg(`/api/mosaic?v=${rev}`),
-    top: async () => (await api("/api/top?limit=12", null, true)).top,
+    top: async () => (await api("/api/top?limit=10", null, true)).top,
     topPage: (offset, limit) => api(`/api/top?offset=${offset}&limit=${limit}`, null, true),
     countries: () => api("/api/countries", null, true),
     credits: ({ after, q }) => api(`/api/credits?after=${after || 0}&q=${encodeURIComponent(q || "")}`),

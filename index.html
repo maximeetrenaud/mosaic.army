@@ -609,7 +609,7 @@
 
 <section class="block" id="coups-de-coeur">
   <h2 class="px" data-i18n="top.h">Coups de cœur</h2>
-  <p class="note" data-i18n="top.p">Les pas préférés de la marche. Un cœur par personne et par pas — clique sur un pas pour ouvrir sa fiche.</p>
+  <p class="note" data-i18n="top.p">Les 10 pas qui ont reçu le plus de cœurs. Un cœur par personne et par pas — clique sur un pas pour ouvrir sa fiche.</p>
   <div class="top" id="top"></div>
   <button class="chip gOpen" id="galleryBtn2" style="margin-top:18px"><span data-i18n="g.btn2">ouvrir la galerie et voter pour tous les pas →</span></button>
 </section>
@@ -884,7 +884,7 @@
     "@h.sig": "Signature", "@h.series": "Your series", "@nextBtn": "＋ draw the next step",
     "@series.n": "Draw several steps in a row and pay for them all at once. From 3 steps on, free mode unlocks.",
     "@pay.n": "Your steps take their reserved place in the loop once paid for.",
-    "@top.h": "Favourites", "@top.p": "The walk's most loved steps. One heart per person per step — click a step to open its page.",
+    "@top.h": "Favourites", "@top.p": "The 10 steps with the most hearts. One heart per person per step — click a step to open its page.",
     "@about.h": "The first artwork<br>that will <em>never be finished</em>",
     "@about.h1": "A walk with a thousand hands",
     "@about.p1": "mosaic.army is an interactive, collective artwork. A character walks, and each of its steps is drawn by a different person. Like the Surrealists' exquisite corpse, everyone draws their step following only the robot: no one knows what the steps around theirs will look like.",
@@ -1354,7 +1354,7 @@
       return { rev: j.rev, img, frames: j.frames.map(f => ({ slot: f.slot, id: f.id, name: f.name || "", t: f.t, sub: f.sub, v: f.v || 0, c: f.c || "", h: f.h || 0, m: f.m || "", cl: f.cl || 0, i: f.i || 0 })) };
     },
     mosaicImage: () => loadImg(`/api/mosaic?v=${rev}`),
-    top: async () => (await api("/api/top?limit=12", null, true)).top,
+    top: async () => (await api("/api/top?limit=10", null, true)).top,
     topPage: (offset, limit) => api(`/api/top?offset=${offset}&limit=${limit}`, null, true),
     countries: () => api("/api/countries", null, true),
     credits: ({ after, q }) => api(`/api/credits?after=${after || 0}&q=${encodeURIComponent(q || "")}`),

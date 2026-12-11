@@ -28,7 +28,7 @@
     "@h.sig": "Signature", "@h.series": "Your series", "@nextBtn": "＋ draw the next step",
     "@series.n": "Draw several steps in a row and pay for them all at once. From 3 steps on, free mode unlocks.",
     "@pay.n": "Your steps take their reserved place in the loop once paid for.",
-    "@top.h": "Favourites", "@top.p": "The walk's most loved steps. One heart per person per step — click a step to open its page.",
+    "@top.h": "Favourites", "@top.p": "The 10 steps with the most hearts. One heart per person per step — click a step to open its page.",
     "@about.h": "The first artwork<br>that will <em>never be finished</em>",
     "@about.h1": "A walk with a thousand hands",
     "@about.p1": "mosaic.army is an interactive, collective artwork. A character walks, and each of its steps is drawn by a different person. Like the Surrealists' exquisite corpse, everyone draws their step following only the robot: no one knows what the steps around theirs will look like.",
