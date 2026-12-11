@@ -200,8 +200,7 @@ function finalize(string $subId, string $via): int {
 }
 
 /* ---------- NFT à réclamer + e-mail après l'achat ---------- */
-const MA_CLAIM_DAYS = 90;          // achats à partir du 11/12/2026 : 3 mois pour réclamer son NFT
-const MA_CLAIM_DAYS_LEGACY = 365;  // achats antérieurs : 1 an
+const MA_CLAIM_DAYS = 90;   // 3 mois pour réclamer son NFT, à compter de l'achat
 function mail_from(): string { return (string) cfg('mail.from', 'nft@mosaic.army'); }
 // clé tirée au hasard une fois pour toutes (dans data/, jamais servi) : les liens envoyés restent valables même si les mots de passe changent
 function claim_key(): string {
@@ -224,6 +223,11 @@ function claim_apply(array $s, string $wallet): void {
 }
 /** Un an sans réclamation : les NFT sont créés dans le portefeuille de l'éditeur (comme prévu par les CGV). */
 function claim_expire(): void {
+    if (!meta_get('claim_3m')) {   // une seule fois : 3 mois pour tout le monde, y compris les premiers achats (décidé le 11/12/2026)
+        q("INSERT INTO ma_meta (k, v) VALUES ('claim_3m', 1)");
+        $n = q("UPDATE ma_submissions SET claim_until = paid_at + ? WHERE claim_until IS NOT NULL AND paid_at IS NOT NULL AND claim_until > paid_at + ?", [MA_CLAIM_DAYS * 86400000, MA_CLAIM_DAYS * 86400000])->rowCount();
+        if ($n) log_line("Délai de réclamation ramené à 3 mois pour $n achat(s).");
+    }
     $exp = "SELECT id FROM ma_submissions WHERE claim_until IS NOT NULL AND claim_until < ? AND (wallet IS NULL OR wallet = '')";
     q("UPDATE ma_frames SET held = 0 WHERE held = 1 AND submission_id IN ($exp)", [now_ms()]);
     q("UPDATE ma_submissions SET series_held = 0 WHERE series_held = 1 AND id IN (SELECT id FROM ($exp) x)", [now_ms()]);
@@ -707,14 +711,13 @@ function run_xfers(int $max): int {
  *  dans la collection du site — chez l'auteur s'il a déjà donné son adresse, sinon gardés par le site (réclamables 1 an). */
 function sol_remint_legacy(): int {
     if (!nft_site()) throw new RuntimeException("Il faut d'abord passer à la création par le site.");
-    $until = now_ms() + MA_CLAIM_DAYS_LEGACY * 86400000;   // promesse faite à ces premiers acheteurs : 1 an
     $subs = q("SELECT DISTINCT submission_id FROM ma_frames WHERE status IN ('live','hidden') AND (nft_status = 'claim' OR (nft_status IN ('minted','retry','failed') AND (nft_id IS NULL OR nft_id NOT LIKE 'sol:%')))")->fetchAll(PDO::FETCH_COLUMN);
     $n = q("UPDATE ma_frames SET nft_old = CASE WHEN nft_status = 'minted' THEN nft_id ELSE nft_old END, nft_status = 'pending', nft_id = NULL, mint = NULL, mint_try = 0, nft_tx = NULL, nft_owner = NULL, held = 0, nft_xfer = 'none',
             nft_attempts = 0, nft_next = 0, nft_error = NULL, nft_edit = 'none' WHERE status IN ('live','hidden') AND (nft_status = 'claim' OR (nft_status IN ('minted','retry','failed') AND (nft_id IS NULL OR nft_id NOT LIKE 'sol:%')))")->rowCount();
     q("UPDATE ma_submissions SET series_old = CASE WHEN series_nft = 'minted' THEN series_nft_id ELSE series_old END, series_nft = 'pending', series_nft_id = NULL, series_tx = NULL, series_owner = NULL, series_held = 0, series_xfer = 'none',
             series_attempts = 0, series_next = 0, series_error = NULL, series_edit = 0 WHERE series_nft = 'claim' OR (series_nft IN ('minted','retry','failed') AND (series_nft_id IS NULL OR series_nft_id NOT LIKE 'sol:%'))");
     // les tout premiers achats n'avaient pas de délai de réclamation : leurs auteurs peuvent maintenant réclamer la nouvelle version
-    foreach ($subs as $id) q("UPDATE ma_submissions SET claim_until = ? WHERE id = ? AND claim_until IS NULL AND gift = 0 AND (wallet IS NULL OR wallet = '')", [$until, $id]);
+    foreach ($subs as $id) q("UPDATE ma_submissions SET claim_until = paid_at + ? WHERE id = ? AND claim_until IS NULL AND gift = 0 AND (wallet IS NULL OR wallet = '')", [MA_CLAIM_DAYS * 86400000, $id]);
     log_line("Collection du site : $n pas à (re)créer.");
     return $n;
 }
