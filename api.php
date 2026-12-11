@@ -39,6 +39,9 @@ function body_json(): array {
     if (!is_array($j)) send(400, ['error' => 'Requête invalide']);
     return $j;
 }
+// image d'aperçu de la collection (choisie dans l'admin) : data/collection-image.<ext>
+function colimg_file(): ?string { foreach (['png', 'jpg', 'gif', 'webp'] as $e) { $f = data_dir() . "/collection-image.$e"; if (is_file($f)) return $f; } return null; }
+function colimg_url(): string { $f = colimg_file(); return $f ? public_url() . '/api/collection-image.' . pathinfo($f, PATHINFO_EXTENSION) . '?v=' . substr(md5_file($f), 0, 8) : public_url() . '/og.png'; }
 function method(string $m): bool { return ($_SERVER['REQUEST_METHOD'] ?? 'GET') === $m; }
 
 function admin_check(): void {
@@ -92,7 +95,7 @@ try {
     if (preg_match('#^nftmeta/(collection|[a-f0-9]{12}|s-[a-f0-9]{24})\.json$#', $r, $m) && method('GET')) {
         $bps = (int) cfg('royalty_bps', 1000); $creators = [['address' => sol_royalty_wallet(), 'share' => 100]];
         if ($m[1] === 'collection') {
-            $meta = ['name' => 'mosaic.army', 'symbol' => 'MOSAIC', 'image' => public_url() . '/og.png', 'external_url' => public_url(),
+            $meta = ['name' => 'mosaic.army', 'symbol' => 'MOSAIC', 'image' => colimg_url(), 'external_url' => public_url(),
                 'description' => "mosaic.army, l'œuvre qui ne sera jamais finie : une marche infinie en pixel art, dont chaque pas est dessiné par une personne différente."];
         } elseif (str_starts_with($m[1], 's-')) {
             $s = q("SELECT * FROM ma_submissions WHERE id = ? AND status = 'paid'", [substr($m[1], 2)])->fetch();
@@ -105,8 +108,29 @@ try {
             $meta = frame_meta($f); $meta['symbol'] = 'MOSAIC';
         }
         $meta['seller_fee_basis_points'] = $bps;
-        $meta['properties'] = ['category' => 'image', 'files' => [['uri' => $meta['image'], 'type' => str_contains($meta['image'], '.gif') ? 'image/gif' : 'image/png']], 'creators' => $creators];
+        $meta['properties'] = ['category' => 'image', 'files' => [['uri' => $meta['image'], 'type' => preg_match('#\.(gif|jpg|webp)(\?|$)#', $meta['image'], $mt) ? ['gif' => 'image/gif', 'jpg' => 'image/jpeg', 'webp' => 'image/webp'][$mt[1]] : 'image/png']], 'creators' => $creators];
         send(200, $meta, ['Cache-Control: public, max-age=300']);
+    }
+    if (preg_match('#^collection-image\.(png|jpg|gif|webp)$#', $r) && method('GET')) {
+        $f = colimg_file(); if (!$f) { header('Location: ' . public_url() . '/og.png', true, 302); exit; }
+        $types = ['png' => 'image/png', 'jpg' => 'image/jpeg', 'gif' => 'image/gif', 'webp' => 'image/webp'];
+        header('Content-Type: ' . $types[pathinfo($f, PATHINFO_EXTENSION)]); header('Cache-Control: public, max-age=86400'); header('Content-Length: ' . filesize($f));
+        readfile($f); exit;
+    }
+    if ($r === 'admin/sol/image' && method('POST')) {   // changer l'image d'aperçu de la collection (aucune transaction : l'info est servie par le site)
+        admin_check();
+        $j = json_decode((string) file_get_contents('php://input', false, null, 0, 6_000_000), true);
+        if (!empty($j['reset'])) { foreach (glob(data_dir() . '/collection-image.*') ?: [] as $o) @unlink($o); send(200, ['ok' => true, 'image' => colimg_url()]); }
+        if (!is_array($j) || !preg_match('#^data:image/[a-z]+;base64,(.+)$#s', (string) ($j['data'] ?? ''), $mm)) send(400, ['error' => 'Image invalide']);
+        $bin = base64_decode($mm[1], true);
+        if ($bin === false || strlen($bin) > 4_000_000) send(400, ['error' => 'Image trop lourde (4 Mo maximum)']);
+        $info = @getimagesizefromstring($bin);
+        $ext = [IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_GIF => 'gif', IMAGETYPE_WEBP => 'webp'][$info[2] ?? 0] ?? null;
+        if (!$ext) send(400, ['error' => 'Format non reconnu (PNG, JPEG, GIF ou WebP)']);
+        foreach (glob(data_dir() . '/collection-image.*') ?: [] as $o) @unlink($o);
+        file_put_contents(data_dir() . "/collection-image.$ext", $bin);
+        log_line("NFT : nouvelle image d'aperçu de la collection ({$info[0]}×{$info[1]})");
+        send(200, ['ok' => true, 'image' => colimg_url(), 'w' => $info[0], 'h' => $info[1]]);
     }
     // Instagram : image JPEG d'un pas au format 4:5 (Instagram vient la chercher au moment de publier)
     if (preg_match('#^igimg/([a-f0-9]{12})\.jpg$#', $r, $m) && method('GET')) {
@@ -562,7 +586,7 @@ try {
     /* ---------- NFT créés par le site (Solana) ---------- */
     if ($r === 'admin/sol' && method('GET')) {
         admin_check();
-        $st = sol_state(); $w = sol_wallet(); $out = ['network' => sol_net(), 'provider' => meta_get('nft_provider') === 1 ? 'site' : 'crossmint', 'active' => nft_site(),
+        $st = sol_state(); $w = sol_wallet(); $out = ['image' => colimg_url(), 'network' => sol_net(), 'provider' => meta_get('nft_provider') === 1 ? 'site' : 'crossmint', 'active' => nft_site(),
             'wallet' => $w['pub'] ?? '', 'collection' => $st['collection'] ?? '', 'tree' => $st['tree'] ?? '', 'royalty' => sol_royalty_wallet(),
             'minted' => (int) q("SELECT COUNT(*) FROM ma_frames WHERE nft_id LIKE 'sol:%'")->fetchColumn() + (int) q("SELECT COUNT(*) FROM ma_submissions WHERE series_nft_id LIKE 'sol:%'")->fetchColumn(),
             'capacity' => (int) ($st['tree_capacity'] ?? 0), 'test' => $st['test'] ?? null];

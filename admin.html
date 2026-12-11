@@ -338,6 +338,17 @@
     if (d.wallet){
       if (d.collection) line("Collection", orb(d.collection, d.collection));
       else line("Collection", solBtn("Créer la collection (≈ " + (d.cost_collection || 0).toFixed(3) + " SOL)", "collection", {}, "Créer la collection mosaic.army sur le réseau " + (d.network === "mainnet" ? "réel" : "de test") + " ?"));
+      if (d.collection) { const im = Object.assign(document.createElement("img"), { src: d.image, alt: "", style: "width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid #ccc" });
+        const inp = Object.assign(document.createElement("input"), { type: "file", accept: "image/png,image/jpeg,image/gif,image/webp", hidden: true });
+        const pick = Object.assign(document.createElement("button"), { className: "btn", textContent: "Changer l'image" });
+        pick.onclick = () => inp.click();
+        inp.onchange = () => { const f = inp.files[0]; if (!f) return; if (f.size > 4e6) { $("err").textContent = "Image trop lourde (4 Mo maximum)."; return; }
+          const rd = new FileReader(); rd.onload = async () => { pick.disabled = true; pick.textContent = "Envoi…"; $("err").textContent = "";
+            try { await call("/api/admin/sol/image", "POST", { data: rd.result }); await loadSol(); } catch(e){ $("err").textContent = e.message; pick.disabled = false; pick.textContent = "Changer l'image"; } };
+          rd.readAsDataURL(f); };
+        const l = line("Image de la collection", im, pick, inp);
+        if (!/\/og\.png$/.test(d.image)) l.append(solBtn("Remettre l'image par défaut", "image", { reset: true }));
+        l.append(Object.assign(document.createElement("div"), { className: "small", style: "flex-basis:100%", textContent: "Carrée de préférence (par ex. 1000×1000). Changement gratuit et immédiat sur le site ; Tensor et Phantom peuvent mettre quelques heures à l'afficher." })); }
       if (d.collection){
         if (d.tree) line("Registre", orb(d.tree, d.tree), txt(` · ${d.minted} NFT créés sur ${d.capacity.toLocaleString("fr-FR")}`));
         else line("Registre", solBtn("Créer le registre de 8 192 NFT (≈ " + (d.cost_tree || 0).toFixed(3) + " SOL)", "tree", {}, "Créer le registre ? Il coûte environ " + (d.cost_tree || 0).toFixed(3) + " SOL, une seule fois."));
