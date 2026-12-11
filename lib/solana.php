@@ -150,7 +150,22 @@ function sol_tx(array $ixs, string $payer, array $signers, string $blockhash): s
 function sol_mainnet(): bool { return meta_get('sol_mainnet') === 1; }
 function sol_net(): string { return sol_mainnet() ? 'mainnet' : 'devnet'; }
 function sol_rpc_url(): string {
-    return sol_mainnet() ? (string) cfg('solana.rpc_mainnet', 'https://api.mainnet-beta.solana.com') : (string) cfg('solana.rpc_devnet', 'https://api.devnet.solana.com');
+    $hk = sol_helius_key();
+    return sol_mainnet() ? (string) cfg('solana.rpc_mainnet', $hk !== '' ? "https://mainnet.helius-rpc.com/?api-key=$hk" : 'https://api.mainnet-beta.solana.com')
+                         : (string) cfg('solana.rpc_devnet', $hk !== '' ? "https://devnet.helius-rpc.com/?api-key=$hk" : 'https://api.devnet.solana.com');
+}
+/** Clé Helius (gratuite) : nécessaire pour transférer un NFT compressé (preuve de Merkle, « DAS »). Dans config.php : 'solana' => ['helius_key' => '…']. */
+function sol_helius_key(): string { $k = trim((string) cfg('solana.helius_key', '')); return preg_match('/^[A-Za-z0-9-]{8,80}$/', $k) ? $k : ''; }
+function sol_das_url(): string {
+    $u = (string) cfg('solana.das_url', ''); if ($u !== '') return $u;
+    $k = sol_helius_key(); return $k === '' ? '' : (sol_mainnet() ? 'https://mainnet.helius-rpc.com/?api-key=' : 'https://devnet.helius-rpc.com/?api-key=') . $k;
+}
+function sol_das(string $method, array $params) {
+    $url = sol_das_url(); if ($url === '') throw new RuntimeException("clé Helius manquante dans config.php ('solana' => ['helius_key' => …])");
+    [$code, $body] = http_call('POST', $url, json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => $method, 'params' => $params]), ['Content-Type: application/json']);
+    if (isset($body['error'])) throw new RuntimeException('Helius : ' . ($body['error']['message'] ?? 'erreur'));
+    if ($code < 200 || $code >= 300 || !array_key_exists('result', $body)) throw new RuntimeException("Helius injoignable ($code)");
+    return $body['result'];
 }
 function sol_rpc(string $method, array $params = []) {
     [$code, $body] = http_call('POST', sol_rpc_url(), json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => $method, 'params' => $params]), ['Content-Type: application/json']);
@@ -292,13 +307,50 @@ function sol_mint_job(string $pending, string $owner, string $name, string $uri)
     if ($pending !== '') {
         [$sig, $at] = explode('|', $pending) + [1 => 0];
         $st = sol_status($sig);
-        if ($st && $st['ok']) return ['asset' => sol_mint_result($sig)];
+        if ($st && $st['ok']) return ['asset' => sol_mint_result($sig), 'owner' => explode('|', $pending)[2] ?? $owner];
         if (!$st && now_ms() - (int) $at < 150000) return ['wait' => $pending];   // la transaction peut encore aboutir
         // échouée, ou trop ancienne pour aboutir encore : on recommence
     }
     $sig = sol_mint_send($owner, $name, $uri);
     $st = sol_wait($sig, 25);
-    if (!$st) return ['wait' => $sig . '|' . now_ms()];
+    if (!$st) return ['wait' => $sig . '|' . now_ms() . '|' . $owner];
     if (!$st['ok']) throw new RuntimeException('transaction refusée : ' . json_encode($st['err']) . " ($sig)");
-    return ['asset' => sol_mint_result($sig)];
+    return ['asset' => sol_mint_result($sig), 'owner' => $owner];
+}
+
+/* ---------- transfert d'un NFT gardé par le site vers son auteur ---------- */
+/** Transaction Bubblegum « transfer » : le portefeuille du site (propriétaire actuel) envoie le NFT à $to. */
+function sol_transfer_send(string $asset, string $to): string {
+    $w = sol_wallet(); if (!$w) throw new RuntimeException("le portefeuille du site n'existe pas");
+    sol_pk($to);
+    $a = sol_das('getAsset', ['id' => $asset]);
+    $c = $a['compression'] ?? []; $o = $a['ownership'] ?? [];
+    if (empty($c['compressed']) || empty($c['tree'])) throw new RuntimeException("ce NFT n'est pas un NFT compressé");
+    if (($o['owner'] ?? '') !== $w['pub']) throw new RuntimeException("ce NFT n'est plus dans le portefeuille du site (propriétaire : " . ($o['owner'] ?? '?') . ')');
+    $p = sol_das('getAssetProof', ['id' => $asset]);
+    $tree = (string) $c['tree']; $delegate = (string) (($o['delegate'] ?? '') ?: $w['pub']);
+    $proof = array_slice((array) ($p['proof'] ?? []), 0, SOL_TREE_DEPTH - SOL_TREE_CANOPY);
+    $keys = [[sol_tree_config($tree), false, false], [$w['pub'], true, false], [$delegate, false, false], [$to, false, false], [$tree, false, true],
+             [SOL_NOOP, false, false], [SOL_CMPR, false, false], [SOL_SYSTEM, false, false]];
+    foreach ($proof as $n) $keys[] = [(string) $n, false, false];
+    $leaf = (int) $c['leaf_id'];
+    $data = anchor_disc('transfer') . sol_pk((string) $p['root']) . sol_pk((string) $c['data_hash']) . sol_pk((string) $c['creator_hash']) . pack('P', $leaf) . pack('V', $leaf);
+    return sol_send(sol_tx([['program' => SOL_BGUM, 'keys' => $keys, 'data' => $data]], $w['pub'], [$w['pub'] => $w['sk']], sol_blockhash()));
+}
+/** Propriétaire actuel d'un NFT (selon Helius). */
+function sol_asset_owner(string $asset): string { return (string) (sol_das('getAsset', ['id' => $asset])['ownership']['owner'] ?? ''); }
+/** Une tâche de transfert : ne transfère jamais deux fois. Renvoie ['done' => 1] ou ['wait' => « signature|ms »]. */
+function sol_xfer_job(string $asset, string $pending, string $to): array {
+    if (sol_asset_owner($asset) === $to) return ['done' => 1];
+    if ($pending !== '') {
+        [$sig, $at] = explode('|', $pending) + [1 => 0];
+        $st = sol_status($sig);
+        if ($st && $st['ok']) return ['done' => 1];   // confirmé (l'index Helius peut avoir quelques secondes de retard)
+        if (!$st && now_ms() - (int) $at < 150000) return ['wait' => $pending];
+    }
+    $sig = sol_transfer_send($asset, $to);
+    $st = sol_wait($sig, 25);
+    if (!$st) return ['wait' => $sig . '|' . now_ms()];
+    if (!$st['ok']) throw new RuntimeException('transfert refusé : ' . json_encode($st['err']) . " ($sig)");
+    return ['done' => 1];
 }

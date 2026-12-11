@@ -92,10 +92,11 @@
       $("title").textContent = nNft > 1 ? T("Tes NFT sont à toi", "Your NFTs are yours") : T("Ton NFT est à toi", "Your NFT is yours");
       $("intro").textContent = "";
       $("form").classList.add("hidden"); $("done").classList.remove("hidden");
-      $("doneT").textContent = nNft > 1 ? T("Tes NFT sont créés dans ce portefeuille :", "Your NFTs are being created in this wallet:") : T("Ton NFT est créé dans ce portefeuille :", "Your NFT is being created in this wallet:");
+      $("doneT").textContent = d.held ? (nNft > 1 ? T("Tes NFT sont envoyés dans ce portefeuille :", "Your NFTs are being sent to this wallet:") : T("Ton NFT est envoyé dans ce portefeuille :", "Your NFT is being sent to this wallet:"))
+                                      : (nNft > 1 ? T("Tes NFT sont créés dans ce portefeuille :", "Your NFTs are being created in this wallet:") : T("Ton NFT est créé dans ce portefeuille :", "Your NFT is being created in this wallet:"));
       $("doneAddr").textContent = d.wallet;
       const left = d.steps.filter(s => s.live && s.nft !== "minted" && s.nft !== "none" && s.nft !== "cancelled").length;
-      $("doneState").textContent = left ? T("Création en cours… cela prend en général une à deux minutes. Tu peux fermer cette page : ils arriveront quand même.", "Being created… this usually takes a minute or two. You can close this page: they will arrive anyway.")
+      $("doneState").textContent = left ? (d.held ? T("Envoi en cours… cela prend en général une à deux minutes. Tu peux fermer cette page : ils arriveront quand même.", "Sending… this usually takes a minute or two. You can close this page: they will arrive anyway.") : null) || T("Création en cours… cela prend en général une à deux minutes. Tu peux fermer cette page : ils arriveront quand même.", "Being created… this usually takes a minute or two. You can close this page: they will arrive anyway.")
                                         : T("C'est fait ! Ils peuvent mettre quelques minutes à apparaître dans ton application.", "Done! They may take a few minutes to show up in your app.");
       $("orb").href = "https://orbmarkets.io/address/" + d.wallet + "/portfolio?tab=nfts";
       $("orb").textContent = T("Voir ce portefeuille sur la blockchain ↗", "See this wallet on the blockchain ↗");
@@ -104,11 +105,13 @@
     }
     if (d.expired){
       $("title").textContent = T("Le délai est passé", "The deadline has passed");
-      $("msg").textContent = T("Le délai d'un an pour récupérer ce NFT est passé : il a été créé dans le portefeuille de mosaic.army. Écris-nous à nft@mosaic.army si tu as une question.", "The one-year deadline to claim this NFT has passed: it was created in the mosaic.army wallet. Write to nft@mosaic.army if you have a question.");
+      $("msg").textContent = T("Le délai d'un an pour récupérer ce NFT est passé : il est conservé dans le portefeuille de mosaic.army. Écris-nous à nft@mosaic.army si tu as une question.", "The one-year deadline to claim this NFT has passed: it is kept in the mosaic.army wallet. Write to nft@mosaic.army if you have a question.");
       $("msg").classList.remove("hidden"); return;
     }
     $("title").textContent = nNft > 1 ? T("Récupère tes NFT", "Claim your NFTs") : T("Récupère ton NFT", "Claim your NFT");
-    $("intro").textContent = (d.name ? T("Merci ", "Thank you ") + d.name + " ! " : "") + (nNft > 1
+    $("intro").textContent = (d.name ? T("Merci ", "Thank you ") + d.name + " ! " : "") + (d.held ? (nNft > 1
+      ? T("Tes NFT sont créés et t'attendent dans le portefeuille de mosaic.army : ils seront transférés dans ton portefeuille Solana. Ils seront à toi, et tu pourras les garder, les offrir ou les revendre.", "Your NFTs have been created and are waiting in the mosaic.army wallet: they will be transferred to your Solana wallet. They will be yours to keep, give away or sell.")
+      : T("Ton NFT est créé et t'attend dans le portefeuille de mosaic.army : il sera transféré dans ton portefeuille Solana. Il sera à toi, et tu pourras le garder, l'offrir ou le revendre.", "Your NFT has been created and is waiting in the mosaic.army wallet: it will be transferred to your Solana wallet. It will be yours to keep, give away or sell.")) : nNft > 1
       ? T("Tes NFT n'existent pas encore : ils seront créés directement dans ton portefeuille Solana. Ils seront à toi, et tu pourras les garder, les offrir ou les revendre.", "Your NFTs don't exist yet: they will be created directly in your Solana wallet. They will be yours to keep, give away or sell.")
       : T("Ton NFT n'existe pas encore : il sera créé directement dans ton portefeuille Solana. Il sera à toi, et tu pourras le garder, l'offrir ou le revendre.", "Your NFT doesn't exist yet: it will be created directly in your Solana wallet. It will be yours to keep, give away or sell.")) + (d.series ? " " + T("Ta série reçoit aussi un NFT animé.", "Your series also gets an animated NFT.") : "");
     $("howT").textContent = T("Comment faire", "How to do it");

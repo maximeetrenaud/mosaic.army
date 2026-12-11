@@ -75,11 +75,11 @@ try {
     /* ---------- la marche, en flux : une tranche de 64 pas à la fois ---------- */
     if (preg_match('#^chunk/(\d{1,7})$#', $r, $m) && method('GET')) {
         $k = (int) $m[1]; $a = $k * MA_CHUNK + 1; $b = $a + MA_CHUNK - 1;
-        $rows = q("SELECT f.id, f.slot, f.t, f.name, f.submission_id, f.country, f.mint, f.nft_status, f.interest, (SELECT COUNT(*) FROM ma_votes v WHERE v.frame_id = f.id) AS v
+        $rows = q("SELECT f.id, f.slot, f.t, f.name, f.submission_id, f.country, f.mint, f.nft_status, f.held, f.interest, (SELECT COUNT(*) FROM ma_votes v WHERE v.frame_id = f.id) AS v
                    FROM ma_frames f WHERE f.status = 'live' AND f.slot BETWEEN ? AND ? ORDER BY f.slot", [$a, $b])->fetchAll();
         send(200, ['k' => $k, 'rev' => chunk_rev($k), 'frames' => array_map(fn($f) => ['slot' => (int) $f['slot'], 'id' => $f['id'], 't' => (int) $f['t'],
             'name' => $f['name'], 'sub' => short_hash($f['submission_id']), 'v' => (int) $f['v'], 'c' => $f['country'], 'h' => is_file(hist_file($f['id'])) ? 1 : 0,
-            'm' => (string) ($f['mint'] ?? ''), 'cl' => $f['nft_status'] === 'claim' ? 1 : 0, 'i' => (int) $f['interest']], $rows)], ['Cache-Control: public, max-age=10']);
+            'm' => (string) ($f['mint'] ?? ''), 'cl' => ($f['nft_status'] === 'claim' || (int) $f['held'] === 1) ? 1 : 0, 'i' => (int) $f['interest']], $rows)], ['Cache-Control: public, max-age=10']);
     }
     // planche PNG d'une tranche (le numéro de révision dans l'adresse permet de la garder en cache pour toujours)
     if (preg_match('#^sheet/(\d{1,7})-(\d{1,12})$#', $r, $m) && method('GET')) {
@@ -381,11 +381,11 @@ try {
         if (limited('claim:' . $ip, 60, 3600000)) send(429, ['error' => 'Trop de demandes, réessaie dans une heure.']);
         $s = q("SELECT * FROM ma_submissions WHERE id = ? AND status = 'paid'", [$m[1]])->fetch();
         if (!$s || !hash_equals(claim_token($m[1]), $tok)) send(404, ['error' => "Ce lien n'est pas valable."]);
-        $fr = q("SELECT id, slot, nft_status, status FROM ma_frames WHERE submission_id = ? ORDER BY slot", [$m[1]])->fetchAll();
-        $info = fn($s, $fr) => ['ok' => true, 'name' => $s['name'], 'lang' => $s['lang'], 'until' => (int) $s['claim_until'], 'wallet' => (string) $s['wallet'],
+        $fr = q("SELECT id, slot, nft_status, nft_xfer, held, status FROM ma_frames WHERE submission_id = ? ORDER BY slot", [$m[1]])->fetchAll();
+        $info = fn($s, $fr) => ['ok' => true, 'held' => nft_site() || (bool) array_filter($fr, fn($f) => (int) $f['held'] === 1), 'name' => $s['name'], 'lang' => $s['lang'], 'until' => (int) $s['claim_until'], 'wallet' => (string) $s['wallet'],
             'expired' => $s['claim_until'] !== null && (int) $s['claim_until'] < now_ms() && trim((string) $s['wallet']) === '',
             'series' => $s['series_nft'] !== 'none' && $s['series_nft'] !== 'cancelled',
-            'steps' => array_map(fn($f) => ['slot' => (int) $f['slot'], 'img' => '/frames/' . $f['id'] . '.png', 'nft' => $f['nft_status'], 'live' => $f['status'] === 'live'],
+            'steps' => array_map(fn($f) => ['slot' => (int) $f['slot'], 'img' => '/frames/' . $f['id'] . '.png', 'nft' => in_array($f['nft_xfer'], ['pending', 'retry'], true) ? 'pending' : $f['nft_status'], 'live' => $f['status'] === 'live'],
                 array_values(array_filter($fr, fn($f) => $f['status'] !== 'removed')))];
         if (method('GET')) send(200, $info($s, $fr));
         if (method('POST')) {
@@ -394,7 +394,7 @@ try {
             if (trim((string) $s['wallet']) !== '') send(409, ['error' => 'Ces NFT ont déjà été réclamés.'] + $info($s, $fr));
             if ($s['claim_until'] === null || (int) $s['claim_until'] < now_ms()) send(410, ['error' => 'Le délai pour réclamer ces NFT est passé.']);
             claim_apply($s, $wallet);
-            $s['wallet'] = $wallet; $fr = q("SELECT id, slot, nft_status, status FROM ma_frames WHERE submission_id = ? ORDER BY slot", [$m[1]])->fetchAll();
+            $s['wallet'] = $wallet; $fr = q("SELECT id, slot, nft_status, nft_xfer, held, status FROM ma_frames WHERE submission_id = ? ORDER BY slot", [$m[1]])->fetchAll();
             send_then(200, $info($s, $fr), fn() => run_nft());
         }
     }
@@ -460,7 +460,7 @@ try {
                    FROM ma_frames f WHERE $where ORDER BY f.seq DESC LIMIT " . ($per + 1) . ' OFFSET ' . ($page * $per), $args)->fetchAll();
         $more = count($rows) > $per; if ($more) array_pop($rows);
         $frames = array_map(fn($f) => ['id' => $f['id'], 'position' => (int) $f['slot'], 'name' => $f['name'], 'country' => $f['country'], 't' => (int) $f['t'], 'status' => $f['status'], 'px' => $f['px'],
-            'votes' => (int) $f['votes'], 'reports' => (int) $f['reports'], 'mail' => (string) $f['mail'], 'hasEmail' => $f['has_email'] === null ? null : (int) $f['has_email'], 'nft' => ['status' => $f['nft_status'], 'error' => $f['nft_error'], 'attempts' => (int) $f['nft_attempts']]], $rows);
+            'votes' => (int) $f['votes'], 'reports' => (int) $f['reports'], 'mail' => (string) $f['mail'], 'hasEmail' => $f['has_email'] === null ? null : (int) $f['has_email'], 'nft' => ['status' => $f['nft_status'], 'error' => $f['nft_error'], 'attempts' => (int) $f['nft_attempts'], 'held' => (int) $f['held'], 'xfer' => $f['nft_xfer'], 'site' => str_starts_with((string) $f['nft_id'], 'sol:'), 'mint' => (string) $f['mint']]], $rows);
         $stats = cache_get('adminstats', 10000, function () {
             $count = fn(string $st) => (int) q('SELECT COUNT(*) FROM ma_submissions WHERE status = ?', [$st])->fetchColumn();
             $now = now_ms();
@@ -586,7 +586,12 @@ try {
     /* ---------- NFT créés par le site (Solana) ---------- */
     if ($r === 'admin/sol' && method('GET')) {
         admin_check();
-        $st = sol_state(); $w = sol_wallet(); $out = ['image' => colimg_url(), 'network' => sol_net(), 'provider' => meta_get('nft_provider') === 1 ? 'site' : 'crossmint', 'active' => nft_site(),
+        $st = sol_state(); $w = sol_wallet(); $out = ['image' => colimg_url(), 'helius' => sol_helius_key() !== '',
+            'legacy' => (int) q("SELECT COUNT(*) FROM ma_frames WHERE status IN ('live','hidden') AND (nft_status = 'claim' OR (nft_status IN ('minted','retry','failed') AND (nft_id IS NULL OR nft_id NOT LIKE 'sol:%')))")->fetchColumn(),
+            'held' => (int) q("SELECT COUNT(*) FROM ma_frames WHERE held = 1")->fetchColumn(),
+            'xferWait' => (int) q("SELECT COUNT(*) FROM ma_frames WHERE nft_xfer IN ('pending','retry')")->fetchColumn() + (int) q("SELECT COUNT(*) FROM ma_submissions WHERE series_xfer IN ('pending','retry')")->fetchColumn(),
+            'xferFailed' => (int) q("SELECT COUNT(*) FROM ma_frames WHERE nft_xfer = 'failed'")->fetchColumn() + (int) q("SELECT COUNT(*) FROM ma_submissions WHERE series_xfer = 'failed'")->fetchColumn(),
+            'network' => sol_net(), 'provider' => meta_get('nft_provider') === 1 ? 'site' : 'crossmint', 'active' => nft_site(),
             'wallet' => $w['pub'] ?? '', 'collection' => $st['collection'] ?? '', 'tree' => $st['tree'] ?? '', 'royalty' => sol_royalty_wallet(),
             'minted' => (int) q("SELECT COUNT(*) FROM ma_frames WHERE nft_id LIKE 'sol:%'")->fetchColumn() + (int) q("SELECT COUNT(*) FROM ma_submissions WHERE series_nft_id LIKE 'sol:%'")->fetchColumn(),
             'capacity' => (int) ($st['tree_capacity'] ?? 0), 'test' => $st['test'] ?? null];
@@ -596,7 +601,7 @@ try {
         } catch (Throwable $e) { $out['rpc_error'] = $e->getMessage(); }
         send(200, $out);
     }
-    if (preg_match('#^admin/sol/(wallet|airdrop|collection|tree|test|provider|network|backup)$#', $r, $m) && method('POST')) {
+    if (preg_match('#^admin/sol/(wallet|airdrop|collection|tree|test|provider|network|backup|remint|xfer-retry)$#', $r, $m) && method('POST')) {
         admin_check(); $b = body_json();
         try {
             switch ($m[1]) {
@@ -623,6 +628,11 @@ try {
                     meta_put('nft_provider', !empty($b['site']) ? 1 : 0);
                     log_line('NFT : les nouveaux NFT sont désormais créés par ' . (!empty($b['site']) ? 'le site' : 'Crossmint'));
                     send(200, ['ok' => true]);
+                case 'remint': $n = sol_remint_legacy(); cache_clear(); send_then(200, ['ok' => true, 'count' => $n], fn() => run_nft(20));
+                case 'xfer-retry':
+                    $n = q("UPDATE ma_frames SET nft_xfer = 'pending', nft_attempts = 0, nft_next = 0 WHERE nft_xfer IN ('retry','failed')")->rowCount()
+                       + q("UPDATE ma_submissions SET series_xfer = 'pending', series_attempts = 0, series_next = 0 WHERE series_xfer IN ('retry','failed')")->rowCount();
+                    send_then(200, ['ok' => true, 'count' => $n], fn() => run_nft(20));
                 case 'backup':   // clé secrète du portefeuille du site, à importer dans Phantom (« Importer une clé privée »)
                     $w = sol_wallet(); if (!$w) send(404, ['error' => "Le portefeuille du site n'existe pas encore."]);
                     log_line('Solana : sauvegarde de la clé du portefeuille du site affichée dans l\'admin');

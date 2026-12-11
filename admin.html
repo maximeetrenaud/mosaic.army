@@ -178,7 +178,11 @@
       info.append(Object.assign(document.createElement("b"),{textContent: `Pas n°${f.position}`, style:"font-weight:500"}), " ",
         Object.assign(document.createElement("span"),{className:"muted",textContent:`· ${f.name || "anonyme"} · ${new Date(f.t).toLocaleString("fr-FR")} · ♥ ${f.votes}`}));
       const tags = document.createElement("div"); tags.style.marginTop = "4px";
-      const [lbl, cls] = NFT_LABEL[f.nft && f.nft.status] || ["NFT ?","muted"];
+      let [lbl, cls] = NFT_LABEL[f.nft && f.nft.status] || ["NFT ?","muted"];
+      if (f.nft && f.nft.held) [lbl, cls] = ["NFT gardé par le site, à réclamer par l'auteur","muted"];
+      else if (f.nft && ["pending","retry"].includes(f.nft.xfer)) [lbl, cls] = ["NFT : envoi à l'auteur en cours","warn"];
+      else if (f.nft && f.nft.xfer === "failed") [lbl, cls] = ["NFT : envoi à l'auteur en échec","bad"];
+      else if (f.nft && f.nft.status === "minted" && !f.nft.site) [lbl, cls] = ["NFT envoyé (ancienne collection Crossmint)","muted"];
       if (f.status==="hidden") tags.append(Object.assign(document.createElement("span"),{className:"tag bad",textContent:"masqué"}));
       if (f.status==="removed") tags.append(Object.assign(document.createElement("span"),{className:"tag muted",textContent:"retiré"}));
       if (f.reports) tags.append(Object.assign(document.createElement("span"),{className:"tag bad",textContent:`⚑ ${f.reports} signalement${f.reports>1?"s":""}`}));
@@ -192,10 +196,10 @@
       if (f.status==="live" || f.status==="hidden") acts.append(action("Retirer", f.id, "remove", true));
       else if (!(f.nft && f.nft.status==="burned")) acts.append(action("Remettre", f.id, "restore"));
       // cas graves seulement (prévu dans les CGV) : le NFT est détruit pour de bon
-      if (f.nft && f.nft.status==="minted" && f.status!=="live") acts.append(action("Détruire le NFT", f.id, "burn", true, "Irréversible : confirmer ?"));
+      if (f.nft && f.nft.status==="minted" && !f.nft.site && f.status!=="live") acts.append(action("Détruire le NFT", f.id, "burn", true, "Irréversible : confirmer ?"));
       // NFT d'avant le 4/12/2026 coincé dans un portefeuille e-mail Crossmint : le recréer dans un vrai portefeuille
       if (f.status==="live") acts.append(action("Masquer", f.id, "hide"));
-      if (f.nft && f.nft.status==="claim") acts.append(linkBtn("Copier le lien de réclamation", f.id, "claim-link"));
+      if (f.nft && (f.nft.status==="claim" || f.nft.held)) acts.append(linkBtn("Copier le lien de réclamation", f.id, "claim-link"));
       if (f.hasEmail === 0) acts.append(emailBox(f.id));
       if (f.mail) acts.append(mailBtn(f.mail==="sent" ? "Renvoyer l'e-mail d'achat" : "Envoyer l'e-mail d'achat", f.id));
       if (f.status==="live" || f.status==="hidden") acts.append(fixBox(f.id));
@@ -357,6 +361,15 @@
         const l = line("Essai", solBtn("Créer un NFT d'essai dans ton Phantom", "test"));
         if (d.test){ l.append(txt(" dernier essai : "), orb(d.test.asset, "voir le NFT ↗")); }
       }
+    }
+    if (d.collection && d.tree){
+      const warn = (s) => Object.assign(document.createElement("div"), { className: "igErr", style: "flex-basis:100%", textContent: s });
+      const l = line("Envois aux auteurs", txt(d.helius ? "clé Helius ✓ " : "clé Helius manquante "),
+        txt(`· ${d.held} NFT gardé${d.held > 1 ? "s" : ""} en attendant leur auteur · ${d.xferWait} envoi${d.xferWait > 1 ? "s" : ""} en cours `));
+      if (!d.helius) l.append(warn("Ajoute ta clé Helius dans config.php ('solana' => ['helius_key' => '…']) : sans elle, les NFT réclamés attendent dans le portefeuille du site."));
+      if (d.xferFailed){ l.append(warn(`${d.xferFailed} envoi(s) en échec (détails dans la liste des pas).`)); l.append(solBtn("Relancer les envois", "xfer-retry")); }
+      if (d.provider === "site" && d.legacy) line("Anciens NFT", txt(`${d.legacy} pas à créer dans cette collection (anciens NFT Crossmint, ou en attente de réclamation) `),
+        solBtn(`Créer ces ${d.legacy} NFT`, "remint", {}, `Créer ${d.legacy} NFT dans la collection du site ? Ceux dont l'auteur a donné son adresse lui sont envoyés directement, les autres sont gardés dans le portefeuille du site en attendant qu'il les réclame. Les anciens NFT Crossmint restent où ils sont.`));
     }
     line("Les nouveaux NFT sont créés par", txt(d.provider === "site" ? "le site " : "Crossmint "),
       d.provider === "site" ? solBtn("Revenir à Crossmint", "provider", { site: false }) : (d.network === "mainnet" && d.collection && d.tree ? solBtn("Passer à la création par le site", "provider", { site: true }, "À partir de maintenant, chaque nouveau NFT sera créé par le site, dans la nouvelle collection. Continuer ?") : txt("(réseau réel, collection et registre nécessaires pour passer au site)")));
