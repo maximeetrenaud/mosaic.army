@@ -333,7 +333,7 @@
       const l = line("Portefeuille du site", orb(d.wallet, d.wallet), txt(" · solde : " + (d.balance !== undefined ? d.balance.toFixed(4) + " SOL" : "?") + " "));
       if (d.network === "devnet") l.append(solBtn("Recevoir 1 SOL de test", "airdrop"));
       l.append(solBtn("Afficher la clé de sauvegarde", "backup", {}, "Afficher la clé secrète du portefeuille du site ? Ne la montre à personne : elle donne le contrôle de la collection."));
-      if (d.network === "mainnet" && d.balance !== undefined && d.balance < 0.02) l.append(Object.assign(document.createElement("div"), { className: "igErr", textContent: "Solde bas : envoie quelques centièmes de SOL depuis ton Phantom vers l'adresse ci-dessus." }));
+      if (d.network === "mainnet" && d.balance !== undefined && d.balance < 0.02) l.append(Object.assign(document.createElement("div"), { className: "igErr", textContent: d.tree ? "Solde bas : envoie quelques centièmes de SOL depuis ton Phantom vers l'adresse ci-dessus." : "Envoie environ 0,2 SOL depuis ton Phantom vers l'adresse ci-dessus pour créer la collection et le registre." }));
     }
     if (d.wallet){
       if (d.collection) line("Collection", orb(d.collection, d.collection));
