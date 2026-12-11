@@ -58,6 +58,7 @@
   .igItem textarea{width:100%;font:inherit;font-size:13px;padding:8px;box-sizing:border-box}
   .igActs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   .igErr{color:#ff8a8a}
+  .solLine{margin:8px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;word-break:break-all}
 </style>
 </head>
 <body>
@@ -83,8 +84,13 @@
     <div class="cfg" id="cfg"></div>
     <div style="margin:0 0 16px"><button class="btn" id="emailsBtn">⤓ Télécharger les e-mails des auteurs (tableur)</button>
       <button class="btn" id="custodyBtn">⤓ NFT gardés à envoyer (tableur)</button>
-      <button class="btn" id="marketBtn" title="À activer quand Magic Eden a validé la collection">Boutons Magic Eden : …</button>
+      <button class="btn" id="marketBtn" title="Boutons « acheter » vers Tensor sur la galerie et les fiches">Boutons Tensor : …</button>
       <span class="small" style="margin-left:8px">La colonne « accepte les nouvelles » indique à qui tu peux écrire pour une newsletter.</span></div>
+    <details class="igBox" id="solBox">
+      <summary><b>NFT créés par le site (Solana)</b> <span id="solSum" class="small"></span></summary>
+      <p class="small">Le site crée lui-même les NFT compressés, dans sa propre collection, sans Crossmint. Essaie tout sur le réseau de test (gratuit), puis passe au réseau réel.</p>
+      <div id="solPanel" class="small">Chargement…</div>
+    </details>
     <details class="igBox" id="igBox" hidden>
       <summary><b>Instagram</b> <span id="igCount" class="small"></span></summary>
       <p class="small">Le site prépare les publications (chaque nouveau pas, chaque boucle de 8 complète, les paliers). Rien ne part sans ta validation. Un pas retiré ou masqué n'est jamais publié.</p>
@@ -145,7 +151,7 @@
     [["pas en ligne", s.live], ["artistes", s.artists], ["recettes", (s.revenueCents/100).toLocaleString("fr-FR",{style:"currency",currency:"EUR"})], ["paiements reçus", s.paid], ["paiements en cours", s.awaiting],
      ["dessinent en ce moment", s.drawing], ["dans la file", s.queue], ["pas signalés", s.reported]]
       .forEach(([k,v]) => { const d=document.createElement("div"); d.className="stat"; d.append(Object.assign(document.createElement("b"),{textContent:v}), k); $("stats").append(d); });
-    $("marketBtn").textContent = data.config.market ? "Boutons Magic Eden : activés (désactiver)" : "Boutons Magic Eden : désactivés (activer)"; $("marketBtn").dataset.on = data.config.market ? "1" : "";
+    $("marketBtn").textContent = data.config.market ? "Boutons Tensor : activés (désactiver)" : "Boutons Tensor : désactivés (activer)"; $("marketBtn").dataset.on = data.config.market ? "1" : "";
     $("cfg").textContent = `Paiement : ${data.config.payment} · NFT : ${data.config.nft} · adresse publique : ${data.config.publicUrl} · ${data.config.window} personnes à la fois · masqué après ${data.config.reportHide} signalements`;
     $("resetBox").hidden = !data.config.resetAllowed;
     const wh = data.stats.webhook;
@@ -302,6 +308,50 @@
     } catch (e) { $("err").textContent = e.message; }
     b.disabled = false;
   };
+  /* ---------- NFT créés par le site (Solana) ---------- */
+  const orb = (a, label) => { const x = document.createElement("a"); x.href = solNet === "devnet" ? "https://explorer.solana.com/address/" + a + "?cluster=devnet" : "https://orbmarkets.io/address/" + a; x.target = "_blank"; x.textContent = label || (a.slice(0, 6) + "…" + a.slice(-4)); return x; };
+  let solNet = "devnet";
+  function solBtn(label, path, body, confirmText){
+    const b = Object.assign(document.createElement("button"), { className: "btn", textContent: label });
+    b.onclick = async () => { if (confirmText && !confirm(confirmText)) return; b.disabled = true; const old = b.textContent; b.textContent = "En cours… (jusqu'à 1 minute)"; $("err").textContent = "";
+      try { const r = await call("/api/admin/sol/" + path, "POST", body || {}); if (r.secret) window.prompt("Clé secrète du portefeuille du site (à importer dans Phantom, à garder secrète) :", r.secret); await loadSol(); }
+      catch(e){ $("err").textContent = e.message; $("err").scrollIntoView({ block: "center" }); b.textContent = old; b.disabled = false; } };
+    return b;
+  }
+  async function loadSol(){
+    let d; try { d = await call("/api/admin/sol"); } catch(e){ $("solPanel").textContent = e.message; return; }
+    solNet = d.network;
+    const P = $("solPanel"); P.innerHTML = "";
+    const line = (label, ...nodes) => { const div = document.createElement("div"); div.className = "solLine"; const b = document.createElement("b"); b.textContent = label + " : "; div.append(b, ...nodes); P.append(div); return div; };
+    const txt = s => document.createTextNode(s);
+    $("solSum").textContent = d.active ? "· actif : les nouveaux NFT sont créés par le site" : "· les nouveaux NFT sont créés par Crossmint";
+    line("Réseau", txt(d.network === "mainnet" ? "réel (mainnet) " : "de test (devnet, SOL gratuits) "),
+      d.network === "mainnet" ? solBtn("Revenir au réseau de test", "network", { mainnet: false }) : solBtn("Passer au réseau réel", "network", { mainnet: true }, "Passer au réseau réel ? Les opérations coûteront de vrais SOL."));
+    if (d.rpc_error) line("Connexion", txt(d.rpc_error));
+    if (!d.wallet) line("Portefeuille du site", solBtn("Créer le portefeuille du site", "wallet"));
+    else {
+      const l = line("Portefeuille du site", orb(d.wallet, d.wallet), txt(" · solde : " + (d.balance !== undefined ? d.balance.toFixed(4) + " SOL" : "?") + " "));
+      if (d.network === "devnet") l.append(solBtn("Recevoir 1 SOL de test", "airdrop"));
+      l.append(solBtn("Afficher la clé de sauvegarde", "backup", {}, "Afficher la clé secrète du portefeuille du site ? Ne la montre à personne : elle donne le contrôle de la collection."));
+      if (d.network === "mainnet" && d.balance !== undefined && d.balance < 0.02) l.append(Object.assign(document.createElement("div"), { className: "igErr", textContent: "Solde bas : envoie quelques centièmes de SOL depuis ton Phantom vers l'adresse ci-dessus." }));
+    }
+    if (d.wallet){
+      if (d.collection) line("Collection", orb(d.collection, d.collection));
+      else line("Collection", solBtn("Créer la collection (≈ " + (d.cost_collection || 0).toFixed(3) + " SOL)", "collection", {}, "Créer la collection mosaic.army sur le réseau " + (d.network === "mainnet" ? "réel" : "de test") + " ?"));
+      if (d.collection){
+        if (d.tree) line("Registre", orb(d.tree, d.tree), txt(` · ${d.minted} NFT créés sur ${d.capacity.toLocaleString("fr-FR")}`));
+        else line("Registre", solBtn("Créer le registre de 8 192 NFT (≈ " + (d.cost_tree || 0).toFixed(3) + " SOL)", "tree", {}, "Créer le registre ? Il coûte environ " + (d.cost_tree || 0).toFixed(3) + " SOL, une seule fois."));
+      }
+      if (d.collection && d.tree){
+        const l = line("Essai", solBtn("Créer un NFT d'essai dans ton Phantom", "test"));
+        if (d.test){ l.append(txt(" dernier essai : "), orb(d.test.asset, "voir le NFT ↗")); }
+      }
+    }
+    line("Les nouveaux NFT sont créés par", txt(d.provider === "site" ? "le site " : "Crossmint "),
+      d.provider === "site" ? solBtn("Revenir à Crossmint", "provider", { site: false }) : (d.network === "mainnet" && d.collection && d.tree ? solBtn("Passer à la création par le site", "provider", { site: true }, "À partir de maintenant, chaque nouveau NFT sera créé par le site, dans la nouvelle collection. Continuer ?") : txt("(réseau réel, collection et registre nécessaires pour passer au site)")));
+  }
+  $("solBox").addEventListener("toggle", () => { if ($("solBox").open) loadSol(); });
+
   /* ---------- Instagram ---------- */
   const IG_KIND = { pas: "Nouveau pas", cycle: "Boucle de 8 complète (carrousel)", palier: "Palier" };
   const IG_STATUS = { draft: "à valider", approved: "envoi en cours…", processing: "Instagram prépare la publication…", published: "publiée", failed: "échec", skipped: "ignorée" };

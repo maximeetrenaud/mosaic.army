@@ -7,6 +7,7 @@ require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/services.php';
 require __DIR__ . '/lib/core.php';
 require __DIR__ . '/lib/instagram.php';
+require __DIR__ . '/lib/solana.php';
 reconcile_stripe(30); // paiements Stripe dont le webhook n'est pas arrivé
 cleanup();
 backfill_avg(30000); // couleurs moyennes des anciens pas (vue mosaïque)

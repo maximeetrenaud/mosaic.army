@@ -334,7 +334,7 @@ function purchase_mail(array $s, array $fr): array {
 /** Retrouve l'adresse sur la blockchain des NFT créés (pour « Acheter / faire une offre » sur Magic Eden). */
 function fetch_mints(int $max): int {
     $done = 0; $now = now_ms();
-    foreach (q("SELECT id, nft_id FROM ma_frames WHERE nft_status = 'minted' AND mint IS NULL AND nft_id IS NOT NULL AND status = 'live' AND mint_try <= ? LIMIT " . (int) $max, [$now])->fetchAll() as $f) {
+    foreach (q("SELECT id, nft_id FROM ma_frames WHERE nft_status = 'minted' AND mint IS NULL AND nft_id IS NOT NULL AND nft_id NOT LIKE 'sol:%' AND status = 'live' AND mint_try <= ? LIMIT " . (int) $max, [$now])->fetchAll() as $f) {
         try {
             $r = crossmint_get((string) $f['nft_id']); $m = (string) ($r['onChain']['mintHash'] ?? $r['onChain']['mintAddress'] ?? '');
             if (preg_match('/^[1-9A-HJ-NP-Za-km-z]{32,44}$/', $m)) { q('UPDATE ma_frames SET mint = ? WHERE id = ?', [$m, $f['id']]); cache_clear(); $done++; }
@@ -367,7 +367,7 @@ function interest_mail(array $s, array $f): array {
     $lines = [
         $c > 1 ? $T("$c personnes aimeraient acheter ton pas n°$n sur mosaic.army !", "$c people would like to buy your step #$n on mosaic.army!") : $T("Quelqu'un aimerait acheter ton pas n°$n sur mosaic.army !", "Someone would like to buy your step #$n on mosaic.army!"),
         $T("Pour pouvoir le vendre, récupère d'abord ton NFT dans ton portefeuille Solana : il y sera créé directement, et il sera à toi.", "To be able to sell it, first claim your NFT into your Solana wallet: it will be created directly there, and it will be yours."),
-        $T("Ensuite, mets-le en vente sur Magic Eden au prix que tu veux : connecte ton portefeuille sur magiceden.io, ouvre ton profil, choisis ton pas et clique « List ». Les acheteurs le trouveront depuis mosaic.army.", "Then list it on Magic Eden at the price you want: connect your wallet on magiceden.io, open your profile, pick your step and click “List”. Buyers will find it from mosaic.army."),
+        $T("Ensuite, mets-le en vente sur Tensor au prix que tu veux : connecte ton portefeuille sur tensor.trade, ouvre ton portfolio, choisis ton pas et mets-le en vente. Les acheteurs le trouveront depuis mosaic.army.", "Then list it on Tensor at the price you want: connect your wallet on tensor.trade, open your portfolio, pick your step and list it. Buyers will find it from mosaic.army."),
     ];
     $html = '<!doctype html><html><body style="margin:0;background:#f4efe6"><div style="max-width:560px;margin:0 auto;padding:28px 22px;font:15px/1.55 Arial,sans-serif;color:#14111a">'
         . '<div style="font:700 22px monospace;letter-spacing:1px;margin-bottom:18px">mosaic.army</div>'
@@ -463,6 +463,7 @@ function run_nft(int $max = 12): int {
     try {
         $jobs = q("SELECT * FROM ma_frames WHERE nft_status IN ('pending','retry') AND nft_next <= ? ORDER BY seq LIMIT " . (int) $max, [$now])->fetchAll();
         foreach ($jobs as $f) {
+            if (now_ms() - $now > 80000) break;   // on garde de la marge sur le verrou (chaque NFT créé par le site attend sa confirmation)
             if ($f['status'] === 'removed') { q("UPDATE ma_frames SET nft_status = 'cancelled' WHERE id = ?", [$f['id']]); continue; }
             if ($f['status'] === 'hidden') continue;   // en attente de la modération
             $who = q('SELECT email, wallet FROM ma_submissions WHERE id = ?', [$f['submission_id']])->fetch();
@@ -470,6 +471,13 @@ function run_nft(int $max = 12): int {
             if (!$email && !$wallet && !str_starts_with(nft_chain(), 'solana')) { q("UPDATE ma_frames SET nft_status = 'none', nft_error = 'e-mail introuvable' WHERE id = ?", [$f['id']]); continue; }
             $slot = (int) $f['slot']; $meta = frame_meta($f);
             try {
+                if (nft_site()) {   // créé par le site, directement chez son propriétaire (ou dans le portefeuille de garde)
+                    $j = sol_mint_job((string) $f['nft_tx'], $wallet !== '' ? $wallet : custody_wallet(), $meta['name'], public_url() . "/api/nftmeta/{$f['id']}.json");
+                    if (isset($j['wait'])) { q('UPDATE ma_frames SET nft_tx = ?, nft_next = ? WHERE id = ?', [$j['wait'], now_ms() + 30000, $f['id']]); continue; }
+                    q("UPDATE ma_frames SET nft_status = 'minted', nft_error = NULL, nft_id = ?, mint = ?, nft_tx = NULL WHERE id = ?", ['sol:' . $j['asset'], $j['asset'], $f['id']]);
+                    log_line("NFT créé par le site pour le pas n°$slot ({$j['asset']})"); $done++;
+                    continue;
+                }
                 $r = crossmint_mint($email, $meta, $wallet);
                 q("UPDATE ma_frames SET nft_status = 'minted', nft_error = NULL, nft_id = ? WHERE id = ?", [(string) ($r['id'] ?? $r['actionId'] ?? ''), $f['id']]);
                 log_line("NFT créé pour le pas n°$slot ({$f['id']})"); $done++;
@@ -564,11 +572,13 @@ function fix_apply(array $f, array $s, string $rle, $hist = ''): void {
 function run_nft_edits(int $max): int {
     $done = 0;
     foreach (q("SELECT * FROM ma_frames WHERE nft_edit IN ('pending','retry') AND nft_status = 'minted' AND status = 'live' AND nft_id IS NOT NULL AND nft_next <= ? LIMIT " . (int) $max, [now_ms()])->fetchAll() as $f) {
+        // NFT créé par le site : ses informations sont servies par le site, l'image est déjà à jour
+        if (str_starts_with((string) $f['nft_id'], 'sol:')) { q("UPDATE ma_frames SET nft_edit = 'done', nft_error = NULL WHERE id = ?", [$f['id']]); continue; }
         try { crossmint_edit((string) $f['nft_id'], frame_meta($f)); q("UPDATE ma_frames SET nft_edit = 'done', nft_error = NULL WHERE id = ?", [$f['id']]); log_line("NFT du pas n°{$f['slot']} mis à jour"); $done++; }
         catch (Throwable $e) { q("UPDATE ma_frames SET nft_edit = 'retry', nft_next = ?, nft_error = ? WHERE id = ?", [now_ms() + 600000, substr($e->getMessage(), 0, 380), $f['id']]); log_line("Échec de mise à jour du NFT du pas n°{$f['slot']} : " . $e->getMessage()); }
     }
     foreach (q("SELECT * FROM ma_submissions WHERE series_edit = 1 AND series_nft = 'minted' AND series_nft_id IS NOT NULL LIMIT " . (int) $max)->fetchAll() as $s) {
-        $fr = series_frames($s['id']); if (count($fr) < 2) { q('UPDATE ma_submissions SET series_edit = 0 WHERE id = ?', [$s['id']]); continue; }
+        $fr = series_frames($s['id']); if (count($fr) < 2 || str_starts_with((string) $s['series_nft_id'], 'sol:')) { q('UPDATE ma_submissions SET series_edit = 0 WHERE id = ?', [$s['id']]); continue; }
         try { crossmint_edit((string) $s['series_nft_id'], series_meta($s, $fr)); q('UPDATE ma_submissions SET series_edit = 0 WHERE id = ?', [$s['id']]); $done++; }
         catch (Throwable $e) { log_line("Échec de mise à jour du NFT animé ({$s['id']}) : " . $e->getMessage()); }
     }
@@ -609,6 +619,14 @@ function run_series_nft(int $max): int {
         if (count($fr) < 2) { q("UPDATE ma_submissions SET series_nft = 'cancelled' WHERE id = ?", [$s['id']]); continue; }
         $a = (int) $fr[0]['slot']; $z = (int) end($fr)['slot']; $meta = series_meta($s, $fr);
         try {
+            if (nft_site()) {
+                $owner = trim((string) ($s['wallet'] ?? '')); if ($owner === '') $owner = custody_wallet();
+                $j = sol_mint_job((string) $s['series_tx'], $owner, $meta['name'], public_url() . "/api/nftmeta/s-{$s['id']}.json");
+                if (isset($j['wait'])) { q('UPDATE ma_submissions SET series_tx = ?, series_next = ? WHERE id = ?', [$j['wait'], now_ms() + 30000, $s['id']]); continue; }
+                q("UPDATE ma_submissions SET series_nft = 'minted', series_error = NULL, series_nft_id = ?, series_tx = NULL WHERE id = ?", ['sol:' . $j['asset'], $s['id']]);
+                log_line("NFT animé créé par le site pour la série n°$a à $z ({$j['asset']})"); $done++;
+                continue;
+            }
             $r = crossmint_mint((string) $s['email'], $meta, (string) ($s['wallet'] ?? ''));
             q("UPDATE ma_submissions SET series_nft = 'minted', series_error = NULL, series_nft_id = ? WHERE id = ?", [(string) ($r['id'] ?? $r['actionId'] ?? ''), $s['id']]);
             log_line("NFT animé créé pour la série n°$a à $z ({$s['id']})"); $done++;

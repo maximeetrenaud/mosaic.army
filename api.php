@@ -5,6 +5,7 @@ require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/services.php';
 require __DIR__ . '/lib/core.php';
 require __DIR__ . '/lib/instagram.php';
+require __DIR__ . '/lib/solana.php';
 require __DIR__ . '/lib/i18n.php';
 
 header('X-Content-Type-Options: nosniff');
@@ -65,7 +66,7 @@ try {
     if ($r === 'config' && method('GET')) {
         $gtm = (string) cfg('gtm_id', '');
         send(200, ['stripePk' => payment_mode() === 'stripe' ? stripe_pk() : '', 'priceCents' => price_cents(), 'priceNextCents' => price_next_cents(), 'currency' => 'eur', 'maxSeries' => max_series(), 'payment' => payment_mode(), 'window' => window_size(),
-            'turnstileSiteKey' => (string) cfg('turnstile.site_key', ''), 'gtmId' => preg_match('/^GTM-[A-Z0-9]+$/', $gtm) ? $gtm : '', 'nft' => nft_on(), 'country' => visitor_country(), 'legal' => legal_info(), 'market' => nft_on() && meta_get('market_on') ? 'magiceden' : '']);
+            'turnstileSiteKey' => (string) cfg('turnstile.site_key', ''), 'gtmId' => preg_match('/^GTM-[A-Z0-9]+$/', $gtm) ? $gtm : '', 'nft' => nft_on(), 'country' => visitor_country(), 'legal' => legal_info(), 'market' => nft_on() && meta_get('market_on') ? 'tensor' : '']);
     }
 
     /* ---------- la marche, en flux : une tranche de 64 pas à la fois ---------- */
@@ -86,6 +87,26 @@ try {
         header((int) $m[2] === $rev ? 'Cache-Control: public, max-age=31536000, immutable' : 'Cache-Control: public, max-age=10');
         header('Content-Length: ' . filesize($file));
         readfile($file); exit;
+    }
+    // informations des NFT créés par le site (nom, image, auteur…) : servies en direct, l'image suit les corrections
+    if (preg_match('#^nftmeta/(collection|[a-f0-9]{12}|s-[a-f0-9]{24})\.json$#', $r, $m) && method('GET')) {
+        $bps = (int) cfg('royalty_bps', 1000); $creators = [['address' => sol_royalty_wallet(), 'share' => 100]];
+        if ($m[1] === 'collection') {
+            $meta = ['name' => 'mosaic.army', 'symbol' => 'MOSAIC', 'image' => public_url() . '/og.png', 'external_url' => public_url(),
+                'description' => "mosaic.army, l'œuvre qui ne sera jamais finie : une marche infinie en pixel art, dont chaque pas est dessiné par une personne différente."];
+        } elseif (str_starts_with($m[1], 's-')) {
+            $s = q("SELECT * FROM ma_submissions WHERE id = ? AND status = 'paid'", [substr($m[1], 2)])->fetch();
+            $fr = $s ? series_frames($s['id']) : [];
+            if (!$s || count($fr) < 2) send(404, ['error' => 'Série introuvable']);
+            $meta = series_meta($s, $fr); $meta['symbol'] = 'MOSAIC';
+        } else {
+            $f = q("SELECT * FROM ma_frames WHERE id = ? AND status IN ('live','hidden')", [$m[1]])->fetch();
+            if (!$f) send(404, ['error' => 'Pas introuvable']);
+            $meta = frame_meta($f); $meta['symbol'] = 'MOSAIC';
+        }
+        $meta['seller_fee_basis_points'] = $bps;
+        $meta['properties'] = ['category' => 'image', 'files' => [['uri' => $meta['image'], 'type' => str_contains($meta['image'], '.gif') ? 'image/gif' : 'image/png']], 'creators' => $creators];
+        send(200, $meta, ['Cache-Control: public, max-age=300']);
     }
     // Instagram : image JPEG d'un pas au format 4:5 (Instagram vient la chercher au moment de publier)
     if (preg_match('#^igimg/([a-f0-9]{12})\.jpg$#', $r, $m) && method('GET')) {
@@ -537,6 +558,53 @@ try {
             send_then(200, ['ok' => true], fn() => run_nft());
         }
         send(200, ['ok' => true]);
+    }
+    /* ---------- NFT créés par le site (Solana) ---------- */
+    if ($r === 'admin/sol' && method('GET')) {
+        admin_check();
+        $st = sol_state(); $w = sol_wallet(); $out = ['network' => sol_net(), 'provider' => meta_get('nft_provider') === 1 ? 'site' : 'crossmint', 'active' => nft_site(),
+            'wallet' => $w['pub'] ?? '', 'collection' => $st['collection'] ?? '', 'tree' => $st['tree'] ?? '', 'royalty' => sol_royalty_wallet(),
+            'minted' => (int) q("SELECT COUNT(*) FROM ma_frames WHERE nft_id LIKE 'sol:%'")->fetchColumn() + (int) q("SELECT COUNT(*) FROM ma_submissions WHERE series_nft_id LIKE 'sol:%'")->fetchColumn(),
+            'capacity' => (int) ($st['tree_capacity'] ?? 0), 'test' => $st['test'] ?? null];
+        try {
+            if ($w) $out['balance'] = sol_balance($w['pub']) / 1e9;
+            $c = sol_costs(); $out['cost_collection'] = $c['collection'] / 1e9; $out['cost_tree'] = $c['tree'] / 1e9;
+        } catch (Throwable $e) { $out['rpc_error'] = $e->getMessage(); }
+        send(200, $out);
+    }
+    if (preg_match('#^admin/sol/(wallet|airdrop|collection|tree|test|provider|network|backup)$#', $r, $m) && method('POST')) {
+        admin_check(); $b = body_json();
+        try {
+            switch ($m[1]) {
+                case 'wallet': $w = sol_wallet(true); send(200, ['ok' => true, 'wallet' => $w['pub']]);
+                case 'airdrop':
+                    if (sol_mainnet()) send(400, ['error' => 'Pas de SOL gratuits sur le réseau réel.']);
+                    $w = sol_wallet(true); $sig = sol_rpc('requestAirdrop', [$w['pub'], 1000000000]);
+                    send(200, ['ok' => true, 'sig' => $sig]);
+                case 'collection': send(200, ['ok' => true, 'collection' => sol_create_collection()]);
+                case 'tree': send(200, ['ok' => true, 'tree' => sol_create_tree()]);
+                case 'test':   // un NFT d'essai, envoyé dans le portefeuille des royalties (ton Phantom)
+                    $sig = sol_mint_send(sol_royalty_wallet(), 'mosaic.army — essai', public_url() . '/api/nftmeta/collection.json');
+                    $stt = sol_wait($sig, 40);
+                    if (!$stt || !$stt['ok']) throw new RuntimeException('essai non confirmé' . ($stt ? ' : ' . json_encode($stt['err']) : '') . " ($sig)");
+                    $asset = sol_mint_result($sig); $s = sol_state(); $s['test'] = ['asset' => $asset, 'sig' => $sig, 'at' => now_ms()]; sol_state_put($s);
+                    log_line('Solana (' . sol_net() . ") : NFT d'essai créé $asset");
+                    send(200, ['ok' => true, 'asset' => $asset, 'sig' => $sig]);
+                case 'network':
+                    meta_put('sol_mainnet', !empty($b['mainnet']) ? 1 : 0);
+                    if (empty($b['mainnet'])) meta_put('nft_provider', 0);
+                    send(200, ['ok' => true]);
+                case 'provider':
+                    if (!empty($b['site']) && !(sol_mainnet() && sol_ready())) send(400, ['error' => "Il faut d'abord le réseau réel, avec la collection et le registre créés."]);
+                    meta_put('nft_provider', !empty($b['site']) ? 1 : 0);
+                    log_line('NFT : les nouveaux NFT sont désormais créés par ' . (!empty($b['site']) ? 'le site' : 'Crossmint'));
+                    send(200, ['ok' => true]);
+                case 'backup':   // clé secrète du portefeuille du site, à importer dans Phantom (« Importer une clé privée »)
+                    $w = sol_wallet(); if (!$w) send(404, ['error' => "Le portefeuille du site n'existe pas encore."]);
+                    log_line('Solana : sauvegarde de la clé du portefeuille du site affichée dans l\'admin');
+                    send(200, ['ok' => true, 'secret' => b58enc($w['sk']), 'wallet' => $w['pub']]);
+            }
+        } catch (Throwable $e) { send(502, ['error' => $e->getMessage()]); }
     }
     if ($r === 'admin/market' && method('POST')) {   // boutons « Acheter / faire une offre » vers Magic Eden (une fois la collection validée)
         admin_check(); $b = body_json();

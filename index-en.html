@@ -1002,7 +1002,7 @@
     "✓ auteur prévenu": "✓ author notified", "ça m'intéresse": "I'm interested", "☆ j'aimerais l'acheter": "☆ I'd like to buy it",
     "C'est noté : son auteur a été prévenu. Dès qu'il aura récupéré son NFT et l'aura mis en vente, tu pourras l'acheter ici.": "Noted: its author has been notified. Once they've claimed their NFT and listed it, you'll be able to buy it here.",
     "C'est noté : on a prévenu son auteur. Dès qu'il aura récupéré son NFT et l'aura mis en vente, tu pourras l'acheter ici.": "Noted: we've let its author know. Once they've claimed their NFT and listed it, you'll be able to buy it here.",
-    "acheter ↗": "buy ↗", "acheter ou faire une offre ↗": "buy or make an offer ↗", "Sur Magic Eden : acheter ce pas s'il est en vente, ou faire une offre à son propriétaire": "On Magic Eden: buy this step if it's listed, or make an offer to its owner",
+    "acheter ↗": "buy ↗", "acheter ou faire une offre ↗": "buy or make an offer ↗", "Sur Tensor : acheter ce pas s'il est en vente, ou faire une offre à son propriétaire": "On Tensor: buy this step if it's listed, or make an offer to its owner",
     "Son NFT n'a pas encore été réclamé par son auteur.": "Its NFT hasn't been claimed by its author yet.", "afficher mon dessin": "show my drawing", "✎ demander une modification": "✎ ask for a change", "Modification du pas n°{s}": "Change to step #{s}",
     "Bonjour,\n\nJe voudrais modifier mon pas n°{s}.\nCe que je voudrais changer : \n\nMerci !": "Hello,\n\nI would like to change my step #{s}.\nWhat I would like to change: \n\nThank you!", "Timelapse du pas n°{s}": "Timelapse of step #{s}",
     "La création de ce dessin, pixel après pixel, en 10 secondes.": "How this drawing was made, pixel by pixel, in 10 seconds.",
@@ -1173,7 +1173,7 @@
 <h3>3. Commande et paiement</h3>
 <p>L'auteur dessine un ou plusieurs pas, indique son e-mail, accepte les présentes conditions, puis paie en ligne par l'intermédiaire de Stripe. L'éditeur n'a jamais accès aux données bancaires. La commande est conclue dès que Stripe confirme le paiement.</p>
 <h3>4. Exécution immédiate</h3>
-<p>Dès le paiement confirmé, le pas est placé dans la marche. Le NFT est créé sur la blockchain {chain}, par l'intermédiaire de Crossmint, directement dans le portefeuille Solana indiqué par l'auteur : au moment de la commande, ou plus tard par le lien reçu par e-mail. L'exactitude de cette adresse relève de la responsabilité de l'auteur, un envoi sur la blockchain ne pouvant pas être annulé.</p>
+<p>Dès le paiement confirmé, le pas est placé dans la marche. Le NFT est créé sur la blockchain {chain} (NFT « compressé »), par l'éditeur ou par l'intermédiaire de son prestataire technique, directement dans le portefeuille Solana indiqué par l'auteur : au moment de la commande, ou plus tard par le lien reçu par e-mail. L'exactitude de cette adresse relève de la responsabilité de l'auteur, un envoi sur la blockchain ne pouvant pas être annulé.</p>
 <p>Si l'auteur n'indique pas d'adresse, il reçoit par e-mail un lien personnel qui lui permet de récupérer son NFT <b>pendant un an à compter de son achat</b> : il lui suffit d'y indiquer l'adresse d'un portefeuille Solana dont il a le contrôle, et le NFT y est alors créé directement. Ce lien est personnel : l'auteur est responsable de sa conservation. Passé ce délai, le NFT non réclamé est créé dans un portefeuille de l'éditeur et reste sa propriété. Dans tous les cas, le pas reste dans la marche avec la signature de son auteur.</p>
 <p>Chaque pas donne lieu à son propre NFT. Pour une série d'au moins 2 pas, un NFT supplémentaire est offert : une image animée (GIF) qui montre les pas de la série en boucle. Il est envoyé de la même façon, à la même adresse.</p>
 <p>Chaque NFT indique une redevance de {royalty} % sur ses reventes, versée à l'éditeur. Elle est inscrite dans le NFT selon l'usage de la blockchain Solana, mais son paiement dépend des plateformes de revente, qui peuvent ne pas l'appliquer.</p>
@@ -1205,7 +1205,7 @@
 <li><b>Ton navigateur</b> garde ton brouillon, ta langue et un identifiant anonyme (stockage local), pour que tu retrouves ton dessin.</li>
 </ul>
 <h3>Services utilisés</h3>
-<p>OVH (hébergement, France), Stripe (paiement), Crossmint (NFT), Cloudflare Turnstile (vérification anti-robots), et Google Tag Manager pour les statistiques, seulement si tu acceptes les cookies. Certains de ces services peuvent traiter des données hors de l'Union européenne, avec les garanties prévues par le RGPD.</p>
+<p>OVH (hébergement, France), Stripe (paiement), Crossmint (NFT, jusqu'au passage à la création par le site), Cloudflare Turnstile (vérification anti-robots), et Google Tag Manager pour les statistiques, seulement si tu acceptes les cookies. Certains de ces services peuvent traiter des données hors de l'Union européenne, avec les garanties prévues par le RGPD.</p>
 <h3>Durées de conservation</h3>
 <p>Les pas, signatures et pays restent liés à l'œuvre tant qu'elle existe. Les e-mails et données de paiement sont conservés le temps nécessaire à l'envoi ou à la réclamation du NFT (un an) et aux obligations comptables (10 ans pour les pièces comptables).</p>
 <h3>Tes droits</h3>
@@ -1234,7 +1234,7 @@
 <h3>3. Order and payment</h3>
 <p>The author draws one or more steps, enters an email address, accepts these terms, then pays online through Stripe. The publisher never has access to card details. The order is concluded as soon as Stripe confirms the payment.</p>
 <h3>4. Immediate performance</h3>
-<p>As soon as payment is confirmed, the step is placed in the walk. The NFT is created on the {chain} blockchain, through Crossmint, directly in the Solana wallet given by the author: when ordering, or later through the link received by email. The author is responsible for that address being correct, as a transfer on the blockchain cannot be reversed.</p>
+<p>As soon as payment is confirmed, the step is placed in the walk. The NFT is created on the {chain} blockchain (as a “compressed” NFT), by the publisher or through its technical provider, directly in the Solana wallet given by the author: when ordering, or later through the link received by email. The author is responsible for that address being correct, as a transfer on the blockchain cannot be reversed.</p>
 <p>If the author provides no address, they receive by email a personal link that lets them claim their NFT <b>for one year from the purchase</b>: they simply enter the address of a Solana wallet they control, and the NFT is then created directly in it. This link is personal: the author is responsible for keeping it. After this period, an unclaimed NFT is created in a wallet of the publisher and remains its property. In all cases, the step stays in the walk with its author's signature.</p>
 <p>Each step gives rise to its own NFT. For a series of at least 2 steps, an additional NFT is included free of charge: an animated image (GIF) showing the steps of the series in a loop. It is sent in the same way, to the same address.</p>
 <p>Each NFT specifies a royalty of {royalty}% on its resales, paid to the publisher. It is recorded in the NFT according to Solana blockchain practice, but its payment depends on the resale platforms, which may not apply it.</p>
@@ -1266,7 +1266,7 @@
 <li><b>Your browser</b> keeps your draft, your language and an anonymous identifier (local storage), so you can find your drawing again.</li>
 </ul>
 <h3>Services used</h3>
-<p>OVH (hosting, France), Stripe (payment), Crossmint (NFTs), Cloudflare Turnstile (bot check), and Google Tag Manager for statistics, only if you accept cookies. Some of these services may process data outside the European Union, with the safeguards required by the GDPR.</p>
+<p>OVH (hosting, France), Stripe (payment), Crossmint (NFTs, until they are created by the site itself), Cloudflare Turnstile (bot check), and Google Tag Manager for statistics, only if you accept cookies. Some of these services may process data outside the European Union, with the safeguards required by the GDPR.</p>
 <h3>Retention</h3>
 <p>Steps, signatures and countries stay with the artwork for as long as it exists. Emails and payment data are kept as long as needed to deliver or claim the NFT (one year) and for accounting obligations (10 years for accounting records).</p>
 <h3>Your rights</h3>
@@ -2112,7 +2112,7 @@
     if (!told) toast(batch.length+1 === 3 ? t("Mode libre débloqué ! Le calque montre maintenant tes propres pas.") : t("Pas {n} mis de côté. Le calque montre maintenant ton propre pas.", { n: batch.length }));
   };
 
-  /* ---------- PLACE DE MARCHÉ : acheter sur Magic Eden, ou dire à l'auteur qu'on aimerait acheter ---------- */
+  /* ---------- PLACE DE MARCHÉ : acheter sur Tensor, ou dire à l'auteur qu'on aimerait acheter ---------- */
   const wished = new Set(JSON.parse(store.get("mosaic-interest") || "[]"));
   function marketBtn(f, small){
     if (!f || !f.id || !CONF.nft) return null;
@@ -2131,9 +2131,9 @@
       };
       return b;
     }
-    if (f.m && CONF.market === "magiceden"){
-      const a = el("a",{className:"chip mkt", href:"https://magiceden.io/item-details/" + f.m, target:"_blank", rel:"noopener", textContent: small ? t("acheter ↗") : t("acheter ou faire une offre ↗"), title:t("Sur Magic Eden : acheter ce pas s'il est en vente, ou faire une offre à son propriétaire")});
-      a.onclick = () => track("select_item", { item_id: "pas-" + f.id, item_list_name: "magiceden" });
+    if (f.m && CONF.market === "tensor"){
+      const a = el("a",{className:"chip mkt", href:"https://www.tensor.trade/item/" + f.m, target:"_blank", rel:"noopener", textContent: small ? t("acheter ↗") : t("acheter ou faire une offre ↗"), title:t("Sur Tensor : acheter ce pas s'il est en vente, ou faire une offre à son propriétaire")});
+      a.onclick = () => track("select_item", { item_id: "pas-" + f.id, item_list_name: "tensor" });
       return a;
     }
     return null;

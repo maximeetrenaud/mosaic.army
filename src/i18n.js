@@ -161,7 +161,7 @@
     "✓ auteur prévenu": "✓ author notified", "ça m'intéresse": "I'm interested", "☆ j'aimerais l'acheter": "☆ I'd like to buy it",
     "C'est noté : son auteur a été prévenu. Dès qu'il aura récupéré son NFT et l'aura mis en vente, tu pourras l'acheter ici.": "Noted: its author has been notified. Once they've claimed their NFT and listed it, you'll be able to buy it here.",
     "C'est noté : on a prévenu son auteur. Dès qu'il aura récupéré son NFT et l'aura mis en vente, tu pourras l'acheter ici.": "Noted: we've let its author know. Once they've claimed their NFT and listed it, you'll be able to buy it here.",
-    "acheter ↗": "buy ↗", "acheter ou faire une offre ↗": "buy or make an offer ↗", "Sur Magic Eden : acheter ce pas s'il est en vente, ou faire une offre à son propriétaire": "On Magic Eden: buy this step if it's listed, or make an offer to its owner",
+    "acheter ↗": "buy ↗", "acheter ou faire une offre ↗": "buy or make an offer ↗", "Sur Tensor : acheter ce pas s'il est en vente, ou faire une offre à son propriétaire": "On Tensor: buy this step if it's listed, or make an offer to its owner",
     "Son NFT n'a pas encore été réclamé par son auteur.": "Its NFT hasn't been claimed by its author yet.", "afficher mon dessin": "show my drawing", "✎ demander une modification": "✎ ask for a change", "Modification du pas n°{s}": "Change to step #{s}",
     "Bonjour,\n\nJe voudrais modifier mon pas n°{s}.\nCe que je voudrais changer : \n\nMerci !": "Hello,\n\nI would like to change my step #{s}.\nWhat I would like to change: \n\nThank you!", "Timelapse du pas n°{s}": "Timelapse of step #{s}",
     "La création de ce dessin, pixel après pixel, en 10 secondes.": "How this drawing was made, pixel by pixel, in 10 seconds.",

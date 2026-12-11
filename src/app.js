@@ -730,7 +730,7 @@
     if (!told) toast(batch.length+1 === 3 ? t("Mode libre débloqué ! Le calque montre maintenant tes propres pas.") : t("Pas {n} mis de côté. Le calque montre maintenant ton propre pas.", { n: batch.length }));
   };
 
-  /* ---------- PLACE DE MARCHÉ : acheter sur Magic Eden, ou dire à l'auteur qu'on aimerait acheter ---------- */
+  /* ---------- PLACE DE MARCHÉ : acheter sur Tensor, ou dire à l'auteur qu'on aimerait acheter ---------- */
   const wished = new Set(JSON.parse(store.get("mosaic-interest") || "[]"));
   function marketBtn(f, small){
     if (!f || !f.id || !CONF.nft) return null;
@@ -749,9 +749,9 @@
       };
       return b;
     }
-    if (f.m && CONF.market === "magiceden"){
-      const a = el("a",{className:"chip mkt", href:"https://magiceden.io/item-details/" + f.m, target:"_blank", rel:"noopener", textContent: small ? t("acheter ↗") : t("acheter ou faire une offre ↗"), title:t("Sur Magic Eden : acheter ce pas s'il est en vente, ou faire une offre à son propriétaire")});
-      a.onclick = () => track("select_item", { item_id: "pas-" + f.id, item_list_name: "magiceden" });
+    if (f.m && CONF.market === "tensor"){
+      const a = el("a",{className:"chip mkt", href:"https://www.tensor.trade/item/" + f.m, target:"_blank", rel:"noopener", textContent: small ? t("acheter ↗") : t("acheter ou faire une offre ↗"), title:t("Sur Tensor : acheter ce pas s'il est en vente, ou faire une offre à son propriétaire")});
+      a.onclick = () => track("select_item", { item_id: "pas-" + f.id, item_list_name: "tensor" });
       return a;
     }
     return null;
