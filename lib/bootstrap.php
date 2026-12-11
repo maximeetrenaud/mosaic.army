@@ -30,7 +30,27 @@ function data_dir(): string {
     if (!is_dir($d)) @mkdir($d, 0750, true);
     return $d;
 }
+// Adresses de Cloudflare (cloudflare.com/ips) : quand le site passe par Cloudflare, l'adresse du visiteur est dans l'en-tête CF-Connecting-IP.
+// On ne croit cet en-tête que si la requête vient vraiment de Cloudflare (sinon n'importe qui pourrait se faire passer pour un autre).
+const MA_CF_RANGES = ['173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18', '108.162.192.0/18', '190.93.240.0/20',
+    '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13', '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22',
+    '2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32', '2a06:98c0::/29', '2c0f:f248::/32'];
+function ip_in_cidr(string $ip, string $cidr): bool {
+    [$net, $bits] = explode('/', $cidr); $a = @inet_pton($ip); $b = @inet_pton($net);
+    if ($a === false || $b === false || strlen($a) !== strlen($b)) return false;
+    $bits = (int) $bits; $full = intdiv($bits, 8); $rem = $bits % 8;
+    if (strncmp($a, $b, $full) !== 0) return false;
+    if ($rem === 0) return true;
+    $mask = (0xFF << (8 - $rem)) & 0xFF;
+    return (ord($a[$full]) & $mask) === (ord($b[$full]) & $mask);
+}
+function from_cloudflare(): bool {
+    $r = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    foreach (MA_CF_RANGES as $c) if (ip_in_cidr($r, $c)) return true;
+    return false;
+}
 function client_ip(): string {
+    if (!empty($_SERVER['HTTP_CF_CONNECTING_IP']) && from_cloudflare() && @inet_pton(trim($_SERVER['HTTP_CF_CONNECTING_IP'])) !== false) return trim($_SERVER['HTTP_CF_CONNECTING_IP']);
     if (cfg('trust_proxy') && !empty($_SERVER['HTTP_X_FORWARDED_FOR'])) return trim(explode(',', $_SERVER['HTTP_X_FORWARDED_FOR'])[0]);
     return $_SERVER['REMOTE_ADDR'] ?? '?';
 }
