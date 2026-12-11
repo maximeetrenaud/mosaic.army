@@ -125,6 +125,11 @@
   .prevRow{display:flex;gap:14px;align-items:flex-end;justify-content:center;margin:14px 0 6px}
   #prev{height:38vh;aspect-ratio:9/16;image-rendering:pixelated;background:#fff;display:block;border:1px solid var(--line)}
   #lastCheck{height:16vh;aspect-ratio:9/16;image-rendering:pixelated;background:#fff;display:block;border:1px solid var(--yellow)}
+  .chkThumbs{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0 4px}
+  .chkThumbs:empty{display:none}
+  .chkThumbs figure{margin:0;text-align:center;font-size:11px;color:var(--mute,#999)}
+  .chkThumbs canvas{height:12vh;aspect-ratio:9/16;image-rendering:pixelated;background:#fff;display:block;border:1px solid var(--line)}
+  .linkbtn{background:none;border:0;padding:0;margin:0 0 8px;color:inherit;opacity:.75;text-decoration:underline;cursor:pointer;font:inherit;font-size:13px}
   .lastLbl{font-size:11px;color:var(--yellow);max-width:16vh;margin-top:4px}
   .price{display:flex;justify-content:space-between;align-items:center;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);padding:12px 0;margin:14px 0}
   .price .px{font-size:26px;color:var(--yellow)}

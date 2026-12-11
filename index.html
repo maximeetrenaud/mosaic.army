@@ -156,6 +156,11 @@
   .prevRow{display:flex;gap:14px;align-items:flex-end;justify-content:center;margin:14px 0 6px}
   #prev{height:38vh;aspect-ratio:9/16;image-rendering:pixelated;background:#fff;display:block;border:1px solid var(--line)}
   #lastCheck{height:16vh;aspect-ratio:9/16;image-rendering:pixelated;background:#fff;display:block;border:1px solid var(--yellow)}
+  .chkThumbs{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0 4px}
+  .chkThumbs:empty{display:none}
+  .chkThumbs figure{margin:0;text-align:center;font-size:11px;color:var(--mute,#999)}
+  .chkThumbs canvas{height:12vh;aspect-ratio:9/16;image-rendering:pixelated;background:#fff;display:block;border:1px solid var(--line)}
+  .linkbtn{background:none;border:0;padding:0;margin:0 0 8px;color:inherit;opacity:.75;text-decoration:underline;cursor:pointer;font:inherit;font-size:13px}
   .lastLbl{font-size:11px;color:var(--yellow);max-width:16vh;margin-top:4px}
   .price{display:flex;justify-content:space-between;align-items:center;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);padding:12px 0;margin:14px 0}
   .price .px{font-size:26px;color:var(--yellow)}
@@ -721,11 +726,20 @@
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
   <div class="card">
     <h3 class="px" id="mTitle">Tes pas dans la marche</h3>
-    <p data-i18n="m.p">Aperçu : tes pas en mouvement.</p>
-    <div class="prevRow">
-      <canvas id="prev" width="54" height="96"></canvas>
-      <div id="lastWrap" class="hidden"><canvas id="lastCheck" width="54" height="96"></canvas><div class="lastLbl" id="lastLbl"></div></div>
+    <div id="mCheck">
+      <p data-i18n="chk.p">Voici exactement ce qui sera publié, sans le robot guide. Vérifie que tout est comme tu veux : après le paiement, on ne pourra plus le modifier.</p>
+      <div class="prevRow">
+        <canvas id="prev" width="54" height="96"></canvas>
+        <div id="lastWrap" class="hidden"><canvas id="lastCheck" width="54" height="96"></canvas><div class="lastLbl" id="lastLbl"></div></div>
+      </div>
+      <div class="chkThumbs" id="chkThumbs"></div>
+      <div class="row">
+        <button class="ghostbtn" id="chkBack" data-i18n="chk.back">Retoucher mon dessin</button>
+        <button class="pay" id="chkOk">C'est bon, je continue →</button>
+      </div>
     </div>
+    <div id="mForm" class="hidden">
+    <button class="linkbtn" id="chkAgain" data-i18n="chk.again">← revoir mon dessin</button>
     <div class="price"><span id="mNum">Ton pas</span><span class="px" id="mPrice">2 €</span></div>
     <p class="note hidden" id="mGift" style="margin:-4px 0 10px" data-i18n="gift.n">+ un NFT animé de ta série (ses pas en boucle, en GIF), offert.</p>
     <div class="field"><input id="mSigIn" maxlength="24" placeholder="ta signature : nom ou pseudo (obligatoire)" data-i18n-ph="msig.ph" autocomplete="nickname" aria-label="Ta signature, obligatoire">
@@ -743,6 +757,7 @@
     <div class="row">
       <button class="ghostbtn" id="cancel" data-i18n="m.back">Retour au dessin</button>
       <button class="pay" id="confirm">Payer</button>
+    </div>
     </div>
   </div>
 </div>
@@ -959,6 +974,9 @@
     "@lg.mentions": "legal notice", "@lg.cgv": "terms of sale", "@lg.privacy": "privacy",
     "@cgv.ok": "I accept the <a href=\"/cgv\" data-legal=\"cgv\">terms of sale</a> and ask for my step and my NFT to be delivered right away: I therefore waive my right of withdrawal.",
     "@m.p": "Preview: your steps in motion.",
+    "@chk.p": "This is exactly what will be published, without the guide robot. Check that everything is how you want it: after payment, it can no longer be changed.",
+    "@chk.back": "Touch up my drawing", "@chk.again": "← review my drawing",
+    "Vérifie ton dessin": "Check your drawing", "Vérifie tes {n} pas": "Check your {n} steps", "C'est bon, je continue →": "Looks good, continue →", "pas {i}": "step {i}",
     "Tu es toujours là ?": "Still there?", "Ta case a expiré": "Your square has expired", "Tu reprends ton dessin ?": "Pick up your drawing?",
     "Tes {n} places sont gardées encore ": "Your {n} spots are held for another ", "Ta place est gardée encore ": "Your spot is held for another ",
     ". Tu continues ton dessin, ou tu libères la case pour quelqu'un d'autre ?": ". Will you keep drawing, or free the square for someone else?",
@@ -2963,7 +2981,13 @@
     if (m.status === "queued"){ toast(m.position === 1 ? t("Tu es le prochain dans la file : tu pourras publier dès qu'une case se libère. Ton dessin est gardé.") : t("Tu es {n}e dans la file : tu pourras publier dès qu'une case se libère. Ton dessin est gardé.", { n: m.position }), 6000); return; }
     if (m.status !== "reserved" || m.n < mine.length){ toast(m.extendFailed ? t("Les cases qui suivent la tienne ont été prises : retire un pas de ta série ou publie-la en plusieurs fois.") : t("Impossible de réserver ta case pour l'instant, réessaie.")); return; }
     const a = m.start, z = a + mine.length - 1;
-    $("mTitle").textContent = mine.length > 1 ? t("Tes pas dans la marche") : t("Ton pas dans la marche");
+    payTitle = mine.length > 1 ? t("Tes pas dans la marche") : t("Ton pas dans la marche");
+    $("mTitle").textContent = mine.length > 1 ? t("Vérifie tes {n} pas", { n: mine.length }) : t("Vérifie ton dessin");
+    $("chkOk").textContent = t("C'est bon, je continue →");
+    const th = $("chkThumbs"); th.innerHTML = "";
+    if (mine.length > 1) mine.forEach((p, i) => { const c = el("canvas", { width: 54, height: 96 }); c.getContext("2d").putImageData(pxImage(p), 0, 0);
+      th.append(el("figure", {}, c, el("figcaption", { textContent: t("pas {i}", { i: i + 1 }) }))); });
+    $("mCheck").classList.remove("hidden"); $("mForm").classList.add("hidden");
     $("mNum").textContent = mine.length > 1 ? t("Tes {n} pas", { n: mine.length }) : t("Ton pas");
     $("mPrice").textContent = euros(mine.length);
     $("mGift").classList.toggle("hidden", !(CONF.nft && mine.length >= 2));
@@ -2981,10 +3005,21 @@
       $("lastLbl").textContent = t("Ton dernier pas reprend-il la pose {p}/8 (en bleu) ?", { p: poseOf(z)+1 });
     }
     showErr("");
-    $("modal").classList.add("open"); (!$("mSigIn").value.trim() ? $("mSigIn") : CONF.nft ? $("email") : $("confirm")).focus();
+    $("modal").classList.add("open"); $("chkOk").focus();
+    loadTurnstile();   // chargé pendant la vérification, affiché à l'étape suivante
+  };
+  let payTitle = "";
+  // étape 2 : signature, e-mail, conditions, paiement
+  $("chkOk").onclick = async () => {
+    $("mCheck").classList.add("hidden"); $("mForm").classList.remove("hidden");
+    $("mTitle").textContent = payTitle; $("modal").querySelector(".card").scrollTop = 0;
+    (!$("mSigIn").value.trim() ? $("mSigIn") : CONF.nft ? $("email") : $("confirm")).focus();
     const ts = await loadTurnstile();
     if (ts && tsWidget === null) tsWidget = ts.render("#ts", { sitekey: CONF.turnstileSiteKey, theme: "dark", callback: t => { tsToken = t; }, "expired-callback": () => { tsToken = ""; } });
   };
+  $("chkAgain").onclick = () => { $("mForm").classList.add("hidden"); $("mCheck").classList.remove("hidden"); showErr("");
+    $("mTitle").textContent = myFrames().length > 1 ? t("Vérifie tes {n} pas", { n: myFrames().length }) : t("Vérifie ton dessin"); $("chkOk").focus(); };
+  $("chkBack").onclick = () => closePay();
   function closePay(){ $("modal").classList.remove("open"); clearInterval(prevTimer); }
   $("cancel").onclick = closePay;
   $("modal").addEventListener("click", e => { if (e.target.id==="modal") closePay(); });

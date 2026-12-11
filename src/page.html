@@ -297,11 +297,20 @@
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
   <div class="card">
     <h3 class="px" id="mTitle">Tes pas dans la marche</h3>
-    <p data-i18n="m.p">Aperçu : tes pas en mouvement.</p>
-    <div class="prevRow">
-      <canvas id="prev" width="54" height="96"></canvas>
-      <div id="lastWrap" class="hidden"><canvas id="lastCheck" width="54" height="96"></canvas><div class="lastLbl" id="lastLbl"></div></div>
+    <div id="mCheck">
+      <p data-i18n="chk.p">Voici exactement ce qui sera publié, sans le robot guide. Vérifie que tout est comme tu veux : après le paiement, on ne pourra plus le modifier.</p>
+      <div class="prevRow">
+        <canvas id="prev" width="54" height="96"></canvas>
+        <div id="lastWrap" class="hidden"><canvas id="lastCheck" width="54" height="96"></canvas><div class="lastLbl" id="lastLbl"></div></div>
+      </div>
+      <div class="chkThumbs" id="chkThumbs"></div>
+      <div class="row">
+        <button class="ghostbtn" id="chkBack" data-i18n="chk.back">Retoucher mon dessin</button>
+        <button class="pay" id="chkOk">C'est bon, je continue →</button>
+      </div>
     </div>
+    <div id="mForm" class="hidden">
+    <button class="linkbtn" id="chkAgain" data-i18n="chk.again">← revoir mon dessin</button>
     <div class="price"><span id="mNum">Ton pas</span><span class="px" id="mPrice">2 €</span></div>
     <p class="note hidden" id="mGift" style="margin:-4px 0 10px" data-i18n="gift.n">+ un NFT animé de ta série (ses pas en boucle, en GIF), offert.</p>
     <div class="field"><input id="mSigIn" maxlength="24" placeholder="ta signature : nom ou pseudo (obligatoire)" data-i18n-ph="msig.ph" autocomplete="nickname" aria-label="Ta signature, obligatoire">
@@ -319,6 +328,7 @@
     <div class="row">
       <button class="ghostbtn" id="cancel" data-i18n="m.back">Retour au dessin</button>
       <button class="pay" id="confirm">Payer</button>
+    </div>
     </div>
   </div>
 </div>

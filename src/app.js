@@ -1581,7 +1581,13 @@
     if (m.status === "queued"){ toast(m.position === 1 ? t("Tu es le prochain dans la file : tu pourras publier dès qu'une case se libère. Ton dessin est gardé.") : t("Tu es {n}e dans la file : tu pourras publier dès qu'une case se libère. Ton dessin est gardé.", { n: m.position }), 6000); return; }
     if (m.status !== "reserved" || m.n < mine.length){ toast(m.extendFailed ? t("Les cases qui suivent la tienne ont été prises : retire un pas de ta série ou publie-la en plusieurs fois.") : t("Impossible de réserver ta case pour l'instant, réessaie.")); return; }
     const a = m.start, z = a + mine.length - 1;
-    $("mTitle").textContent = mine.length > 1 ? t("Tes pas dans la marche") : t("Ton pas dans la marche");
+    payTitle = mine.length > 1 ? t("Tes pas dans la marche") : t("Ton pas dans la marche");
+    $("mTitle").textContent = mine.length > 1 ? t("Vérifie tes {n} pas", { n: mine.length }) : t("Vérifie ton dessin");
+    $("chkOk").textContent = t("C'est bon, je continue →");
+    const th = $("chkThumbs"); th.innerHTML = "";
+    if (mine.length > 1) mine.forEach((p, i) => { const c = el("canvas", { width: 54, height: 96 }); c.getContext("2d").putImageData(pxImage(p), 0, 0);
+      th.append(el("figure", {}, c, el("figcaption", { textContent: t("pas {i}", { i: i + 1 }) }))); });
+    $("mCheck").classList.remove("hidden"); $("mForm").classList.add("hidden");
     $("mNum").textContent = mine.length > 1 ? t("Tes {n} pas", { n: mine.length }) : t("Ton pas");
     $("mPrice").textContent = euros(mine.length);
     $("mGift").classList.toggle("hidden", !(CONF.nft && mine.length >= 2));
@@ -1599,10 +1605,21 @@
       $("lastLbl").textContent = t("Ton dernier pas reprend-il la pose {p}/8 (en bleu) ?", { p: poseOf(z)+1 });
     }
     showErr("");
-    $("modal").classList.add("open"); (!$("mSigIn").value.trim() ? $("mSigIn") : CONF.nft ? $("email") : $("confirm")).focus();
+    $("modal").classList.add("open"); $("chkOk").focus();
+    loadTurnstile();   // chargé pendant la vérification, affiché à l'étape suivante
+  };
+  let payTitle = "";
+  // étape 2 : signature, e-mail, conditions, paiement
+  $("chkOk").onclick = async () => {
+    $("mCheck").classList.add("hidden"); $("mForm").classList.remove("hidden");
+    $("mTitle").textContent = payTitle; $("modal").querySelector(".card").scrollTop = 0;
+    (!$("mSigIn").value.trim() ? $("mSigIn") : CONF.nft ? $("email") : $("confirm")).focus();
     const ts = await loadTurnstile();
     if (ts && tsWidget === null) tsWidget = ts.render("#ts", { sitekey: CONF.turnstileSiteKey, theme: "dark", callback: t => { tsToken = t; }, "expired-callback": () => { tsToken = ""; } });
   };
+  $("chkAgain").onclick = () => { $("mForm").classList.add("hidden"); $("mCheck").classList.remove("hidden"); showErr("");
+    $("mTitle").textContent = myFrames().length > 1 ? t("Vérifie tes {n} pas", { n: myFrames().length }) : t("Vérifie ton dessin"); $("chkOk").focus(); };
+  $("chkBack").onclick = () => closePay();
   function closePay(){ $("modal").classList.remove("open"); clearInterval(prevTimer); }
   $("cancel").onclick = closePay;
   $("modal").addEventListener("click", e => { if (e.target.id==="modal") closePay(); });
