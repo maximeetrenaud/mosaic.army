@@ -6,6 +6,7 @@ if (PHP_SAPI !== 'cli' && !defined('MA_ALLOW_WEB_CRON')) { http_response_code(40
 require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/services.php';
 require __DIR__ . '/lib/core.php';
+require __DIR__ . '/lib/instagram.php';
 reconcile_stripe(30); // paiements Stripe dont le webhook n'est pas arrivé
 cleanup();
 backfill_avg(30000); // couleurs moyennes des anciens pas (vue mosaïque)

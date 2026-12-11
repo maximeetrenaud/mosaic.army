@@ -48,6 +48,16 @@
   .acts .danger{border-color:var(--red);color:var(--red)}
   .acts .danger.armed{background:var(--red);color:var(--paper)}
   .small{font-size:12px;color:var(--muted);word-break:break-word}
+  .igBox{border:1px solid #444;padding:10px 14px;margin:0 0 16px}
+  .igBox summary{cursor:pointer}
+  .igItem{border-top:1px solid #333;padding:12px 0;display:flex;flex-direction:column;gap:8px}
+  .igItem.published,.igItem.skipped{opacity:.6}
+  .igImgs{display:flex;gap:6px;flex-wrap:wrap}
+  .igImgs img,.igImgs video{width:96px;height:120px;object-fit:cover;border:1px solid #444;background:#f4efe6}
+  .igImgs img.off{opacity:.25}
+  .igItem textarea{width:100%;font:inherit;font-size:13px;padding:8px;box-sizing:border-box}
+  .igActs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .igErr{color:#ff8a8a}
 </style>
 </head>
 <body>
@@ -75,6 +85,12 @@
       <button class="btn" id="custodyBtn">⤓ NFT gardés à envoyer (tableur)</button>
       <button class="btn" id="marketBtn" title="À activer quand Magic Eden a validé la collection">Boutons Magic Eden : …</button>
       <span class="small" style="margin-left:8px">La colonne « accepte les nouvelles » indique à qui tu peux écrire pour une newsletter.</span></div>
+    <details class="igBox" id="igBox" hidden>
+      <summary><b>Instagram</b> <span id="igCount" class="small"></span></summary>
+      <p class="small">Le site prépare les publications (chaque nouveau pas, chaque boucle de 8 complète, les paliers). Rien ne part sans ta validation. Un pas retiré ou masqué n'est jamais publié.</p>
+      <p><button class="btn" id="igSkipAll">Ignorer toutes celles à valider</button> <span class="small">(pratique pour repartir de zéro ; tu pourras toujours en republier une plus tard)</span></p>
+      <div id="igList"></div>
+    </details>
     <div class="reset" id="resetBox" hidden>
       <b>Phase de test</b> — efface tous les pas, votes, signalements et paiements de test pour repartir d'une marche vierge.
       Ce bouton disparaît dès que Stripe ou Crossmint passent en réel.
@@ -117,7 +133,7 @@
       data = await call("/api/admin/overview?" + qs);
       $("login").hidden = true; $("panel").hidden = false; $("err").textContent = "";
       try { sessionStorage.setItem("mosaic-admin", token); } catch(e){}
-      render();
+      render(); loadIg();
     } catch(e){
       $("err").textContent = e.message; $("login").hidden = false; $("panel").hidden = true;
       try { sessionStorage.removeItem("mosaic-admin"); } catch(_){}
@@ -286,6 +302,52 @@
     } catch (e) { $("err").textContent = e.message; }
     b.disabled = false;
   };
+  /* ---------- Instagram ---------- */
+  const IG_KIND = { pas: "Nouveau pas", cycle: "Boucle de 8 complète (carrousel)", palier: "Palier" };
+  const IG_STATUS = { draft: "à valider", approved: "envoi en cours…", processing: "Instagram prépare la publication…", published: "publiée", failed: "échec", skipped: "ignorée" };
+  async function loadIg(){
+    let d; try { d = await call("/api/admin/ig"); } catch(e){ return; }
+    $("igBox").hidden = !d.on; if (!d.on) return;
+    $("igCount").textContent = d.pending ? `· ${d.pending} à valider` : "· rien à valider";
+    if (d.pending && !$("igBox").dataset.seen){ $("igBox").open = true; $("igBox").dataset.seen = "1"; }
+    const list = $("igList"); list.innerHTML = "";
+    for (const it of d.items){
+      const row = document.createElement("div"); row.className = "igItem " + it.status;
+      const head = document.createElement("div"); head.className = "small";
+      head.textContent = `${IG_KIND[it.kind] || it.kind} · ${it.ref.replace(/^\w+:/, "")} · ${IG_STATUS[it.status] || it.status}`;
+      if (it.kind !== "pas") head.textContent = `${IG_KIND[it.kind]} · ${it.kind === "cycle" ? "pas " + it.imgs[0].slot + " à " + it.imgs[it.imgs.length-1].slot : "pas n°" + (it.imgs[0] || {}).slot} · ${IG_STATUS[it.status] || it.status}`;
+      else head.textContent = `${IG_KIND.pas} · pas n°${(it.imgs[0] || {}).slot} · ${IG_STATUS[it.status] || it.status}`;
+      const imgs = document.createElement("div"); imgs.className = "igImgs";
+      for (const im of it.imgs){ const i = new Image(); i.src = im.url; i.alt = "pas n°" + im.slot; i.title = im.ok ? "pas n°" + im.slot : "retiré ou masqué : ne sera pas publié"; if (!im.ok) i.className = "off"; imgs.append(i); }
+      if (it.video){ const v = document.createElement("video"); v.src = it.video; v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true; imgs.append(v); }
+      row.append(head, imgs);
+      if (it.error){ const e = document.createElement("div"); e.className = "small igErr"; e.textContent = it.error; row.append(e); }
+      if (it.status === "published"){
+        const a = document.createElement("a"); a.textContent = it.permalink ? "voir sur Instagram ↗" : "publiée"; if (it.permalink){ a.href = it.permalink; a.target = "_blank"; } row.append(a);
+      } else if (["draft","failed","skipped"].includes(it.status)){
+        const ta = document.createElement("textarea"); ta.value = it.caption; ta.rows = 6; ta.maxLength = 2200;
+        const go = Object.assign(document.createElement("button"), { className: "btn", textContent: it.status === "draft" ? "Publier sur Instagram" : "Réessayer" });
+        go.onclick = async () => { if (!confirm("Publier maintenant sur le compte Instagram de mosaic.army ?")) return; go.disabled = true;
+          try { await call(`/api/admin/ig/${it.id}/${it.status === "draft" ? "approve" : "retry"}`, "POST", { caption: ta.value }); setTimeout(loadIg, 4000); await loadIg(); } catch(e){ $("err").textContent = e.message; go.disabled = false; } };
+        const bar = document.createElement("div"); bar.className = "igActs"; bar.append(go);
+        if (it.status !== "skipped"){ const sk = Object.assign(document.createElement("button"), { className: "btn", textContent: "Ignorer" });
+          sk.onclick = async () => { await call(`/api/admin/ig/${it.id}/skip`, "POST", { caption: ta.value }).catch(e => $("err").textContent = e.message); loadIg(); }; bar.append(sk); }
+        if (it.kind === "palier"){
+          const lab = document.createElement("label"); lab.className = "btn"; lab.textContent = it.video ? "Changer la vidéo" : "Joindre la vidéo de la marche (MP4)";
+          const f = Object.assign(document.createElement("input"), { type: "file", accept: "video/mp4" }); f.hidden = true; lab.append(f);
+          f.onchange = async () => { const file = f.files[0]; if (!file) return; lab.firstChild.textContent = "Envoi…";
+            const r = await fetch(`/api/admin/ig/${it.id}/video`, { method: "POST", headers: { Authorization: "Bearer " + token, "X-Admin-Key": token, "Content-Type": "video/mp4" }, body: file });
+            if (!r.ok){ const j = await r.json().catch(() => ({})); $("err").textContent = j.error || "Envoi impossible"; } loadIg(); };
+          bar.append(lab);
+          const n = document.createElement("div"); n.className = "small"; n.textContent = "Sans vidéo, c'est l'image du pas qui est publiée. Pour la vidéo : sur le site, fiche du pas → « partager » → vidéo, puis joins le fichier ici."; bar.append(n);
+        }
+        row.append(ta, bar);
+      } else { const p = document.createElement("div"); p.className = "small"; p.textContent = it.caption.split("\n")[0]; row.append(p); }
+      list.append(row);
+    }
+    if (d.items.some(x => x.status === "approved" || x.status === "processing")) setTimeout(loadIg, 15000);
+  }
+  $("igSkipAll").onclick = async () => { if (!confirm("Ignorer toutes les publications à valider ?")) return; await call("/api/admin/ig/skip-all", "POST").catch(e => $("err").textContent = e.message); loadIg(); };
   $("marketBtn").onclick = async () => {
     const b = $("marketBtn"); b.disabled = true;
     try { await call("/api/admin/market", "POST", { on: !b.dataset.on }); await load(); } catch(e){ $("err").textContent = e.message; }

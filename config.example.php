@@ -29,6 +29,10 @@ return [
         'smtp' => ['host' => 'smtp.mail.ovh.net', 'port' => 465, 'user' => 'nft@mosaic.army', 'pass' => ''],
     ],
 
+    // Instagram (publications validées dans l'admin) : compte professionnel + application Meta « Instagram API with Instagram Login ».
+    // user_id = l'identifiant du compte Instagram ; token = le jeton d'accès (renouvelé tout seul ensuite). Laisse vide pour désactiver.
+    'instagram' => ['user_id' => '', 'token' => ''],
+
     // Admin (page /admin) : 12 caractères minimum, sinon l'admin reste désactivé
     'admin_password' => '',
 

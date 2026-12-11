@@ -190,6 +190,7 @@ function finalize(string $subId, string $via): int {
         release($sub['client_id']);
         $pdo->commit();
         cache_clear();
+        if (function_exists('ig_scan')) { try { ig_scan(); } catch (Throwable $e) {} }
         try { hist_attach($subId, $ids); } catch (Throwable $e) { log_line("Timelapse non enregistré ($subId) : " . $e->getMessage()); }
         log_line("Paiement $subId validé ($via) : $n pas, cases $start à " . ($start + $n - 1));
         return $n;
@@ -449,7 +450,8 @@ function nft_due(): int {
     return (int) q("SELECT COUNT(*) FROM ma_frames WHERE (nft_status IN ('pending','retry') OR (nft_edit IN ('pending','retry') AND nft_status = 'minted' AND status = 'live')) AND nft_next <= ?", [now_ms()])->fetchColumn()
          + (int) q("SELECT COUNT(*) FROM ma_submissions WHERE series_edit = 1 AND series_nft = 'minted'")->fetchColumn()
          + (int) q("SELECT COUNT(*) FROM ma_submissions WHERE mail_status = 'pending' AND mail_next <= ?", [now_ms()])->fetchColumn()
-         + (int) q("SELECT COUNT(*) FROM ma_frames WHERE nft_status = 'minted' AND mint IS NULL AND nft_id IS NOT NULL AND status = 'live' AND mint_try <= ?", [now_ms()])->fetchColumn();
+         + (int) q("SELECT COUNT(*) FROM ma_frames WHERE nft_status = 'minted' AND mint IS NULL AND nft_id IS NOT NULL AND status = 'live' AND mint_try <= ?", [now_ms()])->fetchColumn()
+         + (function_exists('ig_due') ? ig_due() : 0);
 }
 function run_nft(int $max = 12): int {
     remint_into_new_collection();
@@ -482,6 +484,7 @@ function run_nft(int $max = 12): int {
         $done += run_nft_edits($max);
         run_mails($max);
         fetch_mints($max);
+        if (function_exists('run_ig')) run_ig($max);
     } finally {
         q("UPDATE ma_meta SET v = 0 WHERE k = 'nft_lock'");
     }
@@ -668,6 +671,7 @@ function cleanup(): void {
     q('DELETE FROM ma_resv WHERE until_ms <= ?', [$now - 60000]);
     q('DELETE FROM ma_limits WHERE reset_ms < ?', [$now]);
     claim_expire();
+    if (function_exists('ig_scan')) { try { ig_refresh_token(); ig_scan(); } catch (Throwable $e) { log_line('Instagram : ' . $e->getMessage()); } }
     foreach (glob(data_dir() . '/hist/sub-*.json') ?: [] as $f) if (@filemtime($f) < time() - 3 * 86400) @unlink($f);   // achats jamais payés
 }
 

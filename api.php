@@ -4,6 +4,7 @@ declare(strict_types=1);
 require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/services.php';
 require __DIR__ . '/lib/core.php';
+require __DIR__ . '/lib/instagram.php';
 require __DIR__ . '/lib/i18n.php';
 
 header('X-Content-Type-Options: nosniff');
@@ -84,6 +85,22 @@ try {
         header('Content-Type: image/png');
         header((int) $m[2] === $rev ? 'Cache-Control: public, max-age=31536000, immutable' : 'Cache-Control: public, max-age=10');
         header('Content-Length: ' . filesize($file));
+        readfile($file); exit;
+    }
+    // Instagram : image JPEG d'un pas au format 4:5 (Instagram vient la chercher au moment de publier)
+    if (preg_match('#^igimg/([a-f0-9]{12})\.jpg$#', $r, $m) && method('GET')) {
+        $px = q("SELECT px FROM ma_frames WHERE id = ? AND status = 'live'", [$m[1]])->fetchColumn();
+        if (!$px || !($d = rle_decode($px))) send(404, ['error' => 'Pas introuvable']);
+        $file = ig_dir() . "/{$m[1]}-" . substr(md5($px), 0, 8) . '.jpg';
+        if (!is_file($file)) { foreach (glob(ig_dir() . "/{$m[1]}-*.jpg") ?: [] as $old) @unlink($old); file_put_contents($file, ig_jpeg($d)); }
+        header('Content-Type: image/jpeg'); header('Cache-Control: public, max-age=86400'); header('Content-Length: ' . filesize($file));
+        readfile($file); exit;
+    }
+    // Instagram : vidéo d'un palier, jointe par l'éditeur
+    if (preg_match('#^igvid/([a-f0-9]{16}\.mp4)$#', $r, $m) && method('GET')) {
+        $file = ig_dir() . '/' . $m[1];
+        if (!is_file($file)) send(404, ['error' => 'Vidéo introuvable']);
+        header('Content-Type: video/mp4'); header('Cache-Control: public, max-age=86400'); header('Content-Length: ' . filesize($file));
         readfile($file); exit;
     }
     // vue mosaïque : un pixel par pas, régénérée au plus une fois par minute
@@ -480,6 +497,47 @@ try {
         send(200, ['ok' => true]);
     }
     // relancer d'un coup tous les NFT en attente ou en échec (après une recharge de crédits Crossmint)
+    /* ---------- Instagram : publications à valider ---------- */
+    if ($r === 'admin/ig' && method('GET')) {
+        admin_check();
+        if (!ig_on()) send(200, ['on' => false, 'items' => []]);
+        ig_scan();
+        $rows = q("SELECT * FROM ma_ig ORDER BY CASE status WHEN 'failed' THEN 0 WHEN 'draft' THEN 1 WHEN 'approved' THEN 2 WHEN 'processing' THEN 2 ELSE 3 END, created DESC LIMIT 60")->fetchAll();
+        $items = [];
+        foreach ($rows as $it) {
+            $imgs = [];
+            foreach (json_decode((string) $it['media'], true) ?: [] as $fid) {
+                $f = q('SELECT id, slot, px, status FROM ma_frames WHERE id = ?', [$fid])->fetch();
+                $imgs[] = $f ? ['slot' => (int) $f['slot'], 'url' => '/api/igimg/' . $f['id'] . '.jpg?v=' . substr(md5($f['px']), 0, 8), 'ok' => $f['status'] === 'live'] : ['slot' => 0, 'url' => '', 'ok' => false];
+            }
+            $items[] = ['id' => $it['id'], 'kind' => $it['kind'], 'ref' => $it['ref'], 'status' => $it['status'], 'caption' => (string) $it['caption'], 'imgs' => $imgs,
+                'video' => $it['video'] ? '/api/igvid/' . $it['video'] : '', 'error' => (string) $it['error'], 'permalink' => (string) $it['permalink'], 'created' => (int) $it['created'], 'published' => (int) $it['published']];
+        }
+        send(200, ['on' => true, 'items' => $items, 'pending' => (int) q("SELECT COUNT(*) FROM ma_ig WHERE status = 'draft'")->fetchColumn()]);
+    }
+    if ($r === 'admin/ig/skip-all' && method('POST')) { admin_check(); q("UPDATE ma_ig SET status = 'skipped' WHERE status = 'draft'"); send(200, ['ok' => true]); }
+    if (preg_match('#^admin/ig/([a-f0-9]{16})/(approve|skip|retry|caption|video)$#', $r, $m) && method('POST')) {
+        admin_check();
+        $it = q('SELECT * FROM ma_ig WHERE id = ?', [$m[1]])->fetch();
+        if (!$it) send(404, ['error' => 'Publication introuvable']);
+        if ($m[2] === 'video') {   // vidéo de la marche pour un palier (MP4), envoyée depuis l'admin
+            $raw = file_get_contents('php://input');
+            if (!$raw || strlen($raw) > 200 * 1024 * 1024 || substr($raw, 4, 4) !== 'ftyp') send(400, ['error' => 'Envoie une vidéo MP4 (créée avec « partager » sur le site, par exemple).']);
+            $name = bin2hex(random_bytes(8)) . '.mp4'; file_put_contents(ig_dir() . '/' . $name, $raw);
+            if ($it['video']) @unlink(ig_dir() . '/' . $it['video']);
+            q('UPDATE ma_ig SET video = ? WHERE id = ?', [$name, $it['id']]);
+            send(200, ['ok' => true]);
+        }
+        $b = body_json();
+        if (isset($b['caption']) && in_array($it['status'], ['draft', 'failed'], true)) q('UPDATE ma_ig SET caption = ? WHERE id = ?', [mb_substr((string) $b['caption'], 0, 2200), $it['id']]);
+        if ($m[2] === 'skip') q("UPDATE ma_ig SET status = 'skipped' WHERE id = ? AND status IN ('draft','failed')", [$it['id']]);
+        if ($m[2] === 'approve' || $m[2] === 'retry') {
+            if (!in_array($it['status'], ['draft', 'failed', 'skipped'], true)) send(409, ['error' => 'Cette publication est déjà partie ou en cours.']);
+            q("UPDATE ma_ig SET status = 'approved', next = 0, attempts = 0, error = NULL, step = NULL WHERE id = ?", [$it['id']]);
+            send_then(200, ['ok' => true], fn() => run_nft());
+        }
+        send(200, ['ok' => true]);
+    }
     if ($r === 'admin/market' && method('POST')) {   // boutons « Acheter / faire une offre » vers Magic Eden (une fois la collection validée)
         admin_check(); $b = body_json();
         meta_put('market_on', !empty($b['on']) ? 1 : 0); cache_clear();
